@@ -24,6 +24,8 @@ vi.mock('../src/app/menu/package-actions', () => ({
   copyPriceToStoreAction: make('copy'),
   movePackageAction: make('move'),
 }));
+vi.mock('../src/app/menu/actions', () => ({ addItemsToCategoryAction: async () => undefined, editCategoryAction: async () => undefined, retireCategoryAction: async () => undefined }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/menu', useSearchParams: () => new URLSearchParams(), useRouter: () => ({}) }));
 vi.mock('../src/app/menu/item-actions', () => ({
   onlinePriceAction: make('online'),
   soldOutTodayAction: make('soldout'),
@@ -34,10 +36,13 @@ vi.mock('../src/app/menu/item-actions', () => ({
   renameFlavourTabAction: make('renameFlavour'),
   flavourSwitchAction: make('flavourSwitch'),
   moveFlavourAction: make('moveFlavour'),
+  quickStorePriceAction: make('quickStore'),
+  keepPriceAction: make('keep'),
   reorderFlavoursListAction: make('reorderFlavours'),
 }));
 vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, 'aria-label': p['aria-label'], 'data-edit-for': p['data-edit-for'], className: p.className }, p.children as never) }));
 
+import { menuView, priced } from './helpers/menu-view';
 import { ItemsTab } from '../src/app/menu/ItemsTab';
 import { FlavoursTab } from '../src/app/menu/FlavoursTab';
 import { OnlinePriceCell, CategoryPick, SoldOutSwitch } from '../src/app/menu/ItemControls';
@@ -95,6 +100,9 @@ const item = (o: Partial<ItemRow> & { variantId: string; name: string }): ItemRo
   slots: [{ daypartId: null, daypartName: null, amount: '150.00', bundleHeads: null, extraHeadAmount: null }],
   storePrice: '150.00',
   online: view,
+  itemName: o.name,
+  storeLive: true,
+  price: priced(o.storePrice ?? '150.00'),
   onHand: '24.000000',
   onHandUnit: 'pcs',
   stationId: 'st1',
@@ -159,7 +167,7 @@ describe('Items tab - T-696 "Not on the menu yet" rows', () => {
       status: 'needs_setup',
     });
   it('a virtual row sits in its own first section with the name, the code and "Add to the menu" for someone who may price here; no price, no On switch, no batch tick [kills: Add shown without canAdd / the row drawn as a normal priced row]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows: [virtualRow(true), ...rows] }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows: [virtualRow(true), ...rows] }));
     const sec = host.querySelector('section[aria-label="Not on the menu yet"]')!;
     expect(sec).not.toBeNull();
     expect(host.querySelector('section')).toBe(sec);
@@ -172,12 +180,12 @@ describe('Items tab - T-696 "Not on the menu yet" rows', () => {
     expect(host.querySelectorAll('section[aria-label="Drinks"] li[id]').length).toBe(2);
   });
   it('a viewer without the prices permission sees the row and the words, but no button [kills: the button shown to staff]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows: [virtualRow(false)] }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows: [virtualRow(false)] }));
     expect(text(host.querySelector('section[aria-label="Not on the menu yet"]'))).toContain('Pork belly');
     expect(host.querySelector('button[aria-label="Add Pork belly to the menu"]')).toBeNull();
   });
   it('T-702: pressing Add opens the kitchen picker; Confirm stays disabled until a station is picked, then sends the store, the STOCK item AND the station; a refusal is said in the picker [kills: the wrong id sent / a silent refusal / the station not required / the station not sent]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows: [virtualRow(true)] }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows: [virtualRow(true)] }));
     state.answer = { ok: false, error: 'It is already on the menu.' };
     await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Add Pork belly to the menu"]')!.click());
     expect(calls).toHaveLength(0); // the first press only opens the picker
@@ -203,7 +211,7 @@ describe('Items tab - T-696 "Not on the menu yet" rows', () => {
 
 describe('Items tab - operational columns (prices & stock moved out)', () => {
   it('shows Kitchen, Category, Status dot, Online switch, On switch, Sold out switch, and Edit link — NO Store price, Online price, or Stock columns', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     expect(host.querySelectorAll('section[aria-label="Drinks"] li[id]').length).toBe(2);
     expect(host.querySelectorAll('section[aria-label="Sides"] li[id]').length).toBe(1);
     expect(host.querySelector('#row-' + V1 + ' [data-online-cell]')).toBeNull();
@@ -217,12 +225,12 @@ describe('Items tab - operational columns (prices & stock moved out)', () => {
   it('Status dot reflects Ready, Off, and Needs setup with accessible problem labels', async () => {
     const offRow = item({ variantId: V1, name: 'Coke', on: false, status: 'off' });
     const badRow = item({ variantId: V2, name: 'Sprite', status: 'needs_setup', problems: [{ code: 'no_price_here', words: 'No store price yet.', fixHref: null, info: false }] });
-    const host = await mount(h(ItemsTab, { data, rows: [offRow, badRow] }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows: [offRow, badRow] }));
     expect(host.querySelector(`#row-${V1} [role="img"][aria-label="Off"]`)).not.toBeNull();
     expect(host.querySelector(`#row-${V2} [role="img"][aria-label="No store price yet."]`)).not.toBeNull();
   });
   it('the Sold out today badge and switch reflect the row, and there is NO Add-on switch or badge any more (T-730) [kills: flags read from the wrong row / add-on switch left]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     const sprite = host.querySelector(`#row-${V2}`)!;
     expect(text(host)).not.toContain('Add-on');
     expect(host.querySelector('[role="switch"][aria-label$="is an add-on"]')).toBeNull();
@@ -231,13 +239,14 @@ describe('Items tab - operational columns (prices & stock moved out)', () => {
     const coke = host.querySelector(`#row-${V1}`)!;
     expect(coke.querySelector('[role="switch"][aria-label="Coke sold out today"]')?.getAttribute('aria-checked')).toBe('false');
   });
-  it('says what was left out and links to the full list [kills: wholesale items silently vanishing]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
-    expect(text(host)).toContain('2 items are left out');
+  it('says what was left out, under its category, and links to the full list [kills: wholesale items silently vanishing]', async () => {
+    const overview = [`item-${V1}`, `item-${V2}`, 'x', 'y'].map((id) => ({ id, categoryId: 'cat-drinks', name: id, itemType: 'a_la_carte' as const, status: 'active' as const, missingRule: false, offeredAtStore: true, variantLabels: [] }));
+    const host = await mount(h(ItemsTab, { view: menuView({ overview }), data, rows }));
+    expect(text(host.querySelector('section[aria-label="Drinks"] [data-not-listed]'))).toContain('2 more items are not listed here.');
     expect(host.querySelector(`a[href="/menu/stores/${S}"]`)).not.toBeNull();
   });
   it('narrow-screen ⋯ holds dropped columns (Kitchen station, Category), with no Store price, Online price, or Stock entries', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     const li = host.querySelector(`#row-${V1}`)!;
     expect(li.querySelector('[data-row-more]')).not.toBeNull();
     const sheetLabels = [...li.querySelectorAll('[data-row-sheet-closed] > ul > li')].map((n) => n.textContent ?? '');
@@ -360,7 +369,7 @@ describe('Online price window - an own price is kept', () => {
 describe('Batch online pricing (S4b)', () => {
   it('a row this person cannot batch-price (menu-hour pricing, not a super admin) has its checkbox disabled with the reason, and Select all skips it [kills: a tick the domain will refuse]', async () => {
     const locked = [item({ variantId: V1, name: 'Coke' }), item({ variantId: V2, name: 'Sprite', mayFlip: false })];
-    const host = await mount(h(ItemsTab, { data: { ...data, itemCategories: [{ id: 'cat-drinks', name: 'Drinks' }] } as unknown as OnePageData, rows: locked }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data: { ...data, itemCategories: [{ id: 'cat-drinks', name: 'Drinks' }] } as unknown as OnePageData, rows: locked }));
     const boxes = [...host.querySelectorAll('input[type="checkbox"]')] as HTMLInputElement[];
     expect(boxes.map((b) => b.disabled)).toEqual([false, true]);
     expect(host.querySelector(`#row-${V2} [title*="super admin"]`)).not.toBeNull();
@@ -369,7 +378,7 @@ describe('Batch online pricing (S4b)', () => {
   });
   const tick = async (host: HTMLElement, name: string) => click([...host.querySelectorAll('label')].find((l) => l.textContent === `Select ${name}`)?.querySelector('input') ?? null);
   it('no bar until something is ticked; then "Online price for 2 items" with a preview line each [kills: bar always shown / count wrong / preview missing]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     expect(host.querySelector('section[aria-label="Online price for the ticked items"]')).toBeNull();
     await tick(host, 'Coke');
     await tick(host, 'Fries');
@@ -379,7 +388,7 @@ describe('Batch online pricing (S4b)', () => {
     expect([...bar.querySelectorAll('ul[aria-label="Preview"] li')].map((l) => l.textContent)).toEqual(['Coke ₱150 → ₱155 online', 'Fries ₱80 → ₱85 online']);
   });
   it('Apply sends every ticked variant in ONE call with the rule, then clears the ticks and says so [kills: one call per item / unticked sent / ticks left behind]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     await tick(host, 'Coke');
     await tick(host, 'Sprite');
     const bar = () => host.querySelector('section[aria-label="Online price for the ticked items"]')!;
@@ -393,7 +402,7 @@ describe('Batch online pricing (S4b)', () => {
     expect(host.querySelectorAll('input[type="checkbox"]:checked').length).toBe(0);
   });
   it('the − and % choices change the rule sent [kills: sign/unit ignored]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     await tick(host, 'Coke');
     const bar = () => host.querySelector('section[aria-label="Online price for the ticked items"]')!;
     await click([...bar().querySelectorAll('[role="radio"]')].find((b) => b.textContent === '−') ?? null);
@@ -406,7 +415,7 @@ describe('Batch online pricing (S4b)', () => {
   });
   it('an item with no store price is marked and Apply is disabled with the reason [kills: Apply allowed on a row the domain refuses]', async () => {
     const noPrice = [...rows, item({ variantId: '22222222-2222-4222-8222-222222222229', name: 'Tea', storePrice: null, on: false })];
-    const host = await mount(h(ItemsTab, { data: { ...data, items: noPrice } as OnePageData, rows: noPrice }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data: { ...data, items: noPrice } as OnePageData, rows: noPrice }));
     await tick(host, 'Tea');
     const bar = host.querySelector('section[aria-label="Online price for the ticked items"]')!;
     await typeInto(bar.querySelector('input[aria-label="Amount to add or take off"]')!, '5');
@@ -416,7 +425,7 @@ describe('Batch online pricing (S4b)', () => {
     expect(apply.title).toContain('Untick');
   });
   it('a blank amount keeps Apply off and says what to type [kills: blank applied as 0]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     await tick(host, 'Coke');
     const bar = host.querySelector('section[aria-label="Online price for the ticked items"]')!;
     const apply = [...bar.querySelectorAll('button')].find((b) => b.textContent === 'Apply') as HTMLButtonElement;
@@ -424,7 +433,7 @@ describe('Batch online pricing (S4b)', () => {
     expect(apply.title).toBe('Type how many pesos to add or take off.');
   });
   it('"Select all in Drinks" ticks the category\'s rows only, and again clears them [kills: ticking every category / no toggle]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     const all = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Select all in Drinks')!;
     await click(all);
     expect([...host.querySelectorAll('input[type="checkbox"]:checked')].length).toBe(2);
@@ -434,7 +443,7 @@ describe('Batch online pricing (S4b)', () => {
     expect(host.querySelectorAll('input[type="checkbox"]:checked').length).toBe(0);
   });
   it('a person who may not price sees no checkboxes or Select all [kills: checkboxes shown to read-only people]', async () => {
-    const host = await mount(h(ItemsTab, { data: { ...data, canPrice: false } as OnePageData, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data: { ...data, canPrice: false } as OnePageData, rows }));
     expect(host.querySelectorAll('input[type="checkbox"]').length).toBe(0);
     expect(host.querySelector('button[class*="underline"]')).toBeNull();
   });
@@ -551,7 +560,7 @@ describe('T-730 S2 - the category in the row and in the batch bar', () => {
     sel.dispatchEvent(new Event('change', { bubbles: true }));
   });
   it('each row has a category select on its current category; picking another sends the item and the category at once [kills: select that does not save / wrong item]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows, moveTo: MOVE_TO }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows, moveTo: MOVE_TO }));
     const sel = catSelect(host.querySelector(`#row-${V1}`)!, 'Coke')!;
     expect(sel.value).toBe('cat-drinks');
     expect([...sel.options].map((o) => o.textContent)).toEqual(['Drinks', 'Sides', 'Extras']);
@@ -562,20 +571,20 @@ describe('T-730 S2 - the category in the row and in the batch bar', () => {
   });
   it('a refusal is said under the select and the select goes back [kills: a refused move that looks saved]', async () => {
     state.answer = { ok: false, error: '"Packages" is for packages and refills only.' };
-    const host = await mount(h(ItemsTab, { data, rows, moveTo: MOVE_TO }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows, moveTo: MOVE_TO }));
     const sel = catSelect(host.querySelector(`#row-${V1}`)!, 'Coke')!;
     await choose(sel, 'cat-extra');
     expect(text(host.querySelector(`#row-${V1} [role="alert"]`))).toBe('"Packages" is for packages and refills only.');
     expect(catSelect(host.querySelector(`#row-${V1}`)!, 'Coke')!.value).toBe('cat-drinks');
   });
   it('a person who may not manage the menu sees no Edit link or category editor [kills: lock ignored]', async () => {
-    const host = await mount(h(ItemsTab, { data: { ...data, canManage: false } as OnePageData, rows, moveTo: MOVE_TO }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data: { ...data, canManage: false } as OnePageData, rows, moveTo: MOVE_TO }));
     expect(host.querySelector('a[data-edit-for]')).toBeNull();
     expect(catSelect(host.querySelector(`#row-${V1}`)!, 'Coke')).toBeNull();
   });
   it('the batch bar moves the ticked items: "Move 2 items to Extras", ONE call with each item once [kills: one call per item / a sized dish sent twice]', async () => {
     const two = [item({ variantId: V1, name: 'Coke' }), item({ variantId: V2, name: 'Coke (L)', itemId: `item-${V1}` }), item({ variantId: V3, name: 'Fries', categoryId: 'cat-sides', categoryName: 'Sides' })];
-    const host = await mount(h(ItemsTab, { data, rows: two, moveTo: MOVE_TO }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows: two, moveTo: MOVE_TO }));
     const tick = async (name: string) => click([...host.querySelectorAll('label')].find((l) => l.textContent === `Select ${name}`)?.querySelector('input') ?? null);
     await tick('Coke');
     await tick('Coke (L)');
@@ -596,7 +605,7 @@ describe('T-730 S2 - the category in the row and in the batch bar', () => {
   });
   it('T-767 S2: the batch bar sets the kitchen station of the ticked items, one quick call per item; a refusal names the item and keeps the ticks; no kitchen right = locked [kills: no batch kitchen / one item skipped / a refusal swallowed / lock ignored]', async () => {
     const three = [item({ variantId: V1, name: 'Coke' }), item({ variantId: V3, name: 'Fries', categoryId: 'cat-sides', categoryName: 'Sides' })];
-    const host = await mount(h(ItemsTab, { data, rows: three, moveTo: MOVE_TO }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows: three, moveTo: MOVE_TO }));
     const tick = async (name: string) => click([...host.querySelectorAll('label')].find((l) => l.textContent === `Select ${name}`)?.querySelector('input') ?? null);
     await tick('Coke');
     await tick('Fries');
@@ -619,14 +628,14 @@ describe('T-730 S2 - the category in the row and in the batch bar', () => {
     expect(calls.filter((c) => c.name === 'kitchen')).toHaveLength(2);
     expect(host.querySelectorAll('input[type="checkbox"]:checked').length).toBe(0);
     document.body.replaceChildren();
-    const locked = await mount(h(ItemsTab, { data: { ...data, canKitchen: false } as OnePageData, rows: three, moveTo: MOVE_TO }));
+    const locked = await mount(h(ItemsTab, { view: menuView(), data: { ...data, canKitchen: false } as OnePageData, rows: three, moveTo: MOVE_TO }));
     await click([...locked.querySelectorAll('label')].find((l) => l.textContent === 'Select Coke')?.querySelector('input') ?? null);
     const lsel = locked.querySelector<HTMLSelectElement>('select[aria-label="Kitchen station for the ticked items"]')!;
     expect(lsel.disabled).toBe(true);
     expect(lsel.title).toBe('You can see the kitchen station but not change it.');
   });
   it('without a category list there is no Move block (the Items tab of a store with no owner categories) [kills: an empty select offered]', async () => {
-    const host = await mount(h(ItemsTab, { data, rows }));
+    const host = await mount(h(ItemsTab, { view: menuView(), data, rows }));
     await click([...host.querySelectorAll('label')].find((l) => l.textContent === 'Select Coke')?.querySelector('input') ?? null);
     expect(host.querySelector('[data-move-block]')).toBeNull();
     expect(host.querySelector('select[aria-label^="Category of"]')).toBeNull();
