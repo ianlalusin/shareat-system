@@ -2,7 +2,7 @@
 
 /**
  * T-529 R1 + T-668 - the Kitchen tab as it is drawn (kitchen-dark.png): one card per table, oldest first. Each line shows what is STILL TO SERVE and two buttons, ✓ Serve and
- * ✗ Cancel (no progress bar: Ian, 30 Nov 2026). Presentational: the cards arrive built (`cards.ts`) and every tap leaves as a callback (the Kitchen decides whether a quantity
+ * ✗ Cancel (no progress bar: Ian, 30 Nov 2026; T-800: a package order has no Cancel, the server always refuses it). Presentational: the cards arrive built (`cards.ts`) and every tap leaves as a callback (the Kitchen decides whether a quantity
  * dialog opens). Without `canServe` NO Serve, Cancel or Mark all served button is drawn at all (read-only). Tokens only, so the dark theme (row 433)
  * and the light one both read. A late card is told by treatment as well as colour: a tinted header, "Late" in words, and a solid All out button.
  */
@@ -72,9 +72,11 @@ export function KitchenBoard({ cards, canServe, onServe, onCancel, onAllOut }: {
                     <button type="button" data-erp-size="free" className={SERVE} aria-label={`Serve: ${what(c, l)}`} onClick={() => onServe(l.lineId)}>
                       <Check />
                     </button>
-                    <button type="button" data-erp-size="free" className={CANCEL} aria-label={`Cancel: ${what(c, l)}`} onClick={() => onCancel(l.lineId)}>
-                      <Cross />
-                    </button>
+                    {l.lineIds ? null : (
+                      <button type="button" data-erp-size="free" className={CANCEL} aria-label={`Cancel: ${what(c, l)}`} onClick={() => onCancel(l.lineId)}>
+                        <Cross />
+                      </button>
+                    )}
                   </div>
                 ) : null}
               </li>

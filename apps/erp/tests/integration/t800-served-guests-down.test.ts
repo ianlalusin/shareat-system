@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { RefusalError, withDinerPrincipal } from '@shareat/db';
 import {
-  addLineDiscount, addLines, completeSale, confirmHeads, correctHeads, decideChange, getSessionBill, listKitchenQueue, listRecentlyServed, openStand, pendingOrdersOf, previewChange, requestChange, serveLine,
+  addLineDiscount, addLines, completeSale, confirmHeads, correctHeads, decideChange, getSessionBill, listKitchenQueue, listRecentlyServed, openStand, pendingOrdersOf, previewChange, requestChange, serveLine, voidUnpaidSession,
 } from '../../../../packages/domain/src';
 import { issueDinerJoinCode, joinTableByCode, loadDinerBill } from '../../../../packages/domain/src/diner';
 import {
@@ -84,6 +84,7 @@ const packageRows = (sessionId: string) =>
 const snapshot = (sessionId: string) =>
   sql`select (select json_agg(l order by l.id) from table_session_lines l where l.session_id = s.id) lines, s.heads_cashier, s.heads_server,
              (select json_agg(r.status order by r.id) from pos_change_requests r where r.session_id = s.id) requests from table_sessions s where s.id = ${sessionId}`;
+const heads = async (sessionId: string) => (await sql<{ h: number }[]>`select greatest(heads_cashier, coalesce(heads_server, 0))::int h from table_sessions where id = ${sessionId}`)[0]!.h;
 const audits = (action: string, entityId: string) => sql<{ after: Record<string, unknown> }[]>`select after from audit_log where action = ${action} and entity_id = ${entityId} order by id`;
 
 async function pay(f: Fx, sessionId: string, seniors: unknown[] = []) {
@@ -154,7 +155,7 @@ describe('a lower guest count after the package was served', () => {
     const t = await table(w, 3);
     await serve(f, t.lineId);
     const requestId = await ask(w, t.sessionId, 2);
-    await expect(decide(f, requestId, w.server, pin)).rejects.toThrow();
+    await expect(decide(f, requestId, w.server, pin)).rejects.toMatchObject({ name: 'AuthorizationError', capability: 'record_sale' });
     const both = actorOf(f.orgId, await makeStaff({ orgId: f.orgId, storeId: f.storeId, adminId: f.adminId }, 'Cass Both', ['record_sale', 'request_pos_refill']));
     const own = await table(w, 3);
     await serve(f, own.lineId);
@@ -246,6 +247,67 @@ describe('a lower guest count after the package was served', () => {
     await change(w, big.sessionId, 3, true);
     expect(String((await bill(f, big.sessionId)).pricing.subtotal)).toBe('1200.00');
     expect((await packageRows(big.sessionId)).map((r) => [r.qty, r.taken_off_qty])).toEqual([[1, 0], [3, 3]]);
+  });
+
+  it('a count going up inside a served bundle never needs a manager and leaves the bill and the kitchen as they are; down still does', async () => {
+    const w = await world();
+    const { f, server } = w;
+    const family = await bundlePackage(f);
+    const t = await table(w, 3, family);
+    await serve(f, t.lineId);
+    const lines = await packageRows(t.sessionId);
+    const requestId = await ask(w, t.sessionId, 4);
+    expect(await preview(f, requestId)).toEqual({ blocked: null, notes: [], needsManager: false });
+    expect(await decide(f, requestId)).toEqual({ wrote: true });
+    expect(await packageRows(t.sessionId)).toEqual(lines);
+    expect(await heads(t.sessionId)).toBe(4);
+    expect(String((await bill(f, t.sessionId)).pricing.subtotal)).toBe('1200.00');
+    expect(await queue(f)).toEqual([]);
+    const down = await ask(w, t.sessionId, 3);
+    expect(await preview(f, down)).toMatchObject({ needsManager: true, notes: [NOTE_MANAGER] });
+    expect(await refusal(decide(f, down))).toBe(NEEDS_PIN);
+
+    const stand = await newStand(f);
+    const sessionId = uuid();
+    const lineId = uuid();
+    await asOrg(f.orgId, (tx) => openStand(tx, f.counter, { ...base(f), sessionId, mode: 'dine_in', standId: stand.id, headsCashier: 3, openedAtDevice: nowIso(), lines: [{ lineId, menuItemId: family.itemId, variantId: family.variantId, qty: 3, addedAtDevice: nowIso() }] }));
+    await serve(f, lineId);
+    expect(await asOrg(f.orgId, (tx) => confirmHeads(tx, server, { storeId: f.storeId, pairingId: null, sessionId, headsServer: 4 }))).toEqual({ wrote: true });
+    expect((await packageRows(sessionId)).map((r) => [r.qty, r.taken_off_qty])).toEqual([[1, 0]]);
+  });
+
+  it('with served extra heads: up is the cashier alone, down needs the manager, and up again inside the bundle adds nothing', async () => {
+    const w = await world();
+    const { f } = w;
+    const family = await bundlePackage(f);
+    const t = await table(w, 8, family);
+    await serve(f, t.lineId);
+    await change(w, t.sessionId, 9);
+    expect(String((await bill(f, t.sessionId)).pricing.subtotal)).toBe('1797.00');
+    expect(await refusal(decide(f, await ask(w, t.sessionId, 8)))).toBe(NEEDS_PIN);
+    const s = await table(w, 7, family);
+    await serve(f, s.lineId);
+    await change(w, s.sessionId, 4, true);
+    await change(w, s.sessionId, 5);
+    expect(await heads(s.sessionId)).toBe(5);
+    expect(String((await bill(f, s.sessionId)).pricing.subtotal)).toBe('1200.00');
+    expect((await packageRows(s.sessionId)).map((r) => [r.qty, r.taken_off_qty])).toEqual([[1, 0], [1, 1]]);
+  });
+
+  it('per-head lines covering more than is billed: a higher count changes the count only', async () => {
+    const w = await world();
+    const { f, server } = w;
+    const stand = await newStand(f);
+    const sessionId = uuid();
+    const lineId = uuid();
+    await asOrg(f.orgId, (tx) => openStand(tx, f.counter, { ...base(f), sessionId, mode: 'dine_in', standId: stand.id, headsCashier: 3, openedAtDevice: nowIso(), lines: [{ lineId, menuItemId: f.menu.unli.itemId, variantId: f.menu.unli.variantId, qty: 5, addedAtDevice: nowIso() }] }));
+    await asOrg(f.orgId, (tx) => confirmHeads(tx, server, { storeId: f.storeId, pairingId: null, sessionId, headsServer: 3 }));
+    await serve(f, lineId);
+    const requestId = await ask(w, sessionId, 4);
+    expect(await preview(f, requestId)).toEqual({ blocked: null, notes: [], needsManager: false });
+    await decide(f, requestId);
+    expect(await heads(sessionId)).toBe(4);
+    expect((await packageRows(sessionId)).map((r) => [r.qty, r.taken_off_qty])).toEqual([[5, 0]]);
   });
 
   it('an old part-served row: a change down or up leaves nothing waiting, by the person who approved', async () => {
@@ -342,6 +404,60 @@ describe('one group orders its package once', () => {
   });
 });
 
+type AppTx = Parameters<Parameters<typeof asOrg>[1]>[0];
+/** Keeps `first` uncommitted on its own connection until `second` is seen waiting for a lock, then commits it. */
+async function raced<T>(f: Fx, first: (tx: AppTx) => Promise<unknown>, second: () => Promise<T>): Promise<T> {
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let done!: () => void;
+  const wrote = new Promise<void>((r) => (done = r));
+  const a = asOrg(f.orgId, async (tx) => {
+    await first(tx);
+    done();
+    await held;
+  });
+  await Promise.race([wrote, a]);
+  const b = second();
+  let settled = false;
+  void b.then(() => (settled = true), () => (settled = true));
+  let waiting = 0;
+  try {
+    for (let i = 0; i < 250 && !settled && waiting === 0; i += 1) {
+      await new Promise((r) => setTimeout(r, 20));
+      waiting = (await sql`select pid from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`).length;
+    }
+    expect({ waiting, settled }).toEqual({ waiting: 1, settled: false });
+  } finally {
+    release();
+  }
+  await a;
+  return b;
+}
+const approve = (f: Fx, requestId: string) => (tx: AppTx) => decideChange(tx, f.counter, { storeId: f.storeId, requestId, decision: 'approve' });
+
+describe('a Serve while the table is being changed', () => {
+  it('waits for a count change, then serves what now waits: nothing is lost and the bill and the count agree', async () => {
+    const w = await world();
+    const { f } = w;
+    const t = await table(w, 3);
+    const requestId = await ask(w, t.sessionId, 5);
+    expect(await raced(f, approve(f, requestId), () => serve(f, t.lineId))).toEqual({ wrote: true });
+    expect((await packageRows(t.sessionId)).map((r) => [r.qty, r.served_qty, r.kitchen_status]).sort()).toEqual([[3, 0, 'cancelled'], [5, 5, 'served']]);
+    expect([await heads(t.sessionId), await billQty(f, t.sessionId)]).toEqual([5, 5]);
+    expect(await queue(f)).toEqual([]);
+  });
+
+  it('waits for a package swap, then says the line was cancelled', async () => {
+    const w = await world();
+    const { f } = w;
+    const other = await bundlePackage(f);
+    const t = await table(w, 3);
+    const requestId = await asOrg(f.orgId, (tx) => requestChange(tx, w.server, { storeId: f.storeId, sessionId: t.sessionId, kind: 'package', variantId: other.variantId, reasonKey: 'guest_request' })).then((r) => r.requestId);
+    expect(await refusal(raced(f, approve(f, requestId), () => serve(f, t.lineId)))).toBe('That line was cancelled.');
+    expect(await queue(f)).toHaveLength(1);
+  });
+});
+
 describe('the database holds taken_off_qty', () => {
   it('only goes up, never above served_qty, only on a package line, never once the table is paid', async () => {
     const w = await world();
@@ -362,5 +478,10 @@ describe('the database holds taken_off_qty', () => {
     await expect(set(t.lineId, 1)).rejects.toThrow(/only goes up/);
     await pay(f, t.sessionId);
     await expect(set(t.lineId, 3)).rejects.toThrow(/paid table session/);
+
+    const v = await table(w, 3);
+    await serve(f, v.lineId);
+    await asOrg(f.orgId, (tx) => voidUnpaidSession(tx, f.counter, { ...base(f), sessionId: v.sessionId, reason: 'The group left early', voidedAtDevice: nowIso(), offline: false }));
+    await expect(set(v.lineId, 1)).rejects.toThrow(/paid table session or a voided one/);
   });
 });

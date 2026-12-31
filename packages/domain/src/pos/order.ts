@@ -437,7 +437,8 @@ function sameSpotId(old: string): string | undefined {
 /**
  * The billed heads changed from `before` to `after`. The package line(s) follow (rulings 1 and 2): nothing served - the queued package lines are
  * cancelled (their discounts removed with them) and re-made at the new heads at the SAME prices. Once any of the package is served (T-800) the lines stay and nothing goes to the kitchen:
- * units still waiting are marked served; an INCREASE writes an already-served line for the difference; a DECREASE needs `approveLower` (refused without it) and takes units no discount
+ * units still waiting are marked served; an INCREASE never needs a manager and writes an already-served line for what the lines do not cover yet (nothing inside a bundle); a DECREASE below what
+ * the lines cover needs `approveLower` (refused without it) and takes units no discount
  * covers off the bill, newest line first. A bundle line is never touched: only its extra heads come off. `keepLines` adds the difference without re-making.
  */
 async function followHeads(tx: Tx, actor: Actor, ctx: { storeId: string; pairingId: string | null }, session: SessionRow, before: number, after: number, at: Date, o: { keepLines?: boolean; approveLower?: ApproveLower } = {}): Promise<Lowered | null> {
@@ -450,7 +451,7 @@ async function followHeads(tx: Tx, actor: Actor, ctx: { storeId: string; pairing
   }
   const covered = pkg.reduce((a, l) => a + (l.bundleHeads ?? l.qty), 0);
   const served = pkg.some((l) => l.kitchenStatus === 'served' || l.servedQty > 0);
-  const lower = served && after < covered;
+  const lower = served && after < covered && after < before;
   if (lower && !o.approveLower) throw refuse('pos: package served, heads decreased', PACKAGE_SERVED);
   // Audit F2: seniors and PWDs on the package are guests at the table: never more of them than the new heads.
   const statutoryOnPackage = pkg.flatMap((l) => l.discounts).filter((d) => d.kind === 'senior' || d.kind === 'pwd').reduce((a, d) => a + d.qty, 0);
@@ -747,10 +748,14 @@ export async function serveLine(tx: Tx, actor: Actor, input: { storeId: string; 
   await authorize(tx, actor, 'serve_pos_ticket', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
   const at = deviceTime(input.servedAtDevice, 'The serving time');
-  const line = await posV2Repo.getLine(tx, actor.orgId, input.storeId, uuidInput(input.lineId, 'The line id'));
+  let line = await posV2Repo.getLine(tx, actor.orgId, input.storeId, uuidInput(input.lineId, 'The line id'));
   if (!line) throw gone('pos: line not found', 'line');
-  if (line.kind === 'package' && (await posV2Repo.lockSession(tx, actor.orgId, input.storeId, line.sessionId))?.mode === 'dine_in') {
-    const waiting = (await posV2Repo.listQueuedLinesOfSession(tx, actor.orgId, input.storeId, line.sessionId, { forUpdate: true })).filter((l) => l.kind === 'package' && l.menuItemVariantId === line.menuItemVariantId && toServe(l) > 0);
+  const session = line.kind === 'package' ? await posV2Repo.lockSession(tx, actor.orgId, input.storeId, line.sessionId) : undefined;
+  // Read again: a swap may have cancelled the line while this waited for the table.
+  if (session) line = (await posV2Repo.getLine(tx, actor.orgId, input.storeId, line.id))!;
+  if (session?.mode === 'dine_in') {
+    const variant = line.menuItemVariantId;
+    const waiting = (await posV2Repo.listQueuedLinesOfSession(tx, actor.orgId, input.storeId, line.sessionId, { forUpdate: true })).filter((l) => l.kind === 'package' && l.menuItemVariantId === variant && toServe(l) > 0);
     // A count change may have re-made the line under a kitchen screen that has not polled yet: what now waits is served.
     if (waiting.length === 0 && line.kitchenStatus === 'cancelled') throw refuse('pos: line cancelled', 'That line was cancelled.');
     for (const l of waiting) await writeServe(tx, actor, { storeId: input.storeId, pairingId, line: l, at, qty: toServe(l) });

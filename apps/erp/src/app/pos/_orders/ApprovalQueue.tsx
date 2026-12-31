@@ -51,8 +51,7 @@ export function ApprovalQueue({ storeId, rows, online }: { storeId: string; rows
   };
   const askApprove = async (id: string) => {
     setProblem(null);
-    setPreview(null);
-    setPin('');
+    close();
     setConfirm({ id, decision: 'approve' });
     try {
       const r = await previewChangeAction({ storeId, requestId: id });
@@ -113,7 +112,7 @@ export function ApprovalQueue({ storeId, rows, online }: { storeId: string; rows
                   <button type="button" data-erp-size="free" className={GO} disabled={!online} aria-label={`Approve, ${table}`} onClick={() => void askApprove(r.id)}>
                     Approve
                   </button>
-                  <button type="button" data-erp-size="free" className={NO} disabled={!online} aria-label={`Reject, ${table}`} onClick={() => (setProblem(null), setPin(''), setConfirm({ id: r.id, decision: 'reject' }))}>
+                  <button type="button" data-erp-size="free" className={NO} disabled={!online} aria-label={`Reject, ${table}`} onClick={() => (setProblem(null), close(), setConfirm({ id: r.id, decision: 'reject' }))}>
                     Reject
                   </button>
                 </div>

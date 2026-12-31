@@ -9,10 +9,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const preview = vi.fn();
 const decide = vi.fn();
 vi.mock('@/app/pos/refills/actions', () => ({ previewChangeAction: (i: unknown) => preview(i), decideChangeAction: (i: unknown) => decide(i) }));
+const KITCHEN = vi.hoisted(() => ({ serve: vi.fn(), serveAll: vi.fn(), beep: vi.fn() }));
+vi.mock('@/app/pos/kitchen/actions', () => ({ serveLineAction: (i: unknown) => KITCHEN.serve(i), serveAllAction: (i: unknown) => KITCHEN.serveAll(i), cancelLineAction: vi.fn(), recentlyServedAction: vi.fn() }));
+vi.mock('@/app/pos/_kitchen/new-ticket-sound', async (real) => ({ ...(await real<object>()), createSound: () => ({ ready: () => true, turnOn: async () => true, beep: KITCHEN.beep }) }));
 
 import { ApprovalQueue, type ChangeRequestRow } from '@/app/pos/_orders/ApprovalQueue';
 import { buildKitchenCards, rowKeyOf, stationCounts, type KitchenTicket } from '@/app/pos/_kitchen/cards';
 import { KitchenBoard } from '@/app/pos/_kitchen/KitchenBoard';
+import { Kitchen } from '@/app/pos/_kitchen/Kitchen';
+import { PosContext, type PosContextValue } from '@/app/pos/_shell/pos-context';
 import { newTicketLineIds } from '@/app/pos/_kitchen/new-ticket-sound';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -25,6 +30,7 @@ beforeEach(() => {
   root = createRoot(host);
   preview.mockReset();
   decide.mockReset();
+  for (const f of Object.values(KITCHEN)) f.mockReset();
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -71,11 +77,17 @@ describe('the approval box', () => {
     expect(button('Yes, approve').disabled).toBe(true);
   });
 
-  it('closing the box clears the passcode', async () => {
+  it('closing the box clears the passcode, by Cancel or by opening another request', async () => {
     await open(true);
     await type('123456');
     await click(button('Cancel'));
     await click(button('Approve'));
+    expect(pinBox()!.value).toBe('');
+
+    await render(createElement(ApprovalQueue, { storeId: 'st', rows: [ROW, { ...ROW, id: 'r2', standNumber: 6 }], online: true }));
+    await type('123456');
+    await click(host.querySelector('[aria-label="Approve, Stand 6"]')!);
+    expect(host.querySelector('[data-request="r2"] input[type="password"]')).not.toBeNull();
     expect(pinBox()!.value).toBe('');
   });
 });
@@ -120,5 +132,42 @@ describe('one row for one package order', () => {
     expect(onServe).toHaveBeenCalledWith('a');
     await click(button('Mark all served'));
     expect(onAllOut).toHaveBeenCalledWith(['a', 'b']);
+  });
+});
+
+const ctx = (kitchenQueue: KitchenTicket[]): PosContextValue => ({
+  storeId: 'st', paired: false, personId: 'p', offlineActorPersonId: null, online: true, openStands: null, kitchenQueue, refillQueue: [], refillTables: [],
+  held: new Set(['serve_pos_ticket']), stateVersion: 1, pendingEvents: [], ordersSnapshot: { stands: [], menu: { stations: STATIONS, items: [] } as never }, bodiesRef: { current: {} }, requestDrain: () => undefined, setResultsHandler: () => undefined,
+});
+const show = (queue: KitchenTicket[]) => render(createElement(PosContext.Provider, { value: ctx(queue) }, createElement(Kitchen)));
+const labelled = (start: string) => [...host.querySelectorAll('button')].filter((b) => b.getAttribute('aria-label')?.startsWith(start));
+
+describe('the Kitchen screen and a package order', () => {
+  it('a guest change on a waiting package is silent; a package swap beeps', async () => {
+    await show([BUNDLE, EXTRA]);
+    await show([ticket('z', { ...GROUP, guests: 4 })]);
+    expect(KITCHEN.beep).not.toHaveBeenCalled();
+    await show([ticket('y', { guests: 4, groupKey: 's1:v2' })]);
+    expect(KITCHEN.beep).toHaveBeenCalledTimes(1);
+  });
+
+  it('Serve takes every line of the row off at once, and a refusal brings every line back', async () => {
+    let answer!: (r: unknown) => void;
+    KITCHEN.serve.mockReturnValue(new Promise((r) => (answer = r)));
+    KITCHEN.serveAll.mockResolvedValue({ ok: true, saved: [], alreadyServed: [], failed: [] });
+    await show([BUNDLE, EXTRA]);
+    await click(labelled('Serve:')[0]!);
+    expect(host.querySelectorAll('li[data-line]')).toHaveLength(0);
+    await act(async () => answer({ ok: false, error: 'That line was cancelled.' }));
+    expect(host.textContent).toContain('That line was cancelled.');
+    expect(host.querySelectorAll('li[data-line]')).toHaveLength(1);
+    await click(button('Mark all served'));
+    expect(KITCHEN.serveAll).toHaveBeenCalledWith({ storeId: 'st', lineIds: ['a', 'b'] });
+  });
+
+  it('a package order row has Serve and no Cancel; an item and a refill keep both', async () => {
+    await show([BUNDLE, EXTRA, ticket('c', { kind: 'item', name: 'Cola' }), ticket('r', { kind: 'refill', name: 'Pork' })]);
+    expect(labelled('Serve:')).toHaveLength(3);
+    expect(labelled('Cancel:').map((b) => b.closest('li')!.getAttribute('data-line'))).toEqual(['c', 'r']);
   });
 });

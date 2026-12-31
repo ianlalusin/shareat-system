@@ -13,7 +13,7 @@ The same evening: "adding and subtracting a customer count should not trigger re
 - "The package was served" means any part of it. Where a line still has units waiting at that moment (rows from before this change), a count change first marks those units served in the same way.
 
 ## 1. The rule
-- It is still a server's request that the cashier's screen approves (T-798). Only the refusal "The package was already served. Void the table or keep the guest count." changes: in exactly that case (some of the package is served and the new count is below what the package lines charge for) approving needs a manager.
+- It is still a server's request that the cashier's screen approves (T-798). Only the refusal "The package was already served. Void the table or keep the guest count." changes: in exactly that case (some of the package is served and the new count is below what the package lines charge for and below the count billed before) approving needs a manager; a count that goes up never does.
 - The manager is the signed-in person when they hold `approve_pos_correction` at the store, else a manager's passcode typed on the tablet: `postSaleApprover`, as `unlockHeads` uses it. A wrong or missing passcode refuses and changes nothing; the request stays pending.
 - Every other caller that can lower the count keeps the refusal. The "not your own request" rule is unchanged and comes first.
 - Nothing served yet: as today, the cashier approves alone.
