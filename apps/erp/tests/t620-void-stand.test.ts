@@ -35,14 +35,14 @@ describe('T-620 the projection', () => {
   it('a queued void takes the table off the open list and frees its stand', () => {
     const before = projectOrders(SERVER as never, [], SNAPSHOT as never);
     expect(before.tiles.map((t) => t.sessionId)).toEqual([S]);
-    expect(seatStandChoices(SNAPSHOT.stands, before.tiles).find((c) => c.id === IDS.stand5)?.inUse).toBe(true);
+    expect(seatStandChoices(SNAPSHOT.stands, before.tiles).map((c) => c.id)).not.toContain(IDS.stand5);
     const after = projectOrders(SERVER as never, queued('session.voided'), SNAPSHOT as never);
     expect(after.tiles).toEqual([]);
     expect(after.sessions[S]).toBeUndefined();
-    expect(seatStandChoices(SNAPSHOT.stands, after.tiles).find((c) => c.id === IDS.stand5)?.inUse).toBe(false);
+    expect(seatStandChoices(SNAPSHOT.stands, after.tiles).map((c) => c.id)).toContain(IDS.stand5);
   });
   it('an unrelated queued event leaves the table where it was', () => {
-    expect(projectOrders(SERVER as never, queued('heads.set'), SNAPSHOT as never).tiles.map((t) => t.sessionId)).toEqual([S]);
+    expect(projectOrders(SERVER as never, queued('session.details_set'), SNAPSHOT as never).tiles.map((t) => t.sessionId)).toEqual([S]);
   });
 });
 
@@ -62,7 +62,7 @@ describe('T-620 / T-671 S2 the void dialog and button', () => {
 
   const view = (o: { voidTable?: { onVoid: () => void; blockedNote: string | null }; paid?: boolean; readOnly?: boolean }) => {
     const p = projectOrders(SERVER as never, o.paid ? ([{ seq: 1, kind: 'sale.completed', personId: PERSON, occurredAtDevice: NOW.toISOString(), payload: { sessionId: S } }] as never) : [], SNAPSHOT as never);
-    return renderToStaticMarkup(createElement(OrdersView, { readOnly: o.readOnly ?? false, tiles: p.tiles, sessions: p.sessions, selectedSessionId: S, nowMs: NOW.getTime(), onSeat: () => undefined, onTakeOut: () => undefined, onSelect: () => undefined, onHeads: () => undefined, onAddItems: () => undefined, onCancelLine: () => undefined, ...(o.voidTable ? { voidTable: o.voidTable } : {}) }));
+    return renderToStaticMarkup(createElement(OrdersView, { readOnly: o.readOnly ?? false, tiles: p.tiles, sessions: p.sessions, selectedSessionId: S, nowMs: NOW.getTime(), onSeat: () => undefined, onTakeOut: () => undefined, onSelect: () => undefined,onAddItems: () => undefined, onCancelLine: () => undefined, ...(o.voidTable ? { voidTable: o.voidTable } : {}) }));
   };
   it('the panel offers Void table on an unpaid table, enabled (a cashier needs no manager)', () => {
     const open = view({ voidTable: { onVoid: () => undefined, blockedNote: null } });
