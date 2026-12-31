@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 /** T-795 section 5: the new-order choice, its price and hint; the delivery fill; the wording of a pack line. */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement as h, type ReactElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { packQuantityText, packRecordText } from '@shareat/domain/pack';
 import { NewOrderForm } from '../src/app/trade/orders/NewOrderForm';
 import { PriceRateForm } from '../src/app/prices/PriceRateForm';
+import { previewListRateAction } from '../src/app/customers/actions';
 import { unitsFor } from '../src/app/inventory/deliveries/NewDeliveryForm';
+
+vi.mock('../src/app/customers/actions', () => ({ setPriceAction: vi.fn(), previewListRateAction: vi.fn(async () => ({ cost: '40.00', price: '41.00' })) }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -115,6 +118,9 @@ describe('T-795 price form', () => {
     expect(host.textContent).toContain(`priced per ${unit}`);
     await choose(host.querySelector<HTMLSelectElement>('select[name="itemId"]')!, 'i1');
     expect(host.querySelector<HTMLSelectElement>('select[name="unit"]')!.value).toBe(unit);
+    await choose(host.querySelector<HTMLSelectElement>('select[name="pricingMode"]')!, 'fixed_markup');
+    await type(host.querySelector<HTMLInputElement>('input[name="markupAmount"]')!, '6');
+    await vi.waitFor(() => expect(previewListRateAction).toHaveBeenLastCalledWith(expect.objectContaining({ markupAmount: '6', unit })), { timeout: 5000 });
   });
 });
 

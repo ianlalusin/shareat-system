@@ -298,7 +298,7 @@ export function NewDeliveryForm({
               />
             </label>
             <label className={label}>
-              Unit cost ₱
+              {l.purchaseUnit.trim() ? `Cost per ${l.purchaseUnit.trim()} ₱` : 'Unit cost ₱'}
               <Input
                 name="unitCost"
                 required={required}

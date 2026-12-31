@@ -25,8 +25,8 @@ export function plainNumber(value: string): string {
 }
 
 /** The item's pack: a container buying unit with a size that a line can store (above 0, at most 3 decimals). */
-export function packOf(item: { purchaseUnit: string | null; purchaseFactor: string | null }): Pack | null {
-  if (!isPackUnit(item.purchaseUnit) || item.purchaseFactor === null) return null;
+export function packOf(item: { purchaseUnit?: string | null; purchaseFactor?: string | null }): Pack | null {
+  if (!isPackUnit(item.purchaseUnit) || !item.purchaseFactor) return null;
   const size = plainNumber(item.purchaseFactor);
   return /^\d+(\.\d{1,3})?$/.test(size) && /[1-9]/.test(size) ? { unit: item.purchaseUnit, size } : null;
 }

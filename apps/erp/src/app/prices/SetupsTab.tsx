@@ -79,7 +79,7 @@ function rowView(l: SetupRow) {
     base: l.row.pricingMode === 'fixed' ? '-' : l.cost === null ? 'No cost yet' : peso(l.cost),
     rule: rowRuleText(l.row),
     // T-795: a per-pack row whose item lost its pack has no price for that reason, not for want of a cost.
-    final: l.final !== null ? peso(l.final) : isPackUnit(l.row.unit) ? 'No pack on the item' : 'No cost yet',
+    final: l.final !== null ? peso(l.final) : isPackUnit(l.row.unit) && packOf(l.row)?.unit !== l.row.unit ? 'No pack on the item' : 'No cost yet',
     packLine: l.packFinal ? `${peso(l.packFinal.rate)} per ${l.packFinal.pack.unit} (${l.packFinal.pack.size} ${l.row.baseUnit})` : null,
     cost: hasCost(l.cost) ? peso(l.cost) : 'No cost yet',
     margin: m ? `${peso(m.amount)} (${m.percent}%)` : '-',

@@ -6,7 +6,7 @@
  *
  * All three figure boxes stay in the form (a refused save puts the typing back by name); only the chosen way's is shown, and the action reads only that one.
  */
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { PRICE_SET_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import type { Pack } from '@shareat/domain/pack';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -27,7 +27,7 @@ export interface RateItemOption {
 
 type Mode = 'fixed' | 'fixed_markup' | 'percent_markup';
 
-const NAMES = ['itemId', 'pricingMode', 'markupAmount', 'markupPercent', 'unit'] as const;
+const NAMES = ['itemId', 'pricingMode', 'markupAmount', 'markupPercent'] as const;
 
 /** The form: ONE ruled record, so every control below sits lexically inside its own `rules` (T-440 S2 G2). */
 export function PriceRateForm({ listId, items }: { listId: string; items: RateItemOption[] }) {
@@ -35,7 +35,7 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
     <CheckedForm rules={PRICE_SET_RULES} action={setPriceAction} className="space-y-4">
       <input type="hidden" name="priceListId" value={listId} />
       <LiveMode items={items}>
-        {(mode, item) => (
+        {(mode, item, unit, setUnit) => (
           <FormGrid>
             <Field label="Item" width="long" hint="From the item master. Item not listed? Add it under Items first." rule={PRICE_SET_RULES.itemId}>
               <Select {...nativeAttrs(PRICE_SET_RULES.itemId)} defaultValue="" className="w-full">
@@ -68,7 +68,7 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
             {/* T-795: the unit is sent as a value, never blank: `upsertPriceListItem` keeps the old one when given none. */}
             {item?.pack && (
               <Field label="Price is" width="short">
-                <Select key={item.id} name="unit" defaultValue={item.perPack ? item.pack.unit : item.baseUnit} className="w-full">
+                <Select name="unit" value={unit} onChange={(e) => setUnit(e.target.value)} className="w-full">
                   <option value={item.baseUnit}>Per {item.baseUnit}</option>
                   <option value={item.pack.unit}>
                     Per {item.pack.unit} ({item.pack.size} {item.baseUnit})
@@ -90,20 +90,23 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
 }
 
 /** Hooks need to sit INSIDE the form: watches it, hands the chosen way to the controls, then draws the live line. */
-function LiveMode({ items, children }: { items: RateItemOption[]; children: (mode: Mode, item: RateItemOption | undefined) => ReactNode }) {
+function LiveMode({ items, children }: { items: RateItemOption[]; children: (mode: Mode, item: RateItemOption | undefined, unit: string, setUnit: (unit: string) => void) => ReactNode }) {
   const values = useFormValues(NAMES);
   const mode = (values?.pricingMode || 'fixed') as Mode;
   const itemId = values?.itemId ?? '';
   const item = items.find((i) => i.id === itemId);
+  // The preview and the save must judge the same unit, so it is held here and not read back from a box that appears after the item is picked.
+  const [chosen, setChosen] = useState<{ itemId: string; unit: string } | null>(null);
+  const unit = chosen?.itemId === itemId ? chosen.unit : item?.perPack && item.pack ? item.pack.unit : (item?.baseUnit ?? '');
   const inputs = useMemo(
-    () => (values && itemId && mode !== 'fixed' ? { itemId, pricingMode: mode, markupAmount: values.markupAmount ?? '', markupPercent: values.markupPercent ?? '', unit: values.unit ?? '' } : null),
-    [values, itemId, mode],
+    () => (values && itemId && mode !== 'fixed' ? { itemId, pricingMode: mode, markupAmount: values.markupAmount ?? '', markupPercent: values.markupPercent ?? '', unit } : null),
+    [values, itemId, mode, unit],
   );
   const preview = useLookupCheck(previewListRateAction, inputs);
 
   return (
     <div className="space-y-4">
-      {children(mode, item)}
+      {children(mode, item, unit, (next) => setChosen({ itemId, unit: next }))}
       {mode !== 'fixed' && (
         <p aria-live="polite" className="text-sm text-neutral-700 dark:text-neutral-300">
           {!itemId
