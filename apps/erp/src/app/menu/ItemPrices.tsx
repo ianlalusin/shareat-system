@@ -52,7 +52,7 @@ interface BoxProps {
 
 function Pesos({ children }: { children: ReactNode }) {
   return (
-    <span className="flex flex-wrap items-center gap-x-1">
+    <span className="flex flex-wrap items-center gap-x-2">
       <span aria-hidden="true" className="w-3 shrink-0 text-xs text-muted">
         ₱
       </span>
@@ -115,7 +115,7 @@ export function OnlinePriceBox({ storeId, variantId, name, view, lockedBecause }
 export function PriceWords({ view, href, label }: { view: PriceText; href: string | null; label: string }) {
   const badge = view.badge && <Badge tone="warning" label={view.badge} />;
   return (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-1">
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2">
       {href ? (
         <Link href={href} className={`${NAV_LINK} min-w-0 tabular-nums md:min-h-8`} title={view.title ?? undefined} aria-label={`${label}: ${view.text}${view.title ? `, ${view.title}` : ''}`}>
           {view.text}

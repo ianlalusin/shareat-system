@@ -75,6 +75,7 @@ const BUTTON_STAYS: Record<string, string> = {};
 const NO_PENDING_CONTROL: Record<string, string> = {};
 /** Part 3: a client file that awaits an action and shows its busy state elsewhere. Each reason is proven by `PROOF`. */
 const CLIENT_EXEMPT: Record<string, { why: string; file: string; proof: RegExp }> = {
+  'app/menu/ItemPrices.tsx': { why: 'the two price boxes save through MoneyBox: read only and busy while saving, and one save at a time', file: 'app/menu/MoneyBox.tsx', proof: /aria-busy={pending/ },
   'app/pos/_kitchen/Kitchen.tsx': {
     why: 'optimistic: the line leaves the board at once and a ref refuses a second press; the cancel dialog carries its own busy flag',
     file: 'app/pos/_kitchen/KitchenDialogs.tsx',

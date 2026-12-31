@@ -48,7 +48,7 @@ export function CategoryList({ viewKey, sections }: { viewKey: string; sections:
         const bodyId = `${base}-${s.id}`;
         return (
           <section key={s.id} aria-label={s.name} data-category={s.id}>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-surface-border py-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-surface-border">
               <h2 className="min-w-0 flex-1 basis-48 text-sm">
                 <button
                   type="button"

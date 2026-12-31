@@ -241,7 +241,7 @@ function ItemLine({ data, r, moveTo }: { data: OnePageData; r: ItemRow; moveTo: 
 function ColumnNames({ data, rows }: { data: OnePageData; rows: ItemRow[] }) {
   const tickable = rows.filter((r) => priceLock(data, r) === null).map((r) => r.variantId);
   return (
-    <div role="row" className={`items-center border-b border-surface-border py-1 text-xs font-semibold text-muted ${data.canPrice ? 'flex' : 'hidden'} ${GRID}`}>
+    <div role="row" className={`items-center border-b border-surface-border py-2 text-xs font-semibold text-muted ${data.canPrice ? 'flex' : 'hidden'} ${GRID}`}>
       <span data-col="name" className="flex min-w-0 items-center gap-4">
         <span className="max-md:hidden">Item</span>
         {data.canPrice && <SelectCategory ids={tickable} category={rows[0]!.categoryName} />}
