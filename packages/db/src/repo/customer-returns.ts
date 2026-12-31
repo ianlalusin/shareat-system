@@ -151,6 +151,16 @@ export async function returnedQuantityForOrderLine(tx: Tx, tradeOrderLineId: str
   return row?.total ?? '0';
 }
 
+/** T-795. Σ money already given back for a trade order line, across every POSTED return. */
+export async function returnedAmountForOrderLine(tx: Tx, tradeOrderLineId: string): Promise<string> {
+  const [row] = await tx
+    .select({ total: sql<string>`coalesce(sum(${customerReturnLines.amount}), 0)::text` })
+    .from(customerReturnLines)
+    .innerJoin(customerReturns, eq(customerReturns.id, customerReturnLines.returnId))
+    .where(and(eq(customerReturnLines.tradeOrderLineId, tradeOrderLineId), eq(customerReturns.status, 'posted')));
+  return row?.total ?? '0';
+}
+
 export async function markVoid(tx: Tx, id: string, voidedBy: string, reason: string, at: Date): Promise<void> {
   await tx
     .update(customerReturns)

@@ -286,7 +286,7 @@ export async function updateItem(
     }
     // T-391 S1: one audited path for the buying unit.
     if ('purchaseUnit' in values || 'purchaseFactor' in values) {
-      const sentence = "Set the buying unit with Buying unit on the item's page.";
+      const sentence = "Set the pack with Pack on the item's page.";
       throw refuse(sentence, sentence);
     }
     // T-383 R2: one audited path for the name and the code.
@@ -333,7 +333,7 @@ export async function changeItemBaseUnit(
     assertServiceShape(item.kind, input.baseUnit, {}); // T-502 R6: a service stays "each"
     // T-391 S1: the buying-unit factor is in the OLD base unit; changing the base under it would silently re-read it.
     if (item.purchaseUnit !== null) {
-      const sentence = "Clear the buying unit first; its factor is in the old unit.";
+      const sentence = 'Clear the pack first, then change the unit.';
       throw refuse(sentence, sentence);
     }
     await itemsRepo.updateItem(trx, actor.orgId, input.itemId, { baseUnit: input.baseUnit });
@@ -366,11 +366,27 @@ function roundToScale6(raw: string): string {
 }
 
 /**
+ * T-795. pcs and roll are counted, so a pack of them holds a whole number, 2 or more; a measure holds at most 3 decimals (the
+ * order line stores the size at 3). Zero and below are left to the database CHECK, which owns that rule.
+ */
+function assertPackSize(baseUnit: BaseUnit, factor: string): void {
+  if (!/[1-9]/.test(factor) || factor.startsWith('-')) return;
+  const counted = baseUnit === 'pcs' || baseUnit === 'roll';
+  const ok = counted ? /^(?!1(\.0*)?$)\d+(\.0*)?$/.test(factor) : /^\d+(\.\d{0,3}0*)?$/.test(factor);
+  if (ok) return;
+  const sentence = counted
+    ? `A pack of ${baseUnit} holds a whole number, 2 or more.`
+    : `The size of a pack can have at most 3 decimals.`;
+  throw refuse(`setItemPurchaseUnit: pack size ${factor} ${baseUnit}`, sentence);
+}
+
+/**
  * ⭐ T-391 S1. Set (or clear, with both null) an item's default buying unit: `box` / `24` for a box of 24 pcs. Gated on
  * `approve_item` and audited like `changeItemBaseUnit`, because T-390 divides delivered prices by the factor. The rules
  * (both or neither; not the base unit; a listed unit; a positive finite factor) are the database's CHECKs, not
  * re-implemented here, so a refused pair surfaces as the constraint's own error and writes no audit row (the append
  * comes after the UPDATE, in the same transaction). Setting what is already set writes nothing.
+ * T-795: this is the item's "Pack". A person's size must be countable (`assertPackSize`); the master-data load (`etl`) is not judged.
  */
 export async function setItemPurchaseUnit(
   tx: Tx,
@@ -392,6 +408,7 @@ export async function setItemPurchaseUnit(
         throw refuse((e as Error).message, msg);
       }
     }
+    if (input.source !== 'etl' && input.purchaseUnit !== null && factor !== null) assertPackSize(item.baseUnit, factor);
     const same =
       item.purchaseUnit === input.purchaseUnit &&
       (item.purchaseFactor === null || factor === null

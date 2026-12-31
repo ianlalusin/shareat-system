@@ -35,7 +35,8 @@ import { branchPriceFor } from '../items';
 import { noQuoteSentence, quoteForCustomer, quoteWithReason } from '../customers/quote';
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
-import { add, compare, money, subtract, toCentavos, ZERO, type Money } from '@shareat/core/money';
+import { add, compare, decimal, money, subtract, toCentavos, ZERO, type Decimal, type Money } from '@shareat/core/money';
+import { isPackUnit, packOf, piecesIn, shareOfAmount } from '../shared/pack';
 import { bookedReceiptQuantity, confirmReceipt, dispatchOrder, postInternalFreight, roomStockKey, type ReceiptLineInput } from '../commissary/transfer';
 import { consume, reverseConsumption } from '../stock/consume';
 import { postConsumption } from '../stock/consumption-posting';
@@ -140,6 +141,10 @@ export interface TradeLineDraft {
    *  (existing callers, tests), so "Line n" still names something rather than nothing. Not
    *  persisted — `tradeRepo.insertLines` and the `lines.push` shape below are unchanged. */
   readonly lineNo?: number;
+  /** T-795. Sold by the pack: `quantity` is a count of packs and `rate` the price of one pack. Outside buyers only. */
+  sellBy?: 'pack';
+  /** The pack size the person saw; a different one on the item is refused. */
+  packSizeShown?: string;
 }
 
 export interface CreateTradeOrderInput {
@@ -226,7 +231,7 @@ export async function createTradeOrder(
       );
     }
 
-    const lines: { itemId: string; quantity: Quantity; unit: string; rate: Money; lineTotal: Money }[] = [];
+    const lines: { itemId: string; quantity: Quantity; unit: string; rate: Money; lineTotal: Money; pack?: { unit: string; size: Decimal<'14,3'>; rate: Money } }[] = [];
     let total: Money = ZERO;
 
     // S5e L3a: the shipment note and its reconciliation tell items apart one line at a time, so a franchise order names each item once.
@@ -280,6 +285,20 @@ export async function createTradeOrder(
         }
       }
 
+      // T-795. The pack is read from the item here, and this is the only place a quantity is multiplied by it.
+      const pack = draft.sellBy === 'pack' ? packOf(item) : null;
+      if (draft.sellBy === 'pack') {
+        if (treatment !== 'external') {
+          throw refuse(
+            `createTradeOrder: line ${n} is sold by the pack to a ${treatment} customer.`,
+            `Line ${n}: Packs are only for sales to outside buyers. Enter ${item.name} in ${item.baseUnit}.`,
+          );
+        }
+        if (!pack || (draft.packSizeShown !== undefined && Number(draft.packSizeShown) !== Number(pack.size))) {
+          throw refuse(`createTradeOrder: line ${n}'s pack of ${item.name} changed.`, `The pack of ${item.name} changed. Check the line and save again.`);
+        }
+      }
+
       // T-151. An INTERNAL transfer is charged cost-plus, not off a rate card: a branch is not
       // quoted a price list, it is charged what the goods cost plus the agreed markup. A stated
       // rate still wins - the branch price is a default, never a lock.
@@ -291,7 +310,7 @@ export async function createTradeOrder(
       // T-649: an outside buyer's rate comes from ONE resolver: its own price list, else the org's default list; a markup row works off the delivery cost today.
       // Read even when the line states its own rate: the list's unit still applies (a stated rate wins, the quote is a default).
       const quoted = treatment === 'internal' ? undefined : ((await quoteForCustomer(trx, actor.orgId, input.customerId, draft.itemId)) ?? undefined);
-      const rawRate = draft.rate ?? derived ?? quoted?.rate;
+      const rawRate = draft.rate ?? derived ?? (pack ? quoted?.packRate : quoted?.rate);
       if (rawRate === undefined || rawRate === null) {
         const unpriced =
           treatment === 'internal'
@@ -326,6 +345,29 @@ export async function createTradeOrder(
         throw refuse(`createTradeOrder: line ${n} has a quantity of ${draft.quantity}.`, `Line ${n} has a quantity of ${draft.quantity}.`);
       }
 
+      if (pack) {
+        const packs = parsedQuantity;
+        const pieces = toThousandths(packs) % 1000n === 0n ? piecesIn(packs, pack.size) : null;
+        if (pieces === null) {
+          throw refuse(`createTradeOrder: line ${n} has ${draft.quantity} packs.`, `Line ${n}: enter a whole number of packs.`);
+        }
+        const baseQuantity = parseQuantityInput(pieces, `createTradeOrder: line ${n}'s quantity`, `Line ${n}'s quantity`);
+        const packTotal = parseMoneyInput(lineProductText(packs, rate), `createTradeOrder: line ${n}'s total`, `Line ${n}'s total`);
+        if (compare(packTotal, ZERO) <= 0) {
+          throw refuse(`createTradeOrder: line ${n} comes to zero, so it bills nothing.`, `Line ${n} comes to zero, so it bills nothing.`);
+        }
+        total = add(total, packTotal);
+        lines.push({
+          itemId: draft.itemId,
+          quantity: baseQuantity,
+          unit: item.baseUnit,
+          rate: money(shareOfAmount(rate, '1', pack.size)),
+          lineTotal: packTotal,
+          pack: { unit: pack.unit, size: decimal(pack.size, '14,3'), rate },
+        });
+        continue;
+      }
+
       // T-328/DEF-272 — this call now STANDS BETWEEN a non-finite `quantity`/`rate` pair and two
       // `numeric` columns (`trade_order_lines.rate`, `.line_total`): rate and quantity are parsed
       // above, but that parses each FIELD on its own — the PRODUCT of two valid numbers still
@@ -346,7 +388,8 @@ export async function createTradeOrder(
       lines.push({
         itemId: draft.itemId,
         quantity: parsedQuantity,
-        unit: draft.unit?.trim() || quoted?.unit || item.baseUnit,
+        // T-795: a container on the price row says how it is PRICED; a line by the piece is never labelled with it.
+        unit: draft.unit?.trim() || (quoted?.unit && !isPackUnit(quoted.unit) ? quoted.unit : item.baseUnit),
         rate,
         lineTotal,
       });

@@ -324,6 +324,8 @@ traced; "grep only" = not traced further than the pattern match.
 | `itemId` L47 | apps/erp/src/app/trade/orders/actions.ts | OUT | id — grep only |
 | `quantity` L48 | apps/erp/src/app/trade/orders/actions.ts | IN | `trade/index.ts`'s `Number(draft.quantity)<=0` guard is NaN-blind (per orchestrator's correction) — read the block; see QUESTION 3 |
 | `rate` L49 | apps/erp/src/app/trade/orders/actions.ts | IN | `trade/index.ts`'s `Number(rate)<0` guard is NaN-blind; only intercepted indirectly via `parseMoneyInput` on the *derived* `lineTotal`, misattributing the message — read the block |
+| `sellBy` (T-795) | apps/erp/src/app/trade/orders/actions.ts | OUT | a choice, "pack" or blank; not money |
+| `packSizeShown` (T-795) | apps/erp/src/app/trade/orders/actions.ts | OUT | a size compared with the item's own, never stored; not money |
 | `lineId` L116 | apps/erp/src/app/trade/orders/actions.ts | OUT | id — grep only |
 | `receivedQuantity` L117 | apps/erp/src/app/trade/orders/actions.ts | OUT | quantity, not money — grep only |
 | `shortageReason` L118 | apps/erp/src/app/trade/orders/actions.ts | OUT | free text — grep only |

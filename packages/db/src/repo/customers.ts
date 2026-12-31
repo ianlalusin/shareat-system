@@ -376,6 +376,9 @@ export interface PriceListItemRow {
   markupAmount: string | null;
   markupPercent: string | null;
   unit: string | null;
+  /** T-795. The item's pack columns, joined, so a row can be priced by the pack. */
+  purchaseUnit?: string | null;
+  purchaseFactor?: string | null;
   /** Joined from `items` — the name and code belong to the item, never copied onto the rate. */
   itemName?: string;
   itemCode?: string;
@@ -481,7 +484,7 @@ export async function upsertPriceListItem(tx: Tx, input: UpsertPriceListItemInpu
 
 const PRICE_LIST_ITEM_SELECT = sql`pli.id, pli.org_id, pli.price_list_id, pli.item_id, pli.pricing_mode, pli.rate::text as rate,
            pli.markup_amount::text as markup_amount, pli.markup_percent::text as markup_percent, pli.unit,
-           i.name as item_name, i.code as item_code, i.base_unit`;
+           i.name as item_name, i.code as item_code, i.base_unit, i.purchase_unit, i.purchase_factor::text as purchase_factor`;
 
 // ⚠️ A raw `execute` returns the driver's own snake_case keys — unlike `.select()`, which maps
 // to the schema's camelCase. Mapping explicitly rather than casting: a cast here compiles and
@@ -501,6 +504,8 @@ function toPriceListItemRow(r: Record<string, string | null>): PriceListItemRow 
     itemName: String(r.item_name),
     itemCode: String(r.item_code),
     baseUnit: String(r.base_unit),
+    purchaseUnit: r.purchase_unit ?? null,
+    purchaseFactor: r.purchase_factor ?? null,
   };
 }
 
