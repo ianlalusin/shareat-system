@@ -32,7 +32,7 @@ import {
 } from './logic';
 import { seatingCountLabels } from '../_orders/seating';
 import type { MenuLike } from '../_orders/menu-filter';
-import { ALL_TABLES_TAKEN, OFFLINE_TABLES, openTablesOf, projectOrders, seatStandChoices, WAITING_TABLES, type ServerStand, type Tile } from '../_orders/project';
+import { ALL_TABLES_TAKEN, OFFLINE_TABLES, openTablesOf, projectOrders, seatStandChoices, UNREAD_TABLES, WAITING_TABLES, type ServerStand, type Tile } from '../_orders/project';
 
 // Plain literals: the touch-target census reads them.
 const PRIMARY = 'min-h-16 inline-flex w-full items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
@@ -108,7 +108,7 @@ export function Reservations() {
     setSentTiles(null);
     remote.reset();
   };
-  const openTables = openTablesOf(pos.online, openStands);
+  const openTables = openTablesOf(pos.online, openStands, pos.openStandsFailed);
   const send = async (event: Parameters<typeof submitPosEvent>[1]): Promise<boolean> => {
     const r = await submitPosEvent({ enqueue: queueOf(pos), requestDrain: pos.requestDrain }, event);
     if (!r.ok) setProblem(r.message);
@@ -363,6 +363,7 @@ export function Reservations() {
               </div>
             ) : null}
             {openTables === 'offline' ? <p className="text-base text-muted">{OFFLINE_TABLES}</p> : null}
+            {openTables === 'unread' ? <p className="text-base text-muted">{UNREAD_TABLES}</p> : null}
             {openTables !== 'waiting' && stands.length > 0 && free.length === 0 ? <p className="text-base font-semibold text-ink">{ALL_TABLES_TAKEN}</p> : null}
             {problem ? <Banner full tone="error">{problem}</Banner> : null}
           </div>

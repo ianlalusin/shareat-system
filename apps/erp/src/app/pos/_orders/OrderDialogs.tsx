@@ -14,7 +14,7 @@ import type { MenuLike } from './menu-filter';
 import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, HEADS_MAX, HEADS_MIN, TAKE_OUT_NAME_MAX, type CartLine, type SeatingFields } from './payloads';
 import { CUSTOMER_ADDRESS_MAX, CUSTOMER_NAME_MAX, CUSTOMER_TIN_MAX, SEATING_COUNT_QTY_MAX, SEATING_NOTE_MAX } from '@shareat/domain/pos/rules-leaf';
 import { countsOf, takeOutHint } from './seating';
-import { ALL_TABLES_TAKEN, OFFLINE_TABLES, seatStandChoices, WAITING_TABLES, type OpenTables, type Tile } from './project';
+import { ALL_TABLES_TAKEN, OFFLINE_TABLES, seatStandChoices, UNREAD_TABLES, WAITING_TABLES, type OpenTables, type Tile } from './project';
 import { useHoldSheetOpen } from '../_lobby/sheet-open';
 import { LineApprovalField } from '../_shell/LineApprovalField';
 import type { LineApprovalMode } from '../_shell/line-approval';
@@ -230,6 +230,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
               </div>
             ) : null}
             {openTables === 'offline' ? <p className="text-sm text-muted">{OFFLINE_TABLES}</p> : null}
+            {openTables === 'unread' ? <p className="text-sm text-muted">{UNREAD_TABLES}</p> : null}
             {!waiting && stands.length > 0 && free.length === 0 ? <p className="text-sm font-semibold">{ALL_TABLES_TAKEN}</p> : null}
             {taken ? <p role="status" className="text-sm font-semibold text-warning-ink">{taken}</p> : null}
             {stands.length === 0 ? <p className="text-sm text-muted">This store has no stands yet. A manager adds them in the ERP.</p> : null}

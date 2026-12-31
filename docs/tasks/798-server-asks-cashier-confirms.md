@@ -38,3 +38,7 @@ Red first, each kills one wrong version. Integration: heads.set refused, set asi
 
 ## Not
 No change to prices, discounts, receipts, the diner app, the kitchen board, the request sheet's fields and reasons, or to a paid table that is still sending (it stays taken until sent, as now).
+
+## Review fixes (31 December)
+- A package added to an open table is billed at the larger of the two guest counts (till and server; the server ADDS the difference as its own line, so the sent line keeps its id). Before approving a guest change the cashier is told which discounts it removes.
+- Not built: a guest change for a table without a package. The Server tab lists only tables with a package, so such a table can be neither counted nor shown there; listing it needs the owner's ruling.

@@ -358,12 +358,13 @@ export function seatStandChoices(stands: readonly { id: string; number: number; 
   return [...stands].sort((a, b) => a.number - b.number).filter((s) => !taken.has(s.id)).map((s) => ({ id: s.id, number: s.number, name: s.name ?? null }));
 }
 
-/** How far a picker can trust its list of free tables. Offline it is what this tablet knows; online and not yet read it offers nothing. */
-export type OpenTables = 'read' | 'waiting' | 'offline';
-export const openTablesOf = (online: boolean, openStands: readonly unknown[] | null): OpenTables => (!online ? 'offline' : openStands === null ? 'waiting' : 'read');
+/** How far a picker can trust its list of free tables. Offline, or when the server answered without one, it is what this tablet knows; while the first read is under way it offers nothing. */
+export type OpenTables = 'read' | 'waiting' | 'offline' | 'unread';
+export const openTablesOf = (online: boolean, openStands: readonly unknown[] | null, failed = false): OpenTables => (!online ? 'offline' : openStands !== null ? 'read' : failed ? 'unread' : 'waiting');
 export const WAITING_TABLES = 'Waiting for the open tables…';
 export const ALL_TABLES_TAKEN = 'All tables are taken.';
 export const OFFLINE_TABLES = 'Offline: check the table is free.';
+export const UNREAD_TABLES = "The open tables can't be read. Check the table is free.";
 
 /** `warnMinutes` is the snapshot's `rules.tableWarnMinutes` (T-539 S3); null (a cached snapshot older than the rule) means no warning. Display only: it blocks nothing. */
 export function tileClock(openedAtDevice: string, nowMs: number, warnMinutes: number | null): { minutes: number; label: string; warn: boolean } {

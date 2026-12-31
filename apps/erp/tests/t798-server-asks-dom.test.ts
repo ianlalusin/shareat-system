@@ -16,7 +16,8 @@ vi.mock('@/app/pos/_shell/RemoteApproval', () => ({ RemoteApprovalField: () => n
 import { OrderDialog } from '@/app/pos/_orders/OrderDialogs';
 import { Orders } from '@/app/pos/_orders/Orders';
 import { OrdersView } from '@/app/pos/_orders/OrdersView';
-import { projectOrders, type Tile } from '@/app/pos/_orders/project';
+import { openTablesOf, projectOrders, UNREAD_TABLES, type OpenTables, type Tile } from '@/app/pos/_orders/project';
+import { initialPosState, openStandsFailed, reducePosState, type PosStateEvent } from '@/app/pos/_shell/pos-state';
 import { Lobby } from '@/app/pos/_lobby/Lobby';
 import { Reservations } from '@/app/pos/_reservations/Reservations';
 import { PosContext, type PosContextValue } from '@/app/pos/_shell/pos-context';
@@ -103,7 +104,7 @@ const tiles = (stands: ReturnType<typeof open>[]): Tile[] => projectOrders({ ope
 const offered = (scope: ParentNode = host) => [...scope.querySelectorAll('button')].map((b) => (b.textContent ?? '').trim()).filter((t) => ['4', '5', '7', 'Table 4', 'Table 5', 'Table 7'].includes(t)).map((t) => t.replace('Table ', ''));
 
 describe('the seat window', () => {
-  const dialog = (o: { stands?: ReturnType<typeof open>[]; openTables?: 'read' | 'waiting' | 'offline'; onSend?: () => Promise<string | null>; picked?: boolean }) =>
+  const dialog = (o: { stands?: ReturnType<typeof open>[]; openTables?: OpenTables; onSend?: () => Promise<string | null>; picked?: boolean }) =>
     createElement(OrderDialog, { mode: { kind: 'seat' }, menu: MENU, stands: SNAPSHOT.stands, tiles: tiles(o.stands ?? []), onClose: () => undefined, onSend: o.onSend ?? (async () => null), openTables: o.openTables ?? 'read', ...(o.picked ? { prefill: { title: 'Seat a party', heads: 2, byHand: [], cart: [{ itemId: IDS.pork, variantId: IDS.porkV, qty: 1 }] } } : {}) });
   const table = (n: number) => host.querySelector<HTMLButtonElement>(`button[aria-label="Table ${n}"]`);
 
@@ -158,9 +159,9 @@ describe('the seat window', () => {
   });
 });
 
-const ctx = (o: { openStands?: unknown[] | null; online?: boolean; pendingEvents?: unknown[] } = {}): PosContextValue =>
+const ctx = (o: { openStands?: unknown[] | null; online?: boolean; pendingEvents?: unknown[]; openStandsFailed?: boolean; enqueue?: unknown } = {}): PosContextValue =>
   ({
-    storeId: 's1', paired: true, personId: PERSON, offlineActorPersonId: null, online: o.online ?? true, openStands: o.openStands === undefined ? [SEATED] : o.openStands, stateVersion: 1, pendingEvents: o.pendingEvents ?? [],
+    storeId: 's1', paired: true, personId: PERSON, offlineActorPersonId: null, online: o.online ?? true, openStandsFailed: o.openStandsFailed, ...(o.enqueue ? { enqueue: o.enqueue } : {}), openStands: o.openStands === undefined ? [SEATED] : o.openStands, stateVersion: 1, pendingEvents: o.pendingEvents ?? [],
     held: new Set(['record_sale']), bodiesRef: { current: {} }, requestDrain: () => undefined, setResultsHandler: () => undefined,
     ordersSnapshot: { stands: SNAPSHOT.stands, menu: MENU, reservations: [{ id: id(900), customerName: 'Party A', partySize: 2, reservedFor: '2026-11-07T11:00:00.000Z', status: 'booked', standId: IDS.stand5, held: '0.00', phone: null, note: null }] },
     lobby: { loaded: true, error: null, refresh: async () => undefined, list: { lobbyEnabled: true, paused: false, partyMax: 20, entries: [{ entryId: id(910), code: '1234', displayName: 'Party B', partySize: 2, phone: null, note: null, status: 'waiting', lines: [], joinedAt: T, createdAt: T }] } },
@@ -212,5 +213,90 @@ describe('Orders, Lobby and Reservations offer only free tables', () => {
     await within(createElement(Reservations), ctx({ openStands: null, online: false }));
     expect(offered(d)).toEqual(['4', '5', '7']);
     expect(d.textContent).toContain('Offline: check the table is free.');
+  });
+});
+
+describe('the list that never came', () => {
+  const body = { stateVersion: 1, openStands: null, kitchenQueue: null, refillQueue: null };
+  const after = (...events: PosStateEvent[]) => events.reduce(reducePosState, initialPosState);
+
+  it('every answer without a list counts as failed; a first read still under way does not', () => {
+    const failed: PosStateEvent[] = [{ type: 'unauthorized' }, { type: 'forbidden' }, { type: 'http_error', status: 409 }, { type: 'server_error', message: 'x' }, { type: 'ok', body }];
+    for (const e of failed) expect(openStandsFailed(after(e)), e.type).toBe(true);
+    expect(openStandsFailed(initialPosState)).toBe(false);
+    expect(openStandsFailed(after({ type: 'failure' }))).toBe(false);
+    expect(openStandsFailed(after({ type: 'ok', body: { ...body, openStands: [] } }))).toBe(false);
+  });
+
+  it('one rule for all pickers', () => {
+    expect(openTablesOf(true, null, false)).toBe('waiting');
+    expect(openTablesOf(true, null, true)).toBe('unread');
+    expect(openTablesOf(false, null, true)).toBe('offline');
+    expect(openTablesOf(true, [], true)).toBe('read');
+  });
+
+  const check = (scope: ParentNode) => {
+    expect(offered(scope)).toEqual(['4', '5', '7']);
+    expect(scope.textContent).toContain(UNREAD_TABLES);
+    expect(scope.textContent).not.toContain('Offline');
+    expect(scope.textContent).not.toContain('Waiting for the open tables');
+  };
+
+  it('Orders offers the tables it knows, and does not blame the internet', async () => {
+    await within(createElement(Orders), ctx({ openStands: null, openStandsFailed: true }));
+    await click(button('Seat a party'));
+    check(host.querySelector('section[aria-label="Table"]')!);
+  });
+
+  it('Lobby too', async () => {
+    await within(createElement(Lobby), ctx({ openStands: null, openStandsFailed: true }));
+    await click(host.querySelector('button[aria-label="Seat Party B"]'));
+    check(host.querySelector('section[aria-label="Table"]')!);
+  });
+
+  it('Reservations too', async () => {
+    await within(createElement(Reservations), ctx({ openStands: null, openStandsFailed: true }));
+    await click(button('Seat'));
+    check(document.querySelector('dialog[open]')!);
+  });
+});
+
+describe('the till adds a package at the billed guests', () => {
+  it('cashier 3, server counted 4: the event says 4', async () => {
+    const stand = { ...open(A, IDS.stand5, 5, { heads: 3 }), headsServer: 4 };
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ session: { id: A, mode: 'dine_in', standId: IDS.stand5, status: 'open', headsCashier: 3, headsServer: 4 }, lines: [] })));
+    const enqueue = vi.fn(async (e: object) => ({ ...e, seq: 1 }));
+    await within(createElement(Orders), ctx({ openStands: [stand], enqueue }));
+    await click(host.querySelector('button[aria-pressed="false"]'));
+    await click(button('Add items'));
+    await click([...host.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('Unli Grill')));
+    await click(button('Send to kitchen'));
+    expect((enqueue.mock.calls[0]![0] as { payload: { lines: { qty: number }[] } }).payload.lines.map((l) => l.qty)).toEqual([4]);
+  });
+});
+
+describe('the void note and the help circle', () => {
+  const view = (lines: unknown[]) => projectOrders({ openStands: [{ ...SEATED, headsServer: 2 }], sessions: { [A]: { session: { id: A, mode: 'dine_in', standId: IDS.stand5, status: 'open', headsCashier: 2, headsServer: 2 }, lines: lines as never } } }, [], SNAPSHOT);
+  const panel = (lines: unknown[], readOnly = false) => {
+    const v = view(lines);
+    const noop = () => undefined;
+    return createElement(OrdersView, { readOnly, tiles: v.tiles, sessions: v.sessions, selectedSessionId: A, nowMs: Date.parse(T), onSeat: noop, onTakeOut: noop, onSelect: noop, onAddItems: noop, onCancelLine: noop, onPay: noop, voidTable: { onVoid: noop, blockedNote: null } });
+  };
+  const note = () => host.querySelector('aside [role="status"].text-warning-ink')?.textContent;
+
+  it('only Pay is held: the note says the table can still be voided', async () => {
+    await render(panel([PKG]));
+    expect(note()).toBe('1 order is not served yet: Unli Grill. Serve it first. The table can still be voided.');
+  });
+
+  it('both held: the note is as it was', async () => {
+    await render(panel([PKG, DISH]));
+    expect(note()).toContain('not served yet');
+    expect(note()).not.toContain('can still be voided');
+  });
+
+  it('a read-only screen has no help circle', async () => {
+    await render(panel([PKG], true));
+    expect(host.querySelector('[role="tooltip"]')).toBeNull();
   });
 });

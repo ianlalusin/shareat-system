@@ -209,6 +209,7 @@ function Panel({ tile, session, readOnly, nowMs, onDetails, onAddItems, onlinePr
   const held = waiting ? pendingOrdersSentence(waiting) : null;
   // A void cancels the package with the table, so it does not wait for it.
   const voidHeld = waiting ? pendingOrdersSentence(pendingForVoid(waiting)) : null;
+  const voidStillOpen = voidHeld === null && onVoid !== undefined && !voidBlockedNote && !tile.online && tile.paid !== true;
   // Refills are never on the bill, so they are not among the lines: they get their own rows here, or the cashier could not clear them.
   const offBill = checked ? (session.waiting?.lines ?? []).filter((w) => !session.lines.some((l) => l.id === w.id)) : [];
   const canPay = onPay !== undefined && tile.paid !== true && session?.loaded === true && lines.length > 0 && !headsLock && held === null;
@@ -223,7 +224,7 @@ function Panel({ tile, session, readOnly, nowMs, onDetails, onAddItems, onlinePr
       <p className="mt-2 text-sm text-muted">
         {headsText(tile)} · seated {clock.label}
         {tile.needsHeads ? ' · heads not checked' : ''}
-        {tile.mode === 'dine_in' && tile.packageName !== null && tile.paid !== true ? <HelpTip label="Guests and package">{CHANGE_BY_REQUEST}</HelpTip> : null}
+        {tile.mode === 'dine_in' && tile.packageName !== null && tile.paid !== true && !readOnly ? <HelpTip label="Guests and package">{CHANGE_BY_REQUEST}</HelpTip> : null}
       </p>
       {!readOnly && onTableCode && tile.mode === 'dine_in' && tile.paid !== true ? (
         <div className="mt-2 space-y-2">
@@ -314,7 +315,7 @@ function Panel({ tile, session, readOnly, nowMs, onDetails, onAddItems, onlinePr
               {voidBlockedNote ? <p className="text-xs text-muted">{voidBlockedNote}</p> : null}
             </>
           ) : null}
-          {held ? <p role="status" className="text-sm font-semibold text-warning-ink">{held}</p> : null}
+          {held ? <p role="status" className="text-sm font-semibold text-warning-ink">{voidStillOpen ? `${held} The table can still be voided.` : held}</p> : null}
           {checked && offline ? <p className="text-xs text-muted">{PENDING_UNCHECKED_NOTE}</p> : null}
         </div>
       )}

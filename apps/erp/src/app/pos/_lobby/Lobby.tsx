@@ -235,7 +235,7 @@ export function Lobby() {
 
   return (
     <>
-      {seating ? <OrderDialog mode={{ kind: 'seat' }} menu={menu} stands={snapshot?.stands ?? []} tiles={tiles} onClose={() => setSeating(null)} onSend={(o) => sendSeat(seating.e, o)} at={menuAt} prefill={seating.prefill} countLabels={seatingCountLabels(snapshot)} openTables={openTablesOf(online, openStands)} /> : null}
+      {seating ? <OrderDialog mode={{ kind: 'seat' }} menu={menu} stands={snapshot?.stands ?? []} tiles={tiles} onClose={() => setSeating(null)} onSend={(o) => sendSeat(seating.e, o)} at={menuAt} prefill={seating.prefill} countLabels={seatingCountLabels(snapshot)} openTables={openTablesOf(online, openStands, pos.openStandsFailed)} /> : null}
       <div hidden={seating !== null}>
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

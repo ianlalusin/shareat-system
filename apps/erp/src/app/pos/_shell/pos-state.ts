@@ -57,6 +57,9 @@ export type PosStateEvent =
   | { type: 'server_error'; message: string }
   | { type: 'http_error'; status: number; message?: string };
 
+/** The server answered but there is no list of open stands: an error, or a good answer without one. */
+export const openStandsFailed = (s: PosState): boolean => Boolean(s.signedOut || s.forbidden || s.serverError || s.httpError || (s.body && s.body.openStands === null));
+
 export const initialPosState: PosState = { body: null, failures: 0, online: true };
 
 /** Failures in a row before the pill says Offline (about 6 s at the 3 s poll). A protocol rhythm, not a setting. */

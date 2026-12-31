@@ -416,7 +416,7 @@ export function Orders() {
       {access.canWrite && stands === null ? <p className="text-sm text-muted">{WAITING_TABLES}</p> : null}
       {storeId && (pos.held?.has('record_sale') || pos.held?.has('request_pos_refill')) ? <PhoneRequests storeId={storeId} online={pos.online} version={version} /> : null}
       {pos.held?.has('record_sale') && Array.isArray(pos.changeRequests) ? <ApprovalQueue storeId={storeId ?? ''} rows={pos.changeRequests as ChangeRequestRow[]} online={pos.online} /> : null}
-      {dialog ? <OrderDialog mode={dialog} menu={dialog.kind === 'add' && dialog.online ? webMenu : menu} stands={snapshot?.stands ?? []} tiles={view.tiles} onClose={() => setDialog(null)} onSend={send} at={menuAt} headsMax={headsMaxOf(snapshot?.partySizeMax)} countLabels={seatingCountLabels(snapshot)} openTables={openTablesOf(pos.online, stands)} /> : null}
+      {dialog ? <OrderDialog mode={dialog} menu={dialog.kind === 'add' && dialog.online ? webMenu : menu} stands={snapshot?.stands ?? []} tiles={view.tiles} onClose={() => setDialog(null)} onSend={send} at={menuAt} headsMax={headsMaxOf(snapshot?.partySizeMax)} countLabels={seatingCountLabels(snapshot)} openTables={openTablesOf(pos.online, stands, pos.openStandsFailed)} /> : null}
       <div hidden={dialog !== null}>
         <OrdersView
           readOnly={!access.canWrite}
@@ -428,7 +428,7 @@ export function Orders() {
           onSeat={() => open({ kind: 'seat' })}
           onTakeOut={() => open({ kind: 'take_out' })}
           onSelect={(id) => setSelected((cur) => (cur === id ? null : id))}
-          onAddItems={(id) => open({ kind: 'add', sessionId: id, label: labelOf(id), heads: view.sessions[id]?.headsCashier ?? 0, packageOpen: tileOf(id)?.packageName != null, takeOut: tileOf(id)?.mode === 'take_out', online: tileOf(id)?.online === true })}
+          onAddItems={(id) => open({ kind: 'add', sessionId: id, label: labelOf(id), heads: Math.max(view.sessions[id]?.headsCashier ?? 0, view.sessions[id]?.headsServer ?? 0), packageOpen: tileOf(id)?.packageName != null, takeOut: tileOf(id)?.mode === 'take_out', online: tileOf(id)?.online === true })}
           onlinePrices={webMenu !== null}
           onPay={(id) => setPaying(id)}
           onDetails={pos.held?.has('record_sale') ? (id) => setDetailing(id) : undefined}

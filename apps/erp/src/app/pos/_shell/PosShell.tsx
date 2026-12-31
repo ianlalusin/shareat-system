@@ -32,6 +32,7 @@ import { useDeviceSync } from './use-device-sync';
 import { useMenuClock } from './use-menu-clock';
 import { marksHoldingNow } from './sold-out-client';
 import { usePosState } from './use-pos-state';
+import { openStandsFailed } from './pos-state';
 import { useUpdateGate } from './use-update-gate';
 import { useOfflineXSlip } from './use-offline-xslip';
 import { useOutageReplay } from '../_kitchen/use-outage-replay';
@@ -207,6 +208,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
     online: state.online,
     stuck: Boolean(stuck),
     openStands: state.body?.openStands ?? null,
+    openStandsFailed: openStandsFailed(state),
     kitchenQueue: state.body?.kitchenQueue ?? null,
     refillQueue: state.body?.refillQueue ?? null,
     refillTables: state.body?.refillTables ?? null,
