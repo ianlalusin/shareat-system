@@ -125,6 +125,8 @@ export interface AccountAllocationResult {
   variance: Money;
   /** Latest owed date among accounts carrying a non-zero variance, else the last settleable date. Null ONLY when `variance` is zero (DEF-1110). */
   varianceDayId: string | null;
+  /** Each account's own variance, in the order the accounts were given. */
+  byAccount: { accountId: string; variance: Money }[];
 }
 
 export interface AccountDayRow {
@@ -172,12 +174,14 @@ export function takeOffUnscoped(rows: readonly AccountDayRow[]): AccountDayOwed[
  */
 export function allocatePerAccount(accounts: readonly AccountHandoverInput[], lastSettleableDate?: string): AccountAllocationResult {
   const allocations: AccountAllocation[] = [];
+  const byAccount: AccountAllocationResult['byAccount'] = [];
   let variance: Money = ZERO;
   let varianceDayId: string | null = null;
   let varianceDate: string | null = null;
 
   for (const a of accounts) {
     const res = allocateFifo(a.days, a.handedOver);
+    byAccount.push({ accountId: a.accountId, variance: res.variance });
     for (const al of res.allocations) {
       allocations.push({ accountId: a.accountId, salesDayId: al.salesDayId, amount: al.amount });
     }
@@ -193,8 +197,8 @@ export function allocatePerAccount(accounts: readonly AccountHandoverInput[], la
     }
   }
 
-  if (isZero(variance)) return { allocations, variance, varianceDayId: null };
+  if (isZero(variance)) return { allocations, variance, varianceDayId: null, byAccount };
   const dayId = varianceDayId ?? lastSettleableDate;
   if (dayId === undefined) throw internalFault(`allocatePerAccount: a variance of ${variance} has no day to be written on.`);
-  return { allocations, variance, varianceDayId: dayId };
+  return { allocations, variance, varianceDayId: dayId, byAccount };
 }

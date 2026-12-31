@@ -347,7 +347,43 @@ describe('DEF-1110 an account that owes nothing cannot settle another account', 
     expect([...(await variancesOf(h.id))]).toEqual([{ business_date: D2, amount: '50.00', status: 'open', has_day: true }]);
   });
 
-  it('an overage on an account with no owed day does not move another account\'s shortage to a later day', async () => {
+  const mixedSentence = async (short: string, shortBy: string, over: string, overBy: string) =>
+    `"${await nameOf(short)}" is ${shortBy} short and "${await nameOf(over)}" has ${overBy} extra. Record them as two separate handovers, the one with extra first, so each difference is kept.`;
+
+  /** The drawer owes D1's 1,000 and the wallet owes nothing. */
+  async function drawerOwes() {
+    const f = await makeStore();
+    await verifyDay(f.orgId, f.storeId, f.admin.personId, D1);
+    await drawerTook(f, D1, '1000.00');
+    return f;
+  }
+  const SHORT_DRAWER: HandoverLine = { from: 'till', amount: '600.00' };
+  const EXTRA_WALLET: HandoverLine = { from: 'wallet', amount: '400.00', declaredOverage: '400.00' };
+
+  it('refuses a short drawer beside extra wallet money that would net to nothing, before anything is written', async () => {
+    const f = await drawerOwes();
+    const err = await refusal(f, [SHORT_DRAWER, EXTRA_WALLET]);
+    const sentence = await mixedSentence(f.till, '₱400.00', f.wallet, '₱400.00');
+    expect(err.userMessage).toBe(sentence);
+    expect(err.message).toBe(`createRemittance: ${sentence}`);
+    expect(await owedOn(f, D1)).toBe('1000.00');
+  });
+
+  for (const [order, lines, amounts] of [
+    ['drawer first', [SHORT_DRAWER, EXTRA_WALLET], ['-400.00', '400.00']],
+    ['wallet first', [EXTRA_WALLET, SHORT_DRAWER], ['400.00', '-400.00']],
+  ] as const) {
+    it(`the same two as separate handovers, ${order}, keep both differences`, async () => {
+      const f = await drawerOwes();
+      for (const [i, line] of lines.entries()) {
+        const h = await handOver(f, [line]);
+        expect(h.variance).toBe(amounts[i]);
+        expect([...(await variancesOf(h.id))]).toEqual([{ business_date: D1, amount: amounts[i], status: 'open', has_day: true }]);
+      }
+    });
+  }
+
+  it('refuses a short wallet beside extra drawer money on a day it does not owe, naming the short one first', async () => {
     const f = await makeStore();
     await verifyDay(f.orgId, f.storeId, f.admin.personId, D1);
     await verifyDay(f.orgId, f.storeId, f.admin.personId, D2);
@@ -356,8 +392,16 @@ describe('DEF-1110 an account that owes nothing cannot settle another account', 
       values (${f.orgId}, ${f.storeId}, 'Second wallet', 'ewallet', 'cashier', '1140') returning id`;
     await walletTook(f, D1, '500.00');
     await postJournal(f.orgId, f.storeId, D2, 'sale', [['1140', '300.00', '0', b!.id], ['4100', '0', '300.00']]);
-    const h = await handOver(f, [{ from: 'wallet', amount: '400.00' }, { from: 'till', amount: '30.00', declaredOverage: '30.00' }]);
-    expect([...(await variancesOf(h.id))]).toEqual([{ business_date: D1, amount: '-70.00', status: 'open', has_day: true }]);
+    const err = await refusal(f, [{ from: 'till', amount: '30.00', declaredOverage: '30.00' }, { from: 'wallet', amount: '400.00' }]);
+    expect(err.userMessage).toBe(await mixedSentence(f.wallet, '₱100.00', f.till, '₱30.00'));
+  });
+
+  it('two short accounts in one handover keep one summed shortage', async () => {
+    const f = await drawerOwes();
+    await walletTook(f, D1, '500.00');
+    const h = await handOver(f, [{ from: 'till', amount: '900.00' }, { from: 'wallet', amount: '450.00' }]);
+    expect(h.variance).toBe('-150.00');
+    expect([...(await variancesOf(h.id))]).toEqual([{ business_date: D1, amount: '-150.00', status: 'open', has_day: true }]);
   });
 
   it('at a float store an overage does not count: the drawer that owes nothing keeps its float', async () => {
