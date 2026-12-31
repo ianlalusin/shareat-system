@@ -62,7 +62,7 @@ export default async function PosFixesPage({ searchParams }: { searchParams: Pro
       const noun = REFUSED_KIND_NOUN[e.kind] ?? 'change';
       return {
         id: e.id, when: formatBusinessDateTime(e.occurredAtDevice, { dateStyle: 'medium', timeStyle: 'short' }), what: noun.charAt(0).toUpperCase() + noun.slice(1),
-        who: e.personName ?? 'Not on the staff list', amount: saleAmount(e.kind, e.payload), why: e.error ? plainRefusalReason(e.error) : '',
+        who: e.personName ?? 'Not on the staff list', amount: saleAmount(e.kind, e.payload), why: e.error ? plainRefusalReason(e.error).replace(/ \([0-9a-f-]{36}\)/i, '') : '',
       };
     });
   const today = toBusinessDate();

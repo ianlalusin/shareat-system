@@ -32,7 +32,7 @@ describe('T-792 - what the page sends to the browser', () => {
     listPosQuarantine.mockResolvedValue([
       row('later', '2026-12-31T05:10:00Z', { kind: 'lines.added', personName: null, error: 'POS_EVENT_PERSON_REFUSED: That person is not active any more. (stored without its payload: database error 22021)', payload: { device: { total: '99.00' } } }),
       row('earlier', '2026-12-31T05:05:00Z', { payload: { device: { total: '450.00' }, seniors: [{ dinerNo: 1, kind: 'senior', idNumber: 'OSCA-9990042', holderName: 'Zyxwv Quillfeather' }] } }),
-      row('odd', '2026-12-31T05:20:00Z', { kind: 'never.heard_of', error: null, payload: { device: { total: 'not money' } } }),
+      row('odd', '2026-12-31T05:20:00Z', { kind: 'never.heard_of', error: 'POS_EVENT_PERSON_REFUSED: That person (0f8fad5b-d9cb-469f-a165-70867728950e) is not on this organisation\'s staff list.', payload: { device: { total: 'not money' } } }),
       row('badsale', '2026-12-31T05:30:00Z', { payload: { device: { total: 'not money' } } }),
     ]);
     const el = find(await PosFixesPage({ searchParams: Promise.resolve({}) }), SetAside)!;
@@ -40,7 +40,7 @@ describe('T-792 - what the page sends to the browser', () => {
     expect(items.map((i) => i.id)).toEqual(['earlier', 'later', 'odd', 'badsale']);
     expect(items[0]).toEqual({ id: 'earlier', when: 'Dec 31, 2026, 1:05 PM', what: 'Sale', who: 'Cara Counter', amount: '450.00', why: 'This table is already paid' });
     expect(items[1]).toMatchObject({ what: 'Order', who: 'Not on the staff list', amount: null, why: 'That person is not active any more' });
-    expect(items[2]).toMatchObject({ what: 'Change', amount: null, why: '' });
+    expect(items[2]).toMatchObject({ what: 'Change', amount: null, why: "That person is not on this organisation's staff list" });
     expect(items[3]!.amount).toBeNull();
     const sent = JSON.stringify(el.props) + renderToStaticMarkup(createElement(SetAside, el.props));
     for (const secret of ['OSCA-9990042', 'Quillfeather', 'seniors', 'payload', 'dinerNo']) expect(sent).not.toContain(secret);

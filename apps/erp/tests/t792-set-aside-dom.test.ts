@@ -85,7 +85,7 @@ describe('T-792 - Set aside', () => {
     await draw(createElement(SetAside, { storeId: 'store-1', items: ROWS, discard }));
     await click(named('Discard')[0]);
     expect(discard).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain('The record is kept, but the sale will not be counted.');
+    expect(document.body.textContent).toContain('The record is kept, but it will not be counted.');
     expect(confirmButton().disabled).toBe(true);
     await type('   ');
     expect(confirmButton().disabled).toBe(true);

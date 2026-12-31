@@ -123,7 +123,7 @@ export function SetAside({ storeId, items, tryAgain, discard }: { storeId: strin
         open={discarding !== null}
         onClose={close}
         title="Discard this record"
-        description={discarding ? `${discarding.what} from ${discarding.when}. The record is kept, but the sale will not be counted.` : ''}
+        description={discarding ? `${discarding.what} from ${discarding.when}. The record is kept, but it will not be counted.` : ''}
         size="sm"
       >
         <div className="space-y-4 p-4">
