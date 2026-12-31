@@ -133,13 +133,15 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
                 {kind === 'slice' && (
                   <FormGrid>
                     <Field
-                      label={<span className="text-neutral-600 dark:text-neutral-400">Who sliced</span>}
+                      label="Who sliced"
                       className="text-sm"
                       note={
                         <>
-                          The slicer is paid per kg of the paid output lines. Pay is released once another staff member confirms the record.
-                          {' '}It must be filled in before the record can be posted.
-                          {slicers.length === 0 && ' Nobody holds the Slicer position at this store yet. Give someone that position on their staff page.'}
+                          {slicers.length === 0 && (
+                            <span className="block">Nobody has the Slicer position here yet. Give it to someone on their staff page.</span>
+                          )}
+                          <span className="block">Fill this in before you post the record.</span>
+                          <span className="block">The slicer is paid per kg of the paid lines, once another staff member confirms the record.</span>
                         </>
                       }
                     >

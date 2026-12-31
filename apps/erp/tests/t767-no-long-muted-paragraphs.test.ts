@@ -152,7 +152,7 @@ function dropExpressions(s: string): string {
   return out;
 }
 
-/** WO-36: a grey is 	ext-muted* or a mid 	ext-neutral-300..600 (the greys that slipped past the first scan). */
+/** WO-36: a grey is `text-muted*` or a mid `text-neutral-300..600` (the greys that slipped past the first scan). */
 const GREY = /text-(muted|neutral-[3-6]00)/;
 
 export function countLongMuted(src: string): number {
