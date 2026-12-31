@@ -2,7 +2,7 @@
  * T-672 S4b - set the ONLINE price of many menu variants at one store in one go ("mark items, then Store price + ₱5").
  *
  * A la carte items only (T-778): a package, refill or flavour has no online price. Nothing new is stored: each variant gets the online row `setMenuOffer` already writes (a `fixed_markup` / `percent_markup` rule that follows the store price), one
- * per menu hour the store sells it in, and "not online" is the existing `withdrawMenuOffer`. All in ONE transaction: a refusal on any variant undoes every other,
+ * per menu hour the store sells it in (an `own` price: one `fixed` row, only where the counter price is one plain amount), and "not online" is the existing `withdrawMenuOffer`. All in ONE transaction: a refusal on any variant undoes every other,
  * and the sentence names the first item that failed. `set_menu_price` at the store is checked first (`setMenuOffer` checks it again per row), and each row keeps its
  * own audit entry exactly as when set one at a time.
  */
@@ -35,7 +35,9 @@ export async function setOnlinePriceRuleBatch(actor: Actor, input: OnlinePriceBa
     if (input.variantIds.length === 0) throw refuse('setOnlinePriceRuleBatch: no items.', 'Tick at least one item first.');
     if (input.variantIds.length > ONLINE_BATCH_MAX) throw refuse('setOnlinePriceRuleBatch: too many.', `Set at most ${ONLINE_BATCH_MAX} items at a time.`);
     if (new Set(input.variantIds).size !== input.variantIds.length) throw refuse('setOnlinePriceRuleBatch: an item is listed twice.', 'An item is listed twice. Reload the page and try again.');
-    const offer = ruleToOffer(input.rule);
+    const typed: OnlineRule =
+      input.rule.kind === 'own' ? { kind: 'own', amount: parseMenuAmount(input.rule.amount, 'setOnlinePriceRuleBatch: the online price', 'The online price', false) } : input.rule;
+    const offer = ruleToOffer(typed);
     // The figure is checked once, up front, in plain words (setMenuOffer parses it again per row).
     if (input.rule.kind === 'pesos') parseMenuAmount(input.rule.amount, 'setOnlinePriceRuleBatch: the peso figure', 'The peso figure', true);
     if (input.rule.kind === 'percent') parseMarkupPercent(input.rule.percent, 'setOnlinePriceRuleBatch: the percent', 'The percent');
@@ -65,9 +67,12 @@ export async function setOnlinePriceRuleBatch(actor: Actor, input: OnlinePriceBa
         if (storeRows.length === 0) {
           throw refuse('setOnlinePriceRuleBatch: no store price.', 'It has no store price here, so its online price has nothing to follow. Give it a store price first.');
         }
+        if (offer.pricingMode === 'fixed' && storeRows.some((s) => s.daypartId !== null || s.bundleHeads !== null)) {
+          throw refuse('setOnlinePriceRuleBatch: own price on a menu-hour or bundle price.', 'It is priced by menu hour or as a bundle, so it cannot have one online price of its own.');
+        }
         // A rule that would take the price below zero makes the item vanish online (resolveOfferPrice: rule_below_zero); say so now, naming it, instead of writing it.
         for (const s of storeRows) {
-          if (s.amount !== null && previewOnlinePrice(s.amount, input.rule, s.extraHeadAmount) === null) {
+          if (s.amount !== null && previewOnlinePrice(s.amount, typed, s.extraHeadAmount) === null) {
             throw refuse('setOnlinePriceRuleBatch: the rule goes below zero.', `That would take the online price of ${name} below zero (the main price or the extra-guest price).`);
           }
         }
@@ -77,7 +82,11 @@ export async function setOnlinePriceRuleBatch(actor: Actor, input: OnlinePriceBa
           const same =
             have !== undefined &&
             have.pricingMode === offer.pricingMode &&
-            ('fixedMarkupAmount' in offer ? Number(have.fixedMarkupAmount) === Number(offer.fixedMarkupAmount) : Number(have.markupPercent) === Number(offer.markupPercent));
+            (offer.pricingMode === 'fixed'
+              ? Number(have.amount) === Number(offer.amount)
+              : offer.pricingMode === 'fixed_markup'
+                ? Number(have.fixedMarkupAmount) === Number(offer.fixedMarkupAmount)
+                : Number(have.markupPercent) === Number(offer.markupPercent));
           if (same) continue;
           await setMenuOffer(actor, { storeId: input.storeId, variantId, channel: 'online', daypartId: s.daypartId, ...offer }, trx);
           wrote += 1;
