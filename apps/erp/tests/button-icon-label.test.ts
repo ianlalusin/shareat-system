@@ -15,11 +15,20 @@ import { Button } from '../src/components/ui/Button';
 import { FormModal } from '../src/components/ui/Dialog';
 
 describe('DEF-754 icon Button accessible name', () => {
-  it('aria-label={undefined} does not erase the computed action name', () => {
+  it('aria-label={undefined} leaves the button named by its visible word (WO-34)', () => {
     const html = renderToStaticMarkup(
       createElement(Button, { 'aria-label': undefined, children: '+ Log invoice' }),
     );
+    expect(html).toMatch(/<\/svg>Log invoice<\/button>/);
+    expect(html).not.toContain('aria-label=');
+  });
+
+  it('a button switched off with a reason keeps its name when aria-label is undefined', () => {
+    const html = renderToStaticMarkup(
+      createElement(Button, { 'aria-label': undefined, disabled: true, title: 'Pick a supplier first', children: '+ Log invoice' }),
+    );
     expect(html).toContain('aria-label="Log invoice"');
+    expect(html).toContain('aria-disabled="true"');
   });
 
   it('an explicit aria-label still wins', () => {

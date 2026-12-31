@@ -253,7 +253,7 @@ describe('S1 invoice lines - lines that do not add up keep what was typed (DEF-6
     const form = linesFormHtml(html);
     expect(form, 'reopened').not.toContain('<fieldset disabled');
     expect(form, 'Save is showing').toMatch(/<button[^>]*type="submit"[^>]*(?:aria-label="Save"[^>]*>|>(?:\s*<[^>]+>)*\s*Save\s*(?:<[^>]+>\s*)*<\/button>)/); // T-589 B4a: a primary Save carries its word; a secondary Save is still an icon named by aria-label
-    expect(form, 'Cancel is showing').toMatch(/<button[^>]*aria-label="Cancel"[^>]*>/); // T-448: Cancel is an icon button
+    expect(form, 'Cancel is showing').toMatch(/<button[^>]*type="button"[^>]*><svg[^>]*>.*?<\/svg>Cancel<\/button>/); // WO-34: Cancel shows its icon + word
     expect(form, 'the stored line price is what is drawn').toMatch(/name="line1_unitPrice"[^>]*value="1000(\.0+)?"|value="1000(\.0+)?"[^>]*name="line1_unitPrice"/);
     expect(form, 'the typed price is never drawn by the server').not.toContain('1057.25');
     expect(linesRecord(id)?.typed).toEqual({ kind: 'typed', fields: p.t!.fields });

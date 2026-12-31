@@ -38,7 +38,7 @@ describe('T-526b item 2 - touch size and contrast', () => {
 
   it('the global compact rule (32 px) no longer reaches a control that says data-erp-size="free", whether it is a kit Button or a plain button', () => {
     expect(css).toContain('[data-erp-control="single"]:not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([data-erp-size="free"])');
-    expect(css).toContain('button:not(.erp-help-tip):not(.erp-icon-btn):not([data-erp-size="free"])');
+    expect(css).toContain('button:not(.erp-help-tip):not([data-erp-size="free"])');
   });
 
   it('the switch dialog Sign in uses the POS button classes and the free-size opt-out', () => {

@@ -249,9 +249,12 @@ describe('E6: the editing render (audit B6), through EditableRecordView', () => 
     const html = await view('editing');
     expect(html).toContain('<fieldset');
     expect(html).not.toContain('<fieldset disabled');
-    // T-448: icon Save / icon Cancel; the accessible name (aria-label) is the word.
-    expect(html).toMatch(/<button[^>]*type="submit"[^>]*><svg[^>]*>.*?<\/svg>Save<\/button>/); // T-589 B4a: icon + the word
-    expect(html).toMatch(/<button[^>]*type="button"[^>]*aria-label="Cancel"[^>]*><svg/);
+    // WO-34: Save is red with icon + word; Cancel is white-bordered with close icon + visible "Cancel" (no erp-icon-btn, no bg-ink).
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*><svg[^>]*>.*?<\/svg>Save<\/button>/);
+    expect(html).toMatch(/<button[^>]*type="button"[^>]*class="[^"]*border-surface-border bg-surface[^"]*"[^>]*><svg[^>]*>.*?<\/svg>Cancel<\/button>/);
+    expect(html).not.toContain('erp-icon-btn');
+    expect(html).not.toContain('bg-ink');
+    expect(html).not.toContain('data-tip="Cancel"');
     expect(html).not.toContain('aria-label="Edit Gcash"');
   });
   it('editing: extra is rendered; locked: it is not', async () => {

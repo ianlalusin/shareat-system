@@ -53,12 +53,12 @@ describe('DialogActions marks the action row', () => {
     expect(band.dataset.fit).toBe('long');
   });
 
-  it('a round icon button does not count towards the label length', async () => {
+  it('measures every button label (no erp-icon-btn exemption remains)', async () => {
     const el = await mount(h(DialogActions, null,
       h('button', { type: 'submit', className: 'bg-brand' }, 'Save'),
-      h('button', { type: 'button', className: 'erp-icon-btn' }, 'A very long accessible name'),
+      h('button', { type: 'button' }, 'A very long button label'),
     ));
-    expect(el.querySelector<HTMLElement>('[data-dialog-actions]')!.dataset.fit).toBe('short');
+    expect(el.querySelector<HTMLElement>('[data-dialog-actions]')!.dataset.fit).toBe('long');
   });
 });
 

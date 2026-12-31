@@ -51,9 +51,9 @@ export function Toolbar({ hidden, q, noun, show, chips, addHref, addLabel, param
         </nav>
       )}
       {addHref && addLabel && (
-        <Link href={addHref} aria-label={addLabel} title={addLabel} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-ink text-lg font-semibold text-surface max-md:order-4 md:ml-auto md:px-4">
+        <Link href={addHref} aria-label={addLabel} title={addLabel} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas max-md:order-4 md:ml-auto">
           <ActionIcon name="plus" size={18} />
-          <span className="sr-only md:not-sr-only md:ml-2 md:text-sm">{addLabel}</span>
+          {addLabel}
         </Link>
       )}
     </div>

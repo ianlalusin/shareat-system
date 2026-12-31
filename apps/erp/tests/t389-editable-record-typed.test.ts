@@ -283,9 +283,9 @@ describe('K4 the render (renderToStaticMarkup through the real EditableRecord)',
     const html = await render({ kind: 'typed', fields: { name: 'Typed Name Zed' } });
     expect(html).toContain('<fieldset');
     expect(html).not.toContain('<fieldset disabled');
-    // T-448: Save and Cancel are icon buttons named by aria-label.
-    expect(html).toMatch(/<button[^>]*type="submit"[^>]*><svg[^>]*>.*?<\/svg>Save<\/button>/); // T-589 B4a: icon + the word
-    expect(html).toMatch(/<button[^>]*type="button"[^>]*aria-label="Cancel"[^>]*><svg/);
+    // WO-34: Save and Cancel both show their icon + visible word.
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*><svg[^>]*>.*?<\/svg>Save<\/button>/);
+    expect(html).toMatch(/<button[^>]*type="button"[^>]*><svg[^>]*>.*?<\/svg>Cancel<\/button>/);
     expect(html).not.toContain('aria-label="Edit Gcash"');
     expect(html).toContain('RETIRE-MARKER');
     expect(html, 'the page draws stored values; the typing is applied in the browser (R3)').toContain('value="Gcash"');

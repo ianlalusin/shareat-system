@@ -37,7 +37,7 @@ async function seatedLine(minutes: number, warnMinutes: number | null | undefine
       createElement(OrdersView, {
         readOnly: false, tiles: [tile] as never, sessions: { [tile.sessionId]: { headsCashier: 4, headsServer: null, loaded: true, lines: [] } } as never, selectedSessionId: null,
         nowMs: Date.parse(OPENED) + minutes * 60_000, ...(warnMinutes === undefined ? {} : { warnMinutes }),
-        onSeat: () => undefined, onTakeOut: () => undefined, onSelect: () => undefined, onHeads: () => undefined, onAddItems: () => undefined, onCancelLine: () => undefined,
+        onSeat: () => undefined, onTakeOut: () => undefined, onSelect: () => undefined,onAddItems: () => undefined, onCancelLine: () => undefined,
       }),
     );
   });

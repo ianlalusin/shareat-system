@@ -25,7 +25,7 @@ import { usePos } from '../_shell/pos-context';
 import { OutageBanner } from '../_kitchen/outage-jobs';
 import { useOutagePrint } from '../_kitchen/use-outage-print';
 import { newDeviceId } from './ids';
-import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, CorrectHeadsDialog, VoucherDialog, VOUCHER_OFFLINE, LoyaltyDialog, LOYALTY_OFFLINE, DetailsDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
+import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, VoucherDialog, VOUCHER_OFFLINE, LoyaltyDialog, LOYALTY_OFFLINE, DetailsDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
 import type { MenuLike } from './menu-filter';
 import { onlineMenu } from './online-menu';
 import { OrdersView } from './OrdersView';
@@ -36,12 +36,12 @@ import { ApprovalQueue, type ChangeRequestRow } from './ApprovalQueue';
 import { PhoneRequests } from './PhoneRequests';
 import { serveLineAction } from '../kitchen/actions';
 import { checkPendingOrders } from './pending';
-import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, sessionDetailsEvent, voidSessionEvent, headsMaxOf, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE, reasonsOf } from './payloads';
+import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, submitPosEvent, takeOutEvent, sessionDetailsEvent, voidSessionEvent, headsMaxOf, HEADS_UNLOCK_OFFLINE, reasonsOf } from './payloads';
 import { seatingCountLabels } from './seating';
-import { projectOrders, type GhostLine, type ServerStand, type SessionBody } from './project';
+import { openTablesOf, projectOrders, WAITING_TABLES, type GhostLine, type ServerStand, type SessionBody } from './project';
 import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './settle';
 import { depositForSession, type ReservationRow } from '../_reservations/logic';
-import { correctHeadsAction, unlockHeadsAction } from '../refills/actions';
+import { unlockHeadsAction } from '../refills/actions';
 import { queueOf } from '../_shell/offline-flag';
 import { payRequestStep } from '../_online/online-state';
 
@@ -69,7 +69,6 @@ export function Orders() {
   const [dialog, setDialog] = useState<OrderDialogMode | null>(null);
   const [cancelling, setCancelling] = useState<{ lineId: string; name: string } | null>(null);
   const [unlocking, setUnlocking] = useState<{ sessionId: string; label: string } | null>(null);
-  const [correcting, setCorrecting] = useState<{ sessionId: string; label: string; current: number } | null>(null);
   const [voiding, setVoiding] = useState<{ sessionId: string; label: string } | null>(null);
   const [detailing, setDetailing] = useState<string | null>(null);
   const [tableCode, setTableCode] = useState<{ sessionId: string; label: string } | null>(null);
@@ -294,18 +293,18 @@ export function Orders() {
   // T-787: false while offline, while sales are not going through, or under an offline sign-in: the server's list of this table cannot be trusted or read.
   const kitchenAskable = pos.online && !pos.stuck && !pos.offlineActorPersonId;
   // T-787: asks the server for a dine-in table's pending orders, and (T-778) whether a website order's table still stands as shown. Undefined = nothing to ask.
-  const pendingCheck = (sessionId: string) => {
+  const pendingCheck = (sessionId: string, forVoid = false) => {
     const tile = tileOf(sessionId);
     if (!storeId || !kitchenAskable || !(tile?.mode === 'dine_in' || tile?.online)) return undefined;
     return async () => {
-      const checked = await checkPendingOrders({ storeId, sessionId, fetch: (...x) => fetch(...x), online: tile.online ? (bodies[sessionId]?.online ?? null) : null });
+      const checked = await checkPendingOrders({ storeId, sessionId, fetch: (...x) => fetch(...x), online: tile.online ? (bodies[sessionId]?.online ?? null) : null, forVoid });
       if (checked.kind === 'stopped' && checked.reread) setReload((n) => n + 1);
       return checked;
     };
   };
   // T-671 S2: any cashier voids a whole table with a reason only, online or offline (saved to the outbox like any action).
   const confirmVoid = async (v: { sessionId: string }, reason: string): Promise<string | null> => {
-    const checked = await pendingCheck(v.sessionId)?.();
+    const checked = await pendingCheck(v.sessionId, true)?.();
     if (checked?.kind === 'stopped') return checked.sentence;
     return build(() => voidSessionEvent({ personId, sessionId: v.sessionId, reason, now: new Date(), offline: !kitchenAskable || checked?.kind === 'unreachable' }));
   };
@@ -414,10 +413,10 @@ export function Orders() {
       ) : null}
       <OutageBanner />
       {notice ? <Banner full tone="warning">{notice}</Banner> : null}
-      {access.canWrite && stands === null ? <p className="text-sm text-muted">Waiting for the open tables…</p> : null}
+      {access.canWrite && stands === null ? <p className="text-sm text-muted">{WAITING_TABLES}</p> : null}
       {storeId && (pos.held?.has('record_sale') || pos.held?.has('request_pos_refill')) ? <PhoneRequests storeId={storeId} online={pos.online} version={version} /> : null}
       {pos.held?.has('record_sale') && Array.isArray(pos.changeRequests) ? <ApprovalQueue storeId={storeId ?? ''} rows={pos.changeRequests as ChangeRequestRow[]} online={pos.online} /> : null}
-      {dialog ? <OrderDialog mode={dialog} menu={dialog.kind === 'add' && dialog.online ? webMenu : menu} stands={snapshot?.stands ?? []} tiles={view.tiles} onClose={() => setDialog(null)} onSend={send} at={menuAt} headsMax={headsMaxOf(snapshot?.partySizeMax)} countLabels={seatingCountLabels(snapshot)} /> : null}
+      {dialog ? <OrderDialog mode={dialog} menu={dialog.kind === 'add' && dialog.online ? webMenu : menu} stands={snapshot?.stands ?? []} tiles={view.tiles} onClose={() => setDialog(null)} onSend={send} at={menuAt} headsMax={headsMaxOf(snapshot?.partySizeMax)} countLabels={seatingCountLabels(snapshot)} openTables={openTablesOf(pos.online, stands, pos.openStandsFailed)} /> : null}
       <div hidden={dialog !== null}>
         <OrdersView
           readOnly={!access.canWrite}
@@ -429,18 +428,13 @@ export function Orders() {
           onSeat={() => open({ kind: 'seat' })}
           onTakeOut={() => open({ kind: 'take_out' })}
           onSelect={(id) => setSelected((cur) => (cur === id ? null : id))}
-          onHeads={(id, delta) => {
-            const next = (view.sessions[id]?.headsCashier ?? 0) + delta;
-            if (next >= HEADS_MIN && next <= headsMaxOf(snapshot?.partySizeMax)) void build(() => setHeadsEvent({ personId, sessionId: id, heads: next, now: new Date() }));
-          }}
-          onAddItems={(id) => open({ kind: 'add', sessionId: id, label: labelOf(id), heads: view.sessions[id]?.headsCashier ?? 0, packageOpen: tileOf(id)?.packageName != null, takeOut: tileOf(id)?.mode === 'take_out', online: tileOf(id)?.online === true })}
+          onAddItems={(id) => open({ kind: 'add', sessionId: id, label: labelOf(id), heads: Math.max(view.sessions[id]?.headsCashier ?? 0, view.sessions[id]?.headsServer ?? 0), packageOpen: tileOf(id)?.packageName != null, takeOut: tileOf(id)?.mode === 'take_out', online: tileOf(id)?.online === true })}
           onlinePrices={webMenu !== null}
           onPay={(id) => setPaying(id)}
           onDetails={pos.held?.has('record_sale') ? (id) => setDetailing(id) : undefined}
           canReprint={lastReceipt !== null}
           onReprint={() => void reprint()}
           unlockHeads={{ onUnlock: (id) => setUnlocking({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : HEADS_UNLOCK_OFFLINE }}
-          correctHeads={{ onCorrect: (id) => setCorrecting({ sessionId: id, label: labelOf(id), current: Math.max(view.sessions[id]?.headsCashier ?? 0, view.sessions[id]?.headsServer ?? 0) }), note: pos.online ? null : HEADS_CORRECT_OFFLINE }}
           voucher={{ onOpen: (id) => setVoucher({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : VOUCHER_OFFLINE }}
           loyalty={{ onOpen: (id) => setLoyalty({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : LOYALTY_OFFLINE }}
           tableCode={{ onOpen: (id) => setTableCode({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : TABLE_CODE_OFFLINE }}
@@ -464,24 +458,6 @@ export function Orders() {
             // T-671 S1: online only, judged by the server (record_sale, the reason, the manager's PIN); the lock lifts when the next state read shows the count.
             try {
               const r = await unlockHeadsAction({ storeId: storeId ?? '', sessionId: unlocking.sessionId, reason, ...(pin ? { pin } : {}) });
-              if (isNavigating(r)) return null;
-              return r.ok ? null : r.error;
-            } catch (err) {
-              return actionFailureSentence(err, pos.online);
-            }
-          }}
-        />
-      ) : null}
-      {correcting && pos.storeId ? (
-        <CorrectHeadsDialog
-          headsMax={headsMaxOf(snapshot?.partySizeMax)}
-          label={correcting.label}
-          current={correcting.current}
-          onClose={() => setCorrecting(null)}
-          onConfirm={async (heads, reason) => {
-            // T-681 H1: online only, judged by the server (record_sale, the 8-character reason, the package rules); the new count shows on the next state read.
-            try {
-              const r = await correctHeadsAction({ storeId: storeId ?? '', sessionId: correcting.sessionId, heads, reason });
               if (isNavigating(r)) return null;
               return r.ok ? null : r.error;
             } catch (err) {

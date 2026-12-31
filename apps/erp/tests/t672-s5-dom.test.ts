@@ -170,13 +170,17 @@ describe('KitchenTab', () => {
     const bar = host.querySelector('section[aria-label="Move the ticked items to a station"]')!;
     expect(bar.textContent).toContain('Move 2 items to:');
     const move = [...bar.querySelectorAll('button')].find((b) => b.textContent === 'Move') as HTMLButtonElement;
-    expect(move.disabled).toBe(true);
+    // WO-34: switched off with a reason, it stays focusable so the reason can show; a press must still do nothing.
+    expect(move.getAttribute('aria-disabled')).toBe('true');
+    await act(async () => move.click());
+    expect(calls).toEqual([]);
     const pick = bar.querySelector('select') as HTMLSelectElement;
     await act(async () => {
       pick.value = BAR;
       pick.dispatchEvent(new Event('change', { bubbles: true }));
     });
     expect(move.disabled).toBe(false);
+    expect(move.getAttribute('aria-disabled')).toBeNull();
     await act(async () => move.click());
     expect(calls.map((c) => c.name)).toEqual(['bulk']);
     expect(calls[0]!.fd.getAll('itemId').sort()).toEqual([I2, I3].sort());

@@ -158,17 +158,6 @@ export function isDestructiveWords(text: string): boolean {
   return DESTRUCTIVE.test(text.trim());
 }
 
-/**
- * T-690 R1: only a short, fixed label may become a bare icon. 1-2 words and nothing variable (a quoted name, a
- * number, a bracket, a template) - anything longer or dynamic keeps its words next to the icon (a pill), because a
- * tablet has no hover to reveal what an unlabeled glyph does.
- */
-export function iconOnlyAllowed(text: string): boolean {
-  const name = actionName(text);
-  if (/[“”"'`{}()[\]\d:<>]/.test(name)) return false;
-  return name.split(/\s+/).filter(Boolean).length <= 2;
-}
-
 export function actionIconFor(text: string): ActionIconName | null {
   const t = text.trim();
   if (DESTRUCTIVE.test(t)) return null;

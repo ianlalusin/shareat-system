@@ -71,7 +71,7 @@ const standOpened = (sessionId: string, standId: string | null, o: { heads?: num
   });
 const line = (lineId: string, itemId: string, variantId: string, qty: number, extra: Record<string, unknown> = {}) => ({ lineId, menuItemId: itemId, variantId, qty, addedAtDevice: T_C, ...extra });
 const linesAdded = (sessionId: string, lines: unknown[]) => ev('lines.added', { sessionId, lines });
-const headsSet = (sessionId: string, headsCashier: number) => ev('heads.set', { sessionId, headsCashier });
+const noteSet = (sessionId: string, seatingNote: string) => ev('session.details_set', { sessionId, seatingNote });
 const cancelled = (lineId: string, reason = 'Wrong item') => ev('line.cancelled', { lineId, reason });
 
 const tileFields = (t: Record<string, unknown>) => ({
@@ -93,7 +93,7 @@ describe('projectOrders - what the server told us', () => {
     const { projectOrders } = await load();
     const view = projectOrders(SERVER, [], SNAPSHOT);
     expect(view.sessions[A].lines).toEqual([
-      { id: L.pkg, name: 'Unli Grill', qty: 4, unitPrice: '449.00', kitchenStatus: 'queued', note: null, optionNames: [], pending: false, cancelled: false, addedAtDevice: null },
+      { id: L.pkg, name: 'Unli Grill', qty: 4, unitPrice: '449.00', kitchenStatus: 'queued', note: null, optionNames: [], pending: false, cancelled: false, addedAtDevice: null, isPackage: true },
       { id: L.pork, name: 'Pork belly', qty: 2, unitPrice: '250.00', kitchenStatus: 'served', note: null, optionNames: [], pending: false, cancelled: false, addedAtDevice: null },
     ]);
   });
@@ -129,7 +129,7 @@ describe('projectOrders - each pending event kind', () => {
       SNAPSHOT,
     );
     expect(view.sessions[C].lines).toEqual([
-      { id: L.c1, name: 'Unli Grill', qty: 3, unitPrice: '449.00', kitchenStatus: 'queued', note: null, optionNames: [], pending: true, cancelled: false, addedAtDevice: T_C },
+      { id: L.c1, name: 'Unli Grill', qty: 3, unitPrice: '449.00', kitchenStatus: 'queued', note: null, optionNames: [], pending: true, cancelled: false, addedAtDevice: T_C, isPackage: true },
       { id: L.newPork, name: 'Pork belly', qty: 1, unitPrice: '260.00', kitchenStatus: 'queued', note: 'no chili', optionNames: ['Spicy'], pending: true, cancelled: false, addedAtDevice: T_C },
     ]);
     expect(tileFields(view.tiles[0])).toMatchObject({ packageName: 'Unli Grill', needsHeads: true });
@@ -152,15 +152,6 @@ describe('projectOrders - each pending event kind', () => {
     expect(view.tiles.map(tileFields)[0]).toMatchObject({ sessionId: A, pending: false }); // an existing table is not a "sending" tile
   });
 
-  it('heads.set changes the cashier count and leaves the server count alone; the last one in outbox order wins', async () => {
-    const { projectOrders } = await load();
-    const one = projectOrders(SERVER, [headsSet(A, 6)], SNAPSHOT);
-    expect(tileFields(one.tiles[0])).toMatchObject({ sessionId: A, headsCashier: 6, headsServer: null });
-    expect(one.sessions[A]).toMatchObject({ headsCashier: 6, headsServer: null });
-    const two = projectOrders(SERVER, [headsSet(A, 6), headsSet(A, 5)], SNAPSHOT);
-    expect(tileFields(two.tiles[0])).toMatchObject({ headsCashier: 5, headsServer: null });
-  });
-
   it('line.cancelled marks the line cancelled (struck through) and keeps it in the list; other lines and the tile are untouched', async () => {
     const { projectOrders } = await load();
     const view = projectOrders(SERVER, [cancelled(L.pork)], SNAPSHOT);
@@ -178,14 +169,14 @@ describe('projectOrders - each pending event kind', () => {
 });
 
 describe('projectOrders - removed events, merging and never inventing', () => {
-  it('an event the outbox removed is no longer applied: the heads and the extra tile go back to what the server says', async () => {
+  it('an event the outbox removed is no longer applied: the note and the extra tile go back to what the server says', async () => {
     const { projectOrders } = await load();
-    const withBoth = [headsSet(A, 6), standOpened(C, IDS.stand4)];
+    const withBoth = [noteSet(A, 'Window'), standOpened(C, IDS.stand4)];
     expect(projectOrders(SERVER, withBoth, SNAPSHOT).tiles).toHaveLength(3);
-    expect(tileFields(projectOrders(SERVER, withBoth, SNAPSHOT).tiles[0]).headsCashier).toBe(6);
+    expect(projectOrders(SERVER, withBoth, SNAPSHOT).tiles[0].seatingNote).toBe('Window');
     const afterRemoval = projectOrders(SERVER, [], SNAPSHOT); // applied / duplicate / quarantined / conflict: all leave the outbox
     expect(afterRemoval.tiles).toHaveLength(2);
-    expect(tileFields(afterRemoval.tiles[0]).headsCashier).toBe(4);
+    expect(afterRemoval.tiles[0].seatingNote).toBeUndefined();
     expect(afterRemoval.sessions[C]).toBeUndefined();
   });
 
@@ -207,23 +198,19 @@ describe('projectOrders - removed events, merging and never inventing', () => {
   it('never invents a server fact: events for an unknown table or an unknown line change nothing and do not throw', async () => {
     const { projectOrders } = await load();
     const stranger = id(999);
-    const events = [linesAdded(stranger, [line(L.newPork, IDS.pork, IDS.porkV, 1)]), headsSet(stranger, 5), cancelled(id(998))];
+    const events = [linesAdded(stranger, [line(L.newPork, IDS.pork, IDS.porkV, 1)]), noteSet(stranger, 'x'), cancelled(id(998))];
     const view = projectOrders(SERVER, events, SNAPSHOT);
     expect(view.tiles.map(tileFields)).toEqual(projectOrders(SERVER, [], SNAPSHOT).tiles.map(tileFields));
     expect(view.sessions[stranger]).toBeUndefined();
     expect(view.sessions[A].lines).toHaveLength(2);
   });
 
-  it('seatStandChoices greys out every stand that has a tile, pending tiles included, and lists the rest in stand order', async () => {
+  it('seatStandChoices leaves out every table that has a tile, pending tiles included, and lists the free ones in number order', async () => {
     const { projectOrders, seatStandChoices } = await load();
     const view = projectOrders(SERVER, [standOpened(C, IDS.stand4)], SNAPSHOT);
-    expect(seatStandChoices(SNAPSHOT.stands, view.tiles)).toEqual([
-      { id: IDS.stand4, number: 4, name: null, inUse: true }, // only a PENDING event holds it
-      { id: IDS.stand5, number: 5, name: null, inUse: true },
-      { id: IDS.stand7, number: 7, name: null, inUse: true },
-    ]);
+    expect(seatStandChoices(SNAPSHOT.stands, view.tiles)).toEqual([]);
     const free = seatStandChoices(SNAPSHOT.stands, projectOrders({ openStands: [], sessions: {} }, [], SNAPSHOT).tiles);
-    expect(free.map((s: { number: number; inUse: boolean }) => [s.number, s.inUse])).toEqual([[4, false], [5, false], [7, false]]);
+    expect(free.map((s: { number: number }) => s.number)).toEqual([4, 5, 7]);
   });
 });
 
@@ -248,7 +235,7 @@ describe('time seated and the notice for a refused change', () => {
   it('a quarantined change says which stand, in the one sentence; applied and duplicate results say nothing', async () => {
     const { projectOrders, refusalNotices } = await load();
     const opened = standOpened(C, IDS.stand4);
-    const heads = headsSet(A, 1);
+    const heads = ev('heads.set', { sessionId: A, headsCashier: 1 }); // an older tablet may still hold one
     const sent = [opened, heads];
     const view = projectOrders(SERVER, sent, SNAPSHOT);
     const results: PosEventResult[] = [{ seq: opened.seq, status: 'applied' }, { seq: heads.seq, status: 'quarantined', error: 'pos: below senior count' }];

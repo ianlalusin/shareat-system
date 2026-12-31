@@ -129,7 +129,7 @@ describe('C-08/C-09: a table that did not load is not an empty table', () => {
     act(async () =>
       root.render(
         createElement(PaymentPanel, {
-          sessionId: 's', label: 'Stand 7', heads: 2, isTakeOut: false, bill: { lines: [], problem: null, notices: [], needsExtraFor: [] }, presets: [], tenders: [{ id: 't', name: 'Cash', kind: 'cash' }],
+          sessionId: 's', label: 'Stand 7', heads: 2, isTakeOut: false, bill: { lines: [], problem: null, needsExtraFor: [] }, presets: [], tenders: [{ id: 't', name: 'Cash', kind: 'cash' }],
           rules: { vatPercentBasisPoints: 1200, scPwdPercentBasisPoints: 2000 }, vatRegistered: true, terminalNo: 1, storeName: 'S', cashierName: 'J', personId: 'p', online: true,
           layout: { width: 58, font: 'normal' }, copies: 1, autoPrint: false, deps: { reserveTerminalSeq: async () => 1, newId: () => 'i', enqueue: async (e: unknown) => e as never, requestDrain: () => undefined, print: async () => 'printed' as const },
           sendEvent: async () => null, newId: () => 'i', onBack: () => undefined, onPaid: () => undefined, ...over,

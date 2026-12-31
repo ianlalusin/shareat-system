@@ -36,7 +36,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { POS_TABLET_COOKIE } from '@shareat/auth';
-import { HEADS_CHANGED_NOTICE, projectBill, toPriceLines } from '../../src/app/pos/_payment/bill';
+import { projectBill, toPriceLines } from '../../src/app/pos/_payment/bill';
 import { extraHeadsId } from '../../src/app/pos/_payment/uuidv5';
 import { projectOrders, type SessionBody } from '../../src/app/pos/_orders/project';
 import type { PosEvent } from '../../src/lib/pos-device';
@@ -298,30 +298,6 @@ describe('the device bill is built from the outbox, as the screen builds it (T-5
     expect(await auditRows(t.f, 'pos.sale_recompute_mismatch')).toHaveLength(0);
   });
 
-  it('a head-count change still in the outbox, plus a senior discount: the package line is re-made at 5 heads WITHOUT its discounts (as the server does), the notice shows, the sale is recorded and the totals are equal', async () => {
-    const { discountAddedEvent } = await logic();
-    const t = await seatAndDiscount(false);
-    const at = new Date();
-    const pending = [
-      discountAddedEvent({ personId: t.f.counterId, now: at, discountId: uuid(), lineId: t.lineIds.tea, kind: 'senior', qty: 1, dinerNo: 2 }),
-      { seq: 0, kind: 'heads.set', personId: t.f.counterId, occurredAtDevice: at.toISOString(), payload: { sessionId: t.sessionId, headsCashier: 5 } },
-    ] as unknown as Ev[];
-    const { priced, bill, receiptId, result } = await pay(t, {
-      seniors: [SENIOR_1, { dinerNo: 2, kind: 'senior', idNumber: 'OSCA 07-4410', holderName: 'Tomas V.' }],
-      terminalSeq: 4243,
-      pending,
-      rows: (total) => [{ tenderId: t.f.cash, amount: total }],
-    });
-    const pkg = bill.lines.find((l) => l.lineId === t.lineIds.pkg)!;
-    expect(pkg.qty, 'the package line follows the new heads').toBe(5);
-    expect(pkg.discounts, "the old line's senior discount is dropped, as followHeads removes it").toEqual([]);
-    expect(bill.notices).toEqual([HEADS_CHANGED_NOTICE]);
-    expect(result, 'recorded, not quarantined or refused as underpaid').toMatchObject({ status: 'applied' });
-    expect((await receiptRow(receiptId))!.total, 'the server total equals the device total').toBe(priced.total);
-    expect((await receiptRow(receiptId))!.device_total).toBe(priced.total);
-    // a mismatch audit row is allowed here: the re-made line has a new id on the server
-    expect((await statutory(t.f)).map((r) => r.holder_name).sort()).toEqual(['Lolita R.', 'Tomas V.']);
-  });
 });
 
 describe('a bundle sold to more heads than it covers, paid offline (T-528 extra-heads id)', () => {
