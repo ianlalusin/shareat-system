@@ -450,6 +450,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/pos-fixes/SetAside.tsx",
+    "tables": 0,
+    "sharedTables": 1,
+    "headerless": 0
+  },
+  {
     "file": "apps/erp/src/app/pos-fixes/WaitingApprovals.tsx",
     "tables": 0,
     "sharedTables": 1,

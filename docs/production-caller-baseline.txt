@@ -35,7 +35,6 @@ customerReturnableQuantity
 datesInWeek
 depreciateAsset
 depreciationDrift
-discardQuarantinedEvent
 editPostedProductionAction
 elevateManager
 endShift
@@ -65,7 +64,6 @@ listLiveForStore
 listLobbyEntries
 listOrderMessages
 listPayRates
-listPosQuarantine
 listPunchesForDay
 listReviewDays
 listRoster
@@ -104,7 +102,6 @@ remainingFor
 remainingOf
 removeStoreOpeningFigure
 removeUsageLine
-replayQuarantinedEvent
 resetLobbyReadLimiterForTests
 resetMemberLimitersForTests
 resetSignUpLimiterForTests

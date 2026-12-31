@@ -934,16 +934,18 @@ export async function resolveRemittanceVariance(
 export function remittanceStateOf(report: {
   due: string;
   allocated: string;
+  owed: string;
 }): 'nothing_owed' | 'unremitted' | 'partially_remitted' | 'remitted' {
   // T-371 C4: re-minted, so a malformed figure throws instead of NaN falling through every branch.
-  const owed = money(report.due);
+  const due = money(report.due);
   const done = money(report.allocated);
   // ⚠️ A day no account ended above zero owes nothing — the office is out of pocket,
   // not the till. Calling that "not remitted" would put it on a list of things somebody has to
   // chase, which is the opposite of true.
-  if (compare(owed, ZERO) <= 0 && compare(done, ZERO) <= 0) return 'nothing_owed';
+  if (compare(due, ZERO) <= 0 && compare(done, ZERO) <= 0) return 'nothing_owed';
   if (compare(done, ZERO) <= 0) return 'unremitted';
-  if (compare(done, owed) >= 0) return 'remitted';
+  // DEF-1112: `owed` is per account, so a later drawer expense cannot make the day's totals hide what a wallet still owes.
+  if (compare(money(report.owed), ZERO) <= 0) return 'remitted';
   return 'partially_remitted';
 }
 

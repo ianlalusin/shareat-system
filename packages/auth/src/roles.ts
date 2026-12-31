@@ -130,8 +130,8 @@ export async function assignRole(tx: Tx, input: AssignRoleInput): Promise<Assign
   });
 
   // Step 4 — CAPABILITY-MATRIX.md §C.2, decided 2026-08-25 and unimplemented until T-219
-  // (DEF-180). An admin has NO structural store-scope bypass in v2 (deliberately — v1 let
-  // admin bypass and v2 should not), so without this an admin appointed here is authorized
+  // (DEF-180), super admin since DEF-1084. An admin or super admin has NO structural store-scope bypass in v2 (deliberately — v1 let
+  // admin bypass and v2 should not), so without this one appointed here is authorized
   // for NOTHING store-scoped, contradicting "org admin = org-wide control" (bible row 114).
   // The resolution keeps it **rows, never a bypass**, so "who can see Davao?" is still a
   // select: materialise a row per active store, once, at appointment.
@@ -141,7 +141,7 @@ export async function assignRole(tx: Tx, input: AssignRoleInput): Promise<Assign
   // that org's existing admins." No createStore exists yet — that half belongs to whoever
   // specs store creation (DEF-180's own disposition says so).
   let materialisedStoreIds: readonly string[] = [];
-  if (input.role === 'admin') {
+  if (input.role === 'admin' || input.role === 'super_admin') {
     const storeIds = await accessRepo.activeStoreIdsForOrg(tx, input.orgId);
     for (const storeId of storeIds) {
       // T-336 SCOPE LIFECYCLE fix, migration 0156 — 'fan_out': this row exists because a new
