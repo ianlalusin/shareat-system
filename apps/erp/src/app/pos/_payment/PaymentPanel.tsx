@@ -113,7 +113,6 @@ export interface PaymentPanelProps {
   onPaid: (done: { receiptNo: string; print: PrintOutcome | 'skipped'; notice: string | null; view: ReceiptView; layout: PrintLayout; lines: string[] }) => void;
 }
 
-const HEADS_SENDING_NOTE = 'The head count is still sending. You can add a discount to this line once it has sent.';
 /** A row's amount: a finished figure is a peso figure (₱1,600.00); what the cashier is still typing keeps its own decimals but never loses its comma (₱1,600). */
 const rowAmount = (raw: string, typing: boolean): string => (typing ? `₱${printAmount(raw === '' ? '0' : raw)}` : peso(fromCentavos(amountCents(raw))));
 const FOCUS_SELECTORS = {
@@ -551,11 +550,6 @@ export function PaymentPanel(p: PaymentPanelProps) {
           </div>
         ) : null}
         <div ref={billScrollRef} data-region="bill-scroll" className="min-h-0 flex-1 px-4 pb-2 [overflow-anchor:none] lg:overflow-y-auto">
-          {p.bill.notices.map((n) => (
-            <p key={n} role="status" className="mb-2 rounded-2xl bg-warning-soft px-4 py-3 text-sm font-semibold text-warning-ink">
-              {n}
-            </p>
-          ))}
           {note ? (
             <p role="status" className="mb-2 rounded-2xl bg-warning-soft px-4 py-3 text-sm font-semibold text-warning-ink">
               {note}
@@ -564,7 +558,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
           {priced ? (
             <ul aria-label="Bill lines">
               {p.bill.lines.map((l) => (
-                <BillLineView key={l.lineId} line={l} priced={priced} scLabel={scLabel} holders={holders} onOpen={() => (l.discountsBlocked ? setNote(HEADS_SENDING_NOTE) : (setNote(null), setSheet({ kind: 'line', line: l })))} onRemove={(id) => (approvalMode === 'pin' ? setRemoving(id) : (setNote(approvalMode === 'review' ? REVIEW_NOTE : null), void removeDiscount(id, '')))} />
+                <BillLineView key={l.lineId} line={l} priced={priced} scLabel={scLabel} holders={holders} onOpen={() => (setNote(null), setSheet({ kind: 'line', line: l }))} onRemove={(id) => (approvalMode === 'pin' ? setRemoving(id) : (setNote(approvalMode === 'review' ? REVIEW_NOTE : null), void removeDiscount(id, '')))} />
               ))}
             </ul>
           ) : null}

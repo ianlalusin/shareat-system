@@ -68,8 +68,8 @@ describe('T-655 the screens use the name', () => {
   });
   it('the seat dialog stand choices carry the name, in number order', () => {
     expect(seatStandChoices([{ id: 'b', number: 9, name: 'Bar' }, { id: 'a', number: 7 }], [])).toEqual([
-      { id: 'a', number: 7, name: null, inUse: false },
-      { id: 'b', number: 9, name: 'Bar', inUse: false },
+      { id: 'a', number: 7, name: null },
+      { id: 'b', number: 9, name: 'Bar' },
     ]);
   });
   it('the receipt table label and the Orders tile label go through the helper (source scan of Orders.tsx and OrdersView.tsx)', () => {

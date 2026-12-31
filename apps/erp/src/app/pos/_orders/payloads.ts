@@ -129,11 +129,6 @@ export function addLinesEvent(i: Common & { sessionId: string; heads: number; ca
   return { kind: 'lines.added', personId: i.personId, occurredAtDevice: i.now.toISOString(), payload: { sessionId: i.sessionId, lines: eventLines(i) } };
 }
 
-export function setHeadsEvent(i: { personId: string; sessionId: string; heads: number; now: Date }): NewPosEvent {
-  checkHeads(i.heads);
-  return { kind: 'heads.set', personId: i.personId, occurredAtDevice: i.now.toISOString(), payload: { sessionId: i.sessionId, headsCashier: i.heads } };
-}
-
 export function cancelLineEvent(i: { personId: string; lineId: string; reason: string; now: Date; /** T-576: the manager PIN, or offline: true when the rule asks for one and the till is offline. */ approval?: ApprovalFields }): NewPosEvent {
   return { kind: 'line.cancelled', personId: i.personId, occurredAtDevice: i.now.toISOString(), payload: { lineId: i.lineId, reason: i.reason, ...i.approval } };
 }
@@ -183,7 +178,4 @@ export const ordersAccess = (a: { paired: boolean }): { canWrite: boolean; note:
 
 /** T-671 S1: what a locked bill says (the server's own sentence, shared so the till and the server never differ). */
 export const HEADS_LOCK_NOTE = 'Waiting for the server to confirm the head count.';
-/** T-681 H1: a correction's reason is at least this long (the domain's rule). */
-export const HEADS_CORRECT_REASON_MIN = 8;
-export const HEADS_CORRECT_OFFLINE = 'Correcting the guest count needs the internet.';
 export const HEADS_UNLOCK_OFFLINE = 'Unlocking needs the internet.';

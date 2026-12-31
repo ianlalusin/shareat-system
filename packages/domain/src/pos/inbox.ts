@@ -16,7 +16,7 @@ import { SEATING_COUNTS_MAX } from './rules-leaf';
 import { gone, refuse } from '../shared/refusal';
 import { addCharge, removeCharge } from './charges';
 import { addLineDiscount, applyPresetToAllLines, removeLineDiscount } from './discounts';
-import { addLines, cancelLine, isUniqueViolation, openStand, requestRefill, setHeadsCashier, setSessionDetails } from './order';
+import { addLines, cancelLine, isUniqueViolation, openStand, requestRefill, setSessionDetails } from './order';
 import { createReservation, seatReservation, setReservationStatus, takeDeposit } from './reservations';
 import { completeSale, voidUnpaidSession } from './sale';
 import type { PosDeps } from './shared';
@@ -130,7 +130,17 @@ const HANDLERS: ReadonlyMap<string, Handler> = new Map<string, Handler>([
     },
   ],
   ['lines.added', { spec: { req: { sessionId: uuid, lines: list(obj(lineSpec), MAX_ITEMS) } }, run: (tx, a, b, p) => addLines(tx, a, { ...p, ...b } as unknown as Parameters<typeof addLines>[2]) }],
-  ['heads.set', { spec: { req: { sessionId: uuid, headsCashier: int } }, run: (tx, a, b, p, _d, at) => setHeadsCashier(tx, a, { ...p, ...b, atDevice: at } as unknown as Parameters<typeof setHeadsCashier>[2]) }],
+  [
+    'heads.set',
+    {
+      // T-798: only an older tablet still sends it. Set aside for a manager, so the events behind it go through.
+      spec: { req: { sessionId: uuid, headsCashier: int } },
+      run: async (tx, a, b) => {
+        await authorize(tx, a, 'record_sale', { storeId: b.storeId });
+        throw refuse('pos: guests by request', 'Guests are changed by a request from the Server tab.');
+      },
+    },
+  ],
   [
     'session.details_set',
     {

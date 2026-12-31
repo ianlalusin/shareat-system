@@ -385,8 +385,8 @@ const EXEMPT: Record<string, string> = {
     'INTERNAL — T-525: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table, one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',
   setSessionDetails:
     'INTERNAL — T-775: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table (session.details_set), one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',
-  setHeadsCashier:
-    'INTERNAL — T-525: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table, one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',
+  correctHeads:
+    'INTERNAL — T-798: `decideChange` (packages/domain/src/pos/change-requests.ts) calls it to apply an approved guest-count request; the till has no direct correction.',
   cancelLine:
     'INTERNAL — T-525: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table, one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',
   addLineDiscount:
