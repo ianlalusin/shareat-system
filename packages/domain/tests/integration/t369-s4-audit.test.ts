@@ -99,6 +99,9 @@ const isOk = async (p: Promise<unknown>): Promise<boolean> => {
 // Fixture
 // -----------------------------------------------------------------------------------------------
 
+/** The year after this one (Manila): its months are open, so it can hold a date in an open month while all of this year is locked. */
+const NEXT_YEAR = Number(toBusinessDate().slice(0, 4)) + 1;
+
 async function fixture(hint: string) {
   const code = uid(`t369s4a-${hint}`);
   const [org] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
@@ -107,7 +110,7 @@ async function fixture(hint: string) {
   await seedExpenseCategories(sql, orgId);
   await sql`insert into fiscal_periods (org_id, starts_on, ends_on, status)
             select ${orgId}::uuid, d::date, (d + interval '1 month' - interval '1 day')::date, 'open'
-            from generate_series('2025-01-01'::date, '2027-12-01'::date, '1 month') d`;
+            from generate_series('2025-01-01'::date, ${`${NEXT_YEAR}-12-01`}::date, '1 month') d`;
   const mkStore = async (label: string) => (await sql<{ id: string }[]>`insert into stores (org_id, code, name, stock_model) values (${orgId}, ${uid(label)}, ${`Store ${label}`}, 'multi_room') returning id`)[0]!.id;
   const storeId = await mkStore('lipa');
   const otherStoreId = await mkStore('other');
@@ -396,7 +399,7 @@ describe('AUDIT E — the "today" refusals do not tell the person to pick a date
     for (const status of ['closed', 'locked'] as const) {
       const { f, doReturn } = await supplierReturnFixture(`auditE-${status}`);
       await setPeriod(f.orgId, todayMonth, status);
-      const said = await refusalOf(doReturn('2027-03-06'), `a supplier return while today's month is ${status}`);
+      const said = await refusalOf(doReturn(`${NEXT_YEAR}-03-06`), `a supplier return while today's month is ${status}`);
       expect(said).toBe(todaySentence(label, status, 'returned'));
       expect(said).not.toMatch(/Use a date|override/);
     }
