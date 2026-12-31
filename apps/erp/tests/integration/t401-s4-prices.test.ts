@@ -71,6 +71,13 @@ describe('price form round trip', () => {
     expect(rows[0]).toMatchObject({ channel: 'store', amount: '85.50', pricing_mode: 'fixed', withdrawn: false });
   });
 
+  it('T-797: a rule choice saves the rule although the fixed price box came filled', async () => {
+    const w = await world('rule-filled');
+    const out = await run(ACTIONS, 'setPriceAction', w.c.managerA, PRICE(w.c, w.variantId, { channel: 'online', pricingMode: 'percent_markup', markupPercent: '5' }));
+    expect(out.flash.error).toBeUndefined();
+    expect(await offers(w.c.storeA, w.variantId)).toMatchObject([{ channel: 'online', pricing_mode: 'percent_markup', amount: null, markup_percent: '5.0000' }]);
+  });
+
   it('the page then shows that price in force', async () => {
     const w = await world('show');
     const out = await run(ACTIONS, 'setPriceAction', w.c.managerA, PRICE(w.c, w.variantId));

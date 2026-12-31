@@ -8,6 +8,7 @@ import {
   copySettingsToStore,
   createDaypart,
   keepMenuPrice,
+  loadOffPrices,
   loadStoreMenu,
   loadStoreSells,
   saveVariantCostPricing,
@@ -78,6 +79,7 @@ const hour = (w: World, name: string, start: string, end: string) =>
   asOrg(w.orgId, (tx) => createDaypart(w.superAdmin, { storeId: w.storeA, name, days: [0, 1, 2, 3, 4, 5, 6], start, end }, tx));
 const switchOff = (w: World) => asOrg(w.orgId, (tx) => switchVariantOff(w.superAdmin, { storeId: w.storeA, variantId: w.v }, tx));
 const tomorrow = () => new Date(Date.now() + 86_400_000);
+const offPrice = async (w: World) => (await asOrg(w.orgId, (tx) => loadOffPrices(tx, w.orgId, w.storeA, [w.v]))).get(w.v)!;
 
 describe('the first price fills the other one', () => {
   it('a first store price keeps the online price and puts nothing on sale online', async () => {
@@ -152,6 +154,46 @@ describe('the first price fills the other one', () => {
     const w = await world('rule-row');
     await set(w, 'online', null, { pricingMode: 'fixed_markup', fixedMarkupAmount: '5' });
     expect(await kept(w)).toEqual({ store: null, online: null });
+  });
+
+  it('a channel live as a price rule is left alone', async () => {
+    const w = await world('live-rule');
+    await set(w, 'online', null, { pricingMode: 'fixed_markup', fixedMarkupAmount: '5' });
+    await set(w, 'store', '100.00');
+    expect((await kept(w)).online).toBeNull();
+  });
+
+  it('an off item that sold by hour has a price: nothing is kept and its form still asks per menu hour', async () => {
+    const w = await world('off-by-hour');
+    const lunch = await hour(w, 'Lunch', '10:00', '14:00');
+    const dinner = await hour(w, 'Dinner', '17:00', '21:00');
+    await set(w, 'store', '90.00', { daypartId: lunch.id });
+    await set(w, 'store', '120.00', { daypartId: dinner.id });
+    await switchOff(w);
+    await set(w, 'online', '150.00');
+    expect((await kept(w)).store).toBeNull();
+    expect((await offPrice(w)).store).toBeNull();
+    expect((await slots(w)).sort()).toEqual([[lunch.id, '90.00'], [dinner.id, '120.00']].sort());
+  });
+
+  it('an off bundle has a price: nothing is kept and its form keeps the bundle', async () => {
+    const w = await world('off-bundle');
+    await set(w, 'store', '900.00', { bundleHeads: 3, extraHeadAmount: '200.00' });
+    await withdraw(w, 'store');
+    await set(w, 'online', '150.00');
+    expect((await kept(w)).store).toBeNull();
+    expect((await offPrice(w)).store).toBeNull();
+    expect((await sells(w)).variants[0]!.formSlots).toMatchObject([{ daypartId: null, amount: '900.00', bundleHeads: 3 }]);
+  });
+
+  it('an all-day price older than the by-hour ones is not shown', async () => {
+    const w = await world('stale-all-day');
+    await set(w, 'store', '100.00');
+    await withdraw(w, 'store');
+    const lunch = await hour(w, 'Lunch', '10:00', '14:00');
+    await set(w, 'store', '90.00', { daypartId: lunch.id });
+    await switchOff(w);
+    expect((await offPrice(w)).store).toBeNull();
   });
 
   it('the other store is untouched', async () => {
@@ -267,7 +309,7 @@ describe('keepMenuPrice', () => {
     expect(JSON.stringify(menu)).not.toContain(w.v);
   });
 
-  it('refuses in words and writes nothing: no right, a live channel, a package, an item priced by hour', async () => {
+  it('refuses in words and writes nothing: no right, a live or scheduled price, a package, an item priced by hour now or before', async () => {
     const w = await world('keep-refusals');
     const p = await world('keep-refusals-pkg', 'package');
     const h = await world('keep-refusals-hour');
@@ -275,6 +317,12 @@ describe('keepMenuPrice', () => {
     await set(h, 'store', '90.00', { daypartId: lunch.id });
     await set(w, 'online', '150.00');
     await sql`update menu_variant_pricing_rules set kept_store_price = null where variant_id = ${w.v}`;
+    const s = await world('keep-refusals-scheduled');
+    await set(s, 'store', '100.00', { effectiveFrom: tomorrow() });
+    const past = await world('keep-refusals-past-hour');
+    const early = await hour(past, 'Lunch', '10:00', '14:00');
+    await set(past, 'store', '90.00', { daypartId: early.id });
+    await switchOff(past);
     const snapshot = async (x: World) => [
       await sql`select variant_id, kept_store_price, kept_online_price from menu_variant_pricing_rules where org_id = ${x.orgId} order by variant_id`,
       await auditCount(x.orgId),
@@ -284,6 +332,9 @@ describe('keepMenuPrice', () => {
       ['live channel', w, () => keep(w, 'online', '10')],
       ['package', p, () => keep(p, 'store', '10')],
       ['by hour', h, () => keep(h, 'online', '10')],
+      ['scheduled', s, () => keep(s, 'store', '10')],
+      ['by hour before, store', past, () => keep(past, 'store', '10')],
+      ['by hour before, online', past, () => keep(past, 'online', '10')],
     ];
     for (const [name, x, run] of cases) {
       const before = await snapshot(x);

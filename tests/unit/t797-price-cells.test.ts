@@ -31,13 +31,14 @@ describe('offCellOf', () => {
 });
 
 describe('offPriceOf', () => {
-  const plain = { pricingMode: 'fixed' as const, amount: '90.00', bundleHeads: null };
+  const plain = { daypartId: null, pricingMode: 'fixed' as const, amount: '90.00', bundleHeads: null };
   it('the kept price first, else the last live plain amount', () => {
     expect(offPriceOf('100.00', plain)).toBe('100.00');
     expect(offPriceOf(null, plain)).toBe('90.00');
   });
-  it('a last row that followed the store, or a bundle, gives none', () => {
-    expect(offPriceOf(null, { pricingMode: 'percent_markup', amount: null, bundleHeads: null })).toBeNull();
+  it('a last row that followed the store, a bundle, or by menu hour gives none', () => {
+    expect(offPriceOf(null, { ...plain, pricingMode: 'percent_markup', amount: null })).toBeNull();
+    expect(offPriceOf(null, { ...plain, daypartId: 'lunch' })).toBeNull();
     expect(offPriceOf(null, { ...plain, bundleHeads: 2 })).toBeNull();
     expect(offPriceOf(null, undefined)).toBeNull();
   });

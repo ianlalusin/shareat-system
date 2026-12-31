@@ -628,21 +628,23 @@ export async function channelState(tx: Tx, storeId: string, variantId: string, c
   return rows[0]!;
 }
 
-export interface LastAllDayOffer {
+export interface LastLiveOffer {
   variantId: string;
   channel: MenuChannel;
+  daypartId: string | null;
   pricingMode: MenuPricingMode;
   amount: string | null;
   bundleHeads: number | null;
 }
 
-/** T-797: per variant and channel, the newest all-day row that was ever live at the store (withdrawals and waiting rows skipped). */
-export async function lastAllDayLiveOffers(tx: Tx, storeId: string, variantIds: readonly string[]): Promise<LastAllDayOffer[]> {
+/** T-797: per variant and channel, the newest row of any menu hour that was ever live at the store (withdrawals and waiting rows skipped). */
+export async function lastLiveOffers(tx: Tx, storeId: string, variantIds: readonly string[]): Promise<LastLiveOffer[]> {
   if (variantIds.length === 0) return [];
   return tx
     .selectDistinctOn([menuOffers.variantId, menuOffers.channel], {
       variantId: menuOffers.variantId,
       channel: menuOffers.channel,
+      daypartId: menuOffers.daypartId,
       pricingMode: menuOffers.pricingMode,
       amount: menuOffers.amount,
       bundleHeads: menuOffers.bundleHeads,
@@ -652,7 +654,6 @@ export async function lastAllDayLiveOffers(tx: Tx, storeId: string, variantIds: 
       and(
         eq(menuOffers.storeId, storeId),
         inArray(menuOffers.variantId, [...variantIds]),
-        isNull(menuOffers.daypartId),
         eq(menuOffers.withdrawn, false),
         sql`${menuOffers.effectiveFrom} <= date_trunc('milliseconds', clock_timestamp() + interval '999 microseconds')`,
       ),

@@ -1,8 +1,9 @@
 /**
  * T-797 - the price of a channel an a la carte item is not on sale in. docs/tasks/797-price-fill.md. Nothing that sells reads a kept price.
  *
- * `offPriceOf` is the one meaning of "has a price": the kept one, else the last all-day plain amount that was live there. The first price of
- * one channel is copied once into the other (`fillOtherChannel`); the two are never linked afterwards.
+ * A channel has a price when one is kept, or the newest row ever live there was a plain all-day amount (`offPriceOf` gives the figure) or was
+ * by menu hour or a bundle (no single figure). The first price of one channel is copied once into the other (`fillOtherChannel`); the two are
+ * never linked afterwards.
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { listPricingRulesForStore, menuRepo, setKeptPrice, type Tx } from '@shareat/db';
@@ -13,18 +14,23 @@ import { audit, inTx, parseMenuAmount } from './shared';
 
 export type ChannelPrices = Record<MenuChannel, string | null>;
 
-export function offPriceOf(
-  kept: string | null | undefined,
-  lastLive: { pricingMode: MenuPricingMode; amount: string | null; bundleHeads: number | null } | undefined,
-): string | null {
+type LastLive = { daypartId: string | null; pricingMode: MenuPricingMode; amount: string | null; bundleHeads: number | null };
+
+const byHourOrBundle = (last: LastLive | undefined): boolean => last !== undefined && (last.daypartId !== null || last.bundleHeads !== null);
+
+export function offPriceOf(kept: string | null | undefined, lastLive: LastLive | undefined): string | null {
   if (kept != null) return kept;
-  return lastLive && lastLive.pricingMode === 'fixed' && lastLive.bundleHeads === null ? lastLive.amount : null;
+  return lastLive && !byHourOrBundle(lastLive) && lastLive.pricingMode === 'fixed' ? lastLive.amount : null;
+}
+
+async function loadLastLive(tx: Tx, storeId: string, variantIds: readonly string[]) {
+  return new Map((await menuRepo.lastLiveOffers(tx, storeId, variantIds)).map((r) => [`${r.variantId}|${r.channel}`, r]));
 }
 
 /** `offPriceOf` for both channels of each variant. It means something only for a channel the variant is not on sale in. */
 export async function loadOffPrices(tx: Tx, orgId: string, storeId: string, variantIds: readonly string[]): Promise<Map<string, ChannelPrices>> {
   const rules = await listPricingRulesForStore(tx, orgId, storeId, variantIds);
-  const lastLive = new Map((await menuRepo.lastAllDayLiveOffers(tx, storeId, variantIds)).map((r) => [`${r.variantId}|${r.channel}`, r]));
+  const lastLive = await loadLastLive(tx, storeId, variantIds);
   return new Map(
     variantIds.map((id) => [
       id,
@@ -46,6 +52,7 @@ export async function fillOtherChannel(
   const other: MenuChannel = input.channel === 'store' ? 'online' : 'store';
   const state = await menuRepo.channelState(tx, storeId, variantId, other);
   if (state.live || state.scheduled) return null;
+  if (byHourOrBundle((await loadLastLive(tx, storeId, [variantId])).get(`${variantId}|${other}`))) return null;
   if ((await loadOffPrices(tx, actor.orgId, storeId, [variantId])).get(variantId)![other] !== null) return null;
   await setKeptPrice(tx, actor.orgId, { storeId, variantId, channel: other, amount, updatedBy: actor.personId });
   return { channel: other, amount };
@@ -73,8 +80,11 @@ export async function keepMenuPrice(
     if (state.live) {
       throw refuse('keepMenuPrice: the channel is on sale.', 'This item is on sale there now. Change its price instead.');
     }
+    if (state.scheduled) {
+      throw refuse('keepMenuPrice: a price is scheduled on the channel.', 'A price is already scheduled there. Change it on the Prices page.');
+    }
     const counter = channel === 'store' ? state : await menuRepo.channelState(trx, storeId, variantId, 'store');
-    if (counter.byHourOrBundle) {
+    if (counter.byHourOrBundle || byHourOrBundle((await loadLastLive(trx, storeId, [variantId])).get(`${variantId}|store`))) {
       throw refuse('keepMenuPrice: the counter price is by hour or a bundle.', 'This item is priced by menu hour or as a bundle, so it has no single price to save.');
     }
     const amount = input.amount == null || input.amount.trim() === '' ? null : parseMenuAmount(input.amount, 'keepMenuPrice: the price', 'The price', false);

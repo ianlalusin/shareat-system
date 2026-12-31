@@ -46,10 +46,10 @@ WITH "in_force" AS (
 			WHERE later."store_id" = s."store_id" AND later."variant_id" = s."variant_id" AND later."channel" = s."other"
 				AND NOT later."withdrawn" AND later."effective_from" > now())
 		AND NOT COALESCE((
-			SELECT last."pricing_mode" = 'fixed' AND last."amount" IS NOT NULL AND last."bundle_heads" IS NULL
+			SELECT last."daypart_id" IS NOT NULL OR last."bundle_heads" IS NOT NULL OR (last."pricing_mode" = 'fixed' AND last."amount" IS NOT NULL)
 			FROM "menu_offers" last
 			WHERE last."store_id" = s."store_id" AND last."variant_id" = s."variant_id" AND last."channel" = s."other"
-				AND last."daypart_id" IS NULL AND NOT last."withdrawn" AND last."effective_from" <= now()
+				AND NOT last."withdrawn" AND last."effective_from" <= now()
 			ORDER BY last."effective_from" DESC, last."created_at" DESC
 			LIMIT 1), false)
 )
