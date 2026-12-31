@@ -252,6 +252,12 @@ describe('T-436 payroll - leave and attendance on the same date (real punches, y
   const at = (hour: number, minute = 0) =>
     new Date(DAY_START + (((((hour - 5) % 24) + 24) % 24) * 60 + minute) * 60_000);
   const FROM = addShiftDays(DAY, -3);
+  /** From 1 to 4 January the FROM..DAY window covers 31 December, so the run also cashes out that year's unused SIL days (D11, case 20). */
+  const yearEndSil = (paidLeaveOnDay: number) => {
+    const year = FROM.slice(0, 4);
+    if (year === DAY.slice(0, 4) && !DAY.endsWith('-12-31')) return 0;
+    return (5 - (DAY.startsWith(year) ? paidLeaveOnDay : 0)) * 600;
+  };
 
   async function punchesArrive(f: F) {
     for (const [when, intent] of [[at(14), 'in'], [at(23), 'out']] as const) {
@@ -270,7 +276,8 @@ describe('T-436 payroll - leave and attendance on the same date (real punches, y
     await workedDay(f, addShiftDays(DAY, -2)); // a normal worked day so the slip exists
     const out = await post(f, FROM, DAY);
     const [s] = await slipRows(out.runId);
-    expect(s).toMatchObject({ leave_pay: '600.00', basic_pay: '600.00', gross_pay: '1200.00' });
+    const sil = yearEndSil(1);
+    expect(s).toMatchObject({ leave_pay: '600.00', basic_pay: '600.00', sil_conversion_pay: sil.toFixed(2), gross_pay: (1200 + sil).toFixed(2) });
 
     await punchesArrive(f);
     const [d] = await sql<{ status: string }[]>`
@@ -302,7 +309,8 @@ describe('T-436 payroll - leave and attendance on the same date (real punches, y
 
     const out = await post(f, FROM, DAY);
     const [s] = await slipRows(out.runId);
-    expect(s).toMatchObject({ days_worked: '1.00', basic_pay: '600.00', leave_pay: '0.00', gross_pay: '606.67' }); // 606.67 = 600 + 6.67 night differential (14:00-23:00 shift has 1h after 22:00)
+    const sil = yearEndSil(0);
+    expect(s).toMatchObject({ days_worked: '1.00', basic_pay: '600.00', leave_pay: '0.00', sil_conversion_pay: sil.toFixed(2), gross_pay: (606.67 + sil).toFixed(2) }); // 606.67 = 600 + 6.67 night differential (14:00-23:00 shift has 1h after 22:00)
   });
 });
 
