@@ -34,12 +34,13 @@ export function itemsForShow(items: readonly OverviewItem[], show: CatShow): Ove
 }
 
 /* The column tracks are in globals.css (`menu-list-categories`). */
-const GRID = 'menu-grid md:grid md:items-center md:gap-x-2 md:py-1';
+const GRID = 'menu-grid md:grid md:items-center md:gap-x-2';
+const ROW = `${GRID} md:min-h-12 md:py-0`;
 
 function EditCategory({ c, typed, refusal }: { c: CategoryRow; typed: ReturnType<typeof typedFor>; refusal: string | null }) {
   const retire = (
     <div className="w-full space-y-2 border-t border-surface-border pt-4 text-left">
-      <p className="text-xs text-muted">Retiring a category hides it, and every item in it, from every store menu. It is refused while the category still holds active items.</p>
+      <p className="text-xs">Retiring a category hides it, and every item in it, from every store menu. It is refused while the category still holds active items.</p>
       <form action={retireCategoryAction}>
         <input type="hidden" name="id" value={c.id} />
         <ConfirmDestructive tier="retype" label="Retire category" consequence="Retires this category." expectedName={c.name} />
@@ -47,7 +48,7 @@ function EditCategory({ c, typed, refusal }: { c: CategoryRow; typed: ReturnType
     </div>
   );
   return (
-    <EditableRecord action={editCategoryAction} rules={MENU_CATEGORY_RULES} label={c.name} hidden={{ id: c.id }} size="sm" typed={typed} errorText={refusal} extra={retire}>
+    <EditableRecord action={editCategoryAction} rules={MENU_CATEGORY_RULES} label={c.name} hidden={{ id: c.id }} size="sm" typed={typed} errorText={refusal ?? undefined} extra={retire}>
       <FormGrid layout="fields">
         <Field label="Name" width="name" rule={MENU_CATEGORY_RULES.name}>
           <Input {...nativeAttrs(MENU_CATEGORY_RULES.name)} defaultValue={c.name} />
@@ -135,7 +136,7 @@ export function CategoriesTab({
               : [];
             const arrange = `Arrange order: ${c.name}`;
             return (
-              <MenuRow key={c.id} id={`category-${c.id}`} grid={GRID}>
+              <MenuRow key={c.id} id={`category-${c.id}`} grid={ROW}>
                 <RowHead>
                   <div className={`min-w-0 max-md:flex max-md:flex-wrap max-md:items-baseline max-md:gap-x-2 ${cell(1)}`}>
                     <h2 className="break-words text-sm font-semibold">{c.name}</h2>
@@ -146,9 +147,11 @@ export function CategoriesTab({
                   </div>
                   <RowActions controls={controls}>
                     {manage && (
-                      <Link href={`/menu/arrange?category=${c.id}`} aria-label={arrange} title={arrange} className={`${NAV_LINK} min-w-11 shrink-0 whitespace-nowrap tabular-nums ${cell(3)}`}>
-                        {`${activePosition.get(c.id)} of ${activeCategoryCount}`}
-                      </Link>
+                      <div className={`shrink-0 whitespace-nowrap ${cell(3)}`}>
+                        <Link href={`/menu/arrange?category=${c.id}`} aria-label={arrange} title={arrange} className={`${NAV_LINK} min-w-11 tabular-nums`}>
+                          {`${activePosition.get(c.id)} of ${activeCategoryCount}`}
+                        </Link>
+                      </div>
                     )}
                   </RowActions>
                 </RowHead>
@@ -158,7 +161,7 @@ export function CategoriesTab({
                   ) : (
                     <ul aria-label={`Items in ${c.name}`} className="flex flex-wrap gap-x-4">
                       {inCategory.map((i) => (
-                        <li key={i.id} className="flex min-w-0 flex-wrap items-center gap-1">
+                        <li key={i.id} className="flex min-w-0 flex-wrap items-center gap-2">
                           <Link href={`/menu/items/${i.id}`} className="inline-flex min-h-11 min-w-11 items-center font-medium underline underline-offset-4 md:min-h-8">
                             {i.name}
                           </Link>

@@ -100,7 +100,7 @@ describe('what the catalogue carried is wired on /menu', () => {
   it('the category controls are for manage_menu only [kills: gate dropped]', () => {
     expect(tab).toContain("const manage = canManage && c.status === 'active';");
     expect(tab).toMatch(/const controls: RowControl\[\] = manage\s*\?/); // Add items and Edit (which holds Retire)
-    expect(tab).toMatch(/\{manage && \(\s*<Link href=\{`\/menu\/arrange/);
+    expect(tab).toMatch(/\{manage && \(\s*<div[^>]*>\s*<Link href=\{`\/menu\/arrange/);
   });
   it('search matches the item name, its variant labels and the category name [kills: a field dropped]', () => {
     expect(page).toMatch(/matchesQuery\(q, i\.name, catName\.get\(i\.categoryId\), \.\.\.i\.variantLabels\)/);
