@@ -41,4 +41,4 @@ No change to prices, discounts, receipts, the diner app, the kitchen board, the 
 
 ## Review fixes (31 December)
 - A package added to an open table is billed at the larger of the two guest counts (till and server; the server ADDS the difference as its own line, so the sent line keeps its id). Before approving a guest change the cashier is told which discounts it removes.
-- Not built: a guest change for a table without a package. The Server tab lists only tables with a package, so such a table can be neither counted nor shown there; listing it needs the owner's ruling.
+- Not built, not needed: a guest change for a table without a package. Its guest count bills nothing; once the package is added the table is on the Server tab, counted and changed as usual.
