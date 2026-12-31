@@ -56,7 +56,7 @@
         "./packages/domain/src/items/import-limits.ts"
       ],
       "@shareat/domain/pack": [
-        "./packages/domain/src/items/pack.ts"
+        "./packages/domain/src/shared/pack.ts"
       ],
       "@shareat/domain/field-rules": [
         "./packages/domain/src/field-rules/index.ts"

@@ -34,7 +34,7 @@ import { add, compare, decimal, money, multiply, subtract, ZERO, type Money } fr
 import { logger } from '@shareat/core/logger';
 import { parseMoneyInput } from '../shared/money-input';
 import { perBaseUnit } from '../deliveries/receive';
-import { shareOfAmount } from '../items/pack';
+import { shareOfAmount } from '../shared/pack';
 import { internalFault, refuse } from '../shared/refusal';
 import { lockInterStorePairs } from '../ledger/inter-store';
 import { postEntry, type PostEntryLine } from '../ledger/post-entry';

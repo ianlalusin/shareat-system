@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ITEMS_RENAME_RULES, ITEMS_UNIT_RULES, mergeFieldRules, nativeAttrs } from '@shareat/domain/field-rules';
+import { ITEMS_PACK_RULES, ITEMS_RENAME_RULES, ITEMS_UNIT_RULES, mergeFieldRules, nativeAttrs } from '@shareat/domain/field-rules';
 import { notFound } from 'next/navigation';
 import { requirePageAccess } from '../../../lib/page-access';
 import { can } from '@shareat/auth';
@@ -122,7 +122,7 @@ export default async function ItemDetailPage({
   const packUnit = item.purchaseUnit ?? '';
   const packSize = plainNumber(item.purchaseFactor ?? '');
   const mayEdit = Object.values(may).some(Boolean);
-  const editRules = mergeFieldRules('items.editItem', ...(may.name ? [ITEMS_RENAME_RULES] : []), ...(may.unit ? [ITEMS_UNIT_RULES] : []));
+  const editRules = mergeFieldRules('items.editItem', ...(may.name ? [ITEMS_RENAME_RULES] : []), ...(may.unit ? [ITEMS_UNIT_RULES] : []), ...(may.pack ? [ITEMS_PACK_RULES] : []));
   const typed = typedFor(sp, ITEM_EDIT, item.id, actor.personId);
   const typedFields = typed?.kind === 'typed' ? typed.fields : undefined;
   const typedKeep = typedList(typedFields?.['aliasKeep']);
@@ -302,7 +302,7 @@ export default async function ItemDetailPage({
                           For goods you buy or sell by the pack. Stock is always counted in {item.baseUnit}.
                         </p>
                       </div>
-                      <FormGrid layout="grid">
+                      <FormGrid>
                         <Field width="short" label="One">
                           <Select id={ITEM_EDIT_FIELD_IDS.pack} name="packUnit" defaultValue={packUnit} className="w-full">
                             <option value="">No pack</option>
@@ -313,8 +313,8 @@ export default async function ItemDetailPage({
                             ))}
                           </Select>
                         </Field>
-                        <Field width="short" label={`= how many ${item.baseUnit}`}>
-                          <Input name="packSize" type="text" inputMode="decimal" autoComplete="off" defaultValue={packSize} className="w-full tabular-nums" />
+                        <Field rule={ITEMS_PACK_RULES.packSize} width="short" label={`= how many ${item.baseUnit}`}>
+                          <Input {...nativeAttrs(ITEMS_PACK_RULES.packSize)} type="text" autoComplete="off" defaultValue={packSize} className="w-full tabular-nums" />
                         </Field>
                       </FormGrid>
                     </section>

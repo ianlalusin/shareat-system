@@ -3,7 +3,7 @@
  * the delivery form, the price screens and the domain read the same words and the same two prices.
  * Stock is always in the item's base unit; a pack is never a second stock figure.
  */
-import { divideRoundHalfUp, pow10, textOf } from '../shared/exact-decimal';
+import { divideRoundHalfUp, pow10, textOf } from './exact-decimal';
 
 /** The containers of `PURCHASE_UNITS`; the same list is in CHECK `trade_order_lines_pack_unit_check`. */
 export const PACK_UNITS = ['box', 'pack', 'case', 'sack', 'tray', 'dozen'] as const;
@@ -52,7 +52,7 @@ interface Fraction {
 
 function fraction(value: string): Fraction {
   const m = /^\s*(-?)(\d+)(?:\.(\d+))?\s*$/.exec(value);
-  if (!m) throw new Error(`pricesOfRule: ${JSON.stringify(value)} is not a plain decimal.`);
+  if (!m) throw new RangeError(`pricesOfRule: ${JSON.stringify(value)} is not a plain decimal.`);
   const frac = m[3] ?? '';
   const n = BigInt(`${m[2]}${frac}`);
   return { n: m[1] === '-' ? -n : n, d: pow10(frac.length) };

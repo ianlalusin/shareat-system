@@ -18,9 +18,13 @@ ALTER TABLE "trade_order_lines"
 	ADD CONSTRAINT "trade_order_lines_pack_unit_check"
 		CHECK ("pack_unit" IS NULL OR "pack_unit" IN ('box', 'pack', 'case', 'sack', 'tray', 'dozen')) NOT VALID,
 	ADD CONSTRAINT "trade_order_lines_pack_size_check"
-		CHECK ("pack_size" IS NULL OR ("pack_size" > 0 AND "pack_size" < 'Infinity'::numeric)) NOT VALID,
+		CHECK ("pack_size" IS NULL OR "pack_size" > 0) NOT VALID,
+	ADD CONSTRAINT "trade_order_lines_pack_size_finite_check"
+		CHECK ("pack_size" > '-Infinity'::numeric and "pack_size" < 'Infinity'::numeric) NOT VALID,
 	ADD CONSTRAINT "trade_order_lines_pack_rate_check"
-		CHECK ("pack_rate" IS NULL OR ("pack_rate" >= 0 AND "pack_rate" < 'Infinity'::numeric)) NOT VALID,
+		CHECK ("pack_rate" IS NULL OR "pack_rate" >= 0) NOT VALID,
+	ADD CONSTRAINT "trade_order_lines_pack_rate_finite_check"
+		CHECK ("pack_rate" > '-Infinity'::numeric and "pack_rate" < 'Infinity'::numeric) NOT VALID,
 	ADD CONSTRAINT "trade_order_lines_pack_multiple_check"
 		CHECK ("pack_size" IS NULL OR mod("quantity", "pack_size") = 0) NOT VALID;
 --> statement-breakpoint
@@ -34,3 +38,7 @@ ALTER TABLE "trade_order_lines" VALIDATE CONSTRAINT "trade_order_lines_pack_size
 ALTER TABLE "trade_order_lines" VALIDATE CONSTRAINT "trade_order_lines_pack_rate_check";
 --> statement-breakpoint
 ALTER TABLE "trade_order_lines" VALIDATE CONSTRAINT "trade_order_lines_pack_multiple_check";
+--> statement-breakpoint
+ALTER TABLE "trade_order_lines" VALIDATE CONSTRAINT "trade_order_lines_pack_size_finite_check";
+--> statement-breakpoint
+ALTER TABLE "trade_order_lines" VALIDATE CONSTRAINT "trade_order_lines_pack_rate_finite_check";

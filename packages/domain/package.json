@@ -18,7 +18,7 @@
     "./money-lines": "./src/shared/money-lines.ts",
     "./money-input": "./src/shared/money-input.ts",
     "./item-code": "./src/items/code.ts",
-    "./pack": "./src/items/pack.ts",
+    "./pack": "./src/shared/pack.ts",
     "./item-import-limits": "./src/items/import-limits.ts",
     "./files/limits": "./src/files/limits.ts",
     "./field-rules": "./src/field-rules/index.ts",

@@ -348,8 +348,10 @@ export const tradeOrderLines = pgTable(
   (t) => [
     check('trade_order_lines_pack_trio_check', sql`(${t.packUnit} IS NULL) = (${t.packSize} IS NULL) AND (${t.packUnit} IS NULL) = (${t.packRate} IS NULL)`),
     check('trade_order_lines_pack_unit_check', sql`${t.packUnit} IS NULL OR ${t.packUnit} IN ('box', 'pack', 'case', 'sack', 'tray', 'dozen')`),
-    check('trade_order_lines_pack_size_check', sql`${t.packSize} IS NULL OR (${t.packSize} > 0 AND ${t.packSize} < 'Infinity'::numeric)`),
-    check('trade_order_lines_pack_rate_check', sql`${t.packRate} IS NULL OR (${t.packRate} >= 0 AND ${t.packRate} < 'Infinity'::numeric)`),
+    check('trade_order_lines_pack_size_check', sql`${t.packSize} IS NULL OR ${t.packSize} > 0`),
+    check('trade_order_lines_pack_size_finite_check', sql`${t.packSize} > '-Infinity'::numeric and ${t.packSize} < 'Infinity'::numeric`),
+    check('trade_order_lines_pack_rate_check', sql`${t.packRate} IS NULL OR ${t.packRate} >= 0`),
+    check('trade_order_lines_pack_rate_finite_check', sql`${t.packRate} > '-Infinity'::numeric and ${t.packRate} < 'Infinity'::numeric`),
     check('trade_order_lines_pack_multiple_check', sql`${t.packSize} IS NULL OR mod(${t.quantity}, ${t.packSize}) = 0`),
     check('trade_order_lines_quantity_positive_check', sql`${t.quantity} > 0`),
     check('trade_order_lines_rate_non_negative_check', sql`${t.rate} >= 0`),

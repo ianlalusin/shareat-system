@@ -214,9 +214,7 @@ export function NewOrderForm({
           return (
             <div
               key={l.key}
-              className={`grid grid-cols-2 gap-2 rounded-md border border-neutral-200 p-2 sm:items-end dark:border-neutral-800 ${
-                choice ? 'sm:grid-cols-[1fr_7rem_9rem_13rem_auto]' : 'sm:grid-cols-[1fr_7rem_9rem_auto]'
-              }`}
+              className={`grid grid-cols-2 gap-2 rounded-md border border-neutral-200 p-2 sm:items-end dark:border-neutral-800 ${choice ? 'sm:grid-cols-[1fr_7rem_9rem_13rem_auto]' : 'sm:grid-cols-[1fr_7rem_9rem_auto]'}`}
             >
               <span className={`col-span-2 text-xs font-medium text-neutral-600 dark:text-neutral-400 ${choice ? 'sm:col-span-5' : 'sm:col-span-4'}`}>
                 Line {idx + 1}

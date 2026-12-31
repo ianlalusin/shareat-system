@@ -11,7 +11,7 @@
  * ⚠️ The order line CAPTURES the number at creation; a later cost change never moves an old order, only NEW quotes.
  */
 import { customersRepo, itemsRepo, type PriceListItemRow, type PriceListRow, type Tx } from '@shareat/db';
-import { isPackUnit, packOf, pricesOfRule, type Pack, type PriceRule } from '../items/pack';
+import { isPackUnit, packOf, pricesOfRule, type Pack, type PriceRule } from '../shared/pack';
 
 export type QuoteBasis = 'fixed' | 'cost_plus';
 /** `not_on_list`: no row for the item and the list has no default rule. `no_delivery_cost`: a cost rule on an item with no cost yet. `rule_below_zero`: a discount rule that works out below zero.

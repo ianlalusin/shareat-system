@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { packOf, pricesOfRule, type Pack, type PriceRule } from '../../src/items/pack';
+import { packOf, pricesOfRule, type Pack, type PriceRule } from '../../src/shared/pack';
 
 const SIX: Pack = { unit: 'pack', size: '6' };
 const rule = (pricingMode: PriceRule['pricingMode'], figure: string): PriceRule => ({

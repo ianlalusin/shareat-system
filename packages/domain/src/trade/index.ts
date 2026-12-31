@@ -36,7 +36,7 @@ import { noQuoteSentence, quoteForCustomer, quoteWithReason } from '../customers
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { add, compare, decimal, money, subtract, toCentavos, ZERO, type Decimal, type Money } from '@shareat/core/money';
-import { isPackUnit, packOf, piecesIn, shareOfAmount } from '../items/pack';
+import { isPackUnit, packOf, piecesIn, shareOfAmount } from '../shared/pack';
 import { bookedReceiptQuantity, confirmReceipt, dispatchOrder, postInternalFreight, roomStockKey, type ReceiptLineInput } from '../commissary/transfer';
 import { consume, reverseConsumption } from '../stock/consume';
 import { postConsumption } from '../stock/consumption-posting';

@@ -177,7 +177,7 @@ describe('T7 - merged rules', () => {
 
   it('a manager (no name, no unit) gets an EMPTY merged set, so no absent field blocks Save. Mutant: the page always includes the name rules', () => {
     const page = src('app', 'items', '[id]', 'page.tsx');
-    expect(page).toMatch(/mergeFieldRules\('items\.editItem', \.\.\.\(may\.name \? \[ITEMS_RENAME_RULES\] : \[\]\), \.\.\.\(may\.unit \? \[ITEMS_UNIT_RULES\] : \[\]\)\)/);
+    expect(page).toMatch(/mergeFieldRules\('items\.editItem', \.\.\.\(may\.name \? \[ITEMS_RENAME_RULES\] : \[\]\), \.\.\.\(may\.unit \? \[ITEMS_UNIT_RULES\] : \[\]\), \.\.\.\(may\.pack \? \[ITEMS_PACK_RULES\] : \[\]\)\)/);
     expect(rulesOf(mergeFieldRules('items.editItem'))).toEqual([]);
   });
 });
@@ -187,7 +187,7 @@ describe('T8 - layout of the one form', () => {
 
   it('groups are spaced 32 between and a hairline between; fields 16; two columns only from the grid\'s own width (one at 390). Mutant: the spacing or the hairline is dropped', () => {
     expect(page).toMatch(/space-y-8 \[&>section\+section\]:border-t \[&>section\+section\]:border-surface-border \[&>section\+section\]:pt-8/);
-    expect(page.match(/<section aria-labelledby="edit-/g)?.length).toBe(4);
+    expect(page.match(/<section aria-labelledby="edit-/g)?.length).toBe(5);
     expect(page.match(/className="space-y-4"/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
     expect(page).toMatch(/<FormGrid layout="grid">/); // auto-fit minmax(14rem): one column at 390
   });

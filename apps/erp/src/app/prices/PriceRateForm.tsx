@@ -66,7 +66,7 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
             {/* T-795: the unit is sent as a value, never blank: `upsertPriceListItem` keeps the old one when given none. */}
             {item?.pack && (
               <Field label="Price is" width="short">
-                <Select key={item.id} name="unit" defaultValue={item.baseUnit} className="w-full">
+                <Select key={item.id} name="unit" className="w-full">
                   <option value={item.baseUnit}>Per {item.baseUnit}</option>
                   <option value={item.pack.unit}>
                     Per {item.pack.unit} ({item.pack.size} {item.baseUnit})

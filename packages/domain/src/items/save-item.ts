@@ -26,11 +26,11 @@
 import { can, type Actor } from '@shareat/auth';
 import { itemsRepo, type Tx } from '@shareat/db';
 import type { BaseUnit, PurchaseUnit } from '@shareat/db/schema';
-import { ITEMS_RENAME_RULES, ITEMS_UNIT_RULES } from '../field-rules/items';
+import { ITEMS_PACK_RULES, ITEMS_RENAME_RULES, ITEMS_UNIT_RULES } from '../field-rules/items';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { fieldOfError, refuseAtField } from '../shared/field-refusal';
 import { gone, refuse } from '../shared/refusal';
-import { plainNumber } from './pack';
+import { plainNumber } from '../shared/pack';
 import { judge, staleRefusal, type Verdict } from '../shared/stale-edit';
 import { addItemAlias, changeItemBaseUnit, normaliseItemBarcode, normaliseItemName, removeItemAlias, renameItem, setItemBarcode, setItemExpenseCategory, setItemPurchaseUnit, setItemVariantOf, updateItem } from './index';
 
@@ -100,6 +100,13 @@ export async function saveItem(tx: Tx, actor: Actor, input: SaveItemInput): Prom
       assertFieldRules(ITEMS_UNIT_RULES, { baseUnit: input.baseUnit });
     } catch (err) {
       throw refuseAtField('unit', err);
+    }
+  }
+  if (input.pack !== undefined && (await can(tx, actor, 'approve_item', {}))) {
+    try {
+      assertFieldRules(ITEMS_PACK_RULES, { packSize: input.pack.size });
+    } catch (err) {
+      throw refuseAtField('pack', err);
     }
   }
   const item = await itemsRepo.getItemById(tx, actor.orgId, input.itemId);
