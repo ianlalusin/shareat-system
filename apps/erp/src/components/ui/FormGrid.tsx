@@ -27,6 +27,7 @@ import { Children, isValidElement, type ReactElement, type ReactNode } from 'rea
 import type { FieldRule } from '@shareat/domain/field-rules';
 import { FieldCheck } from '@/components/forms/FieldCheck';
 import { HelpTip } from './HelpTip';
+import { SignalTip } from './SignalTip';
 import { Select } from './Select';
 
 export interface FormGridProps {
@@ -65,6 +66,8 @@ export interface FieldProps {
   readonly tiny?: boolean;
   readonly label: ReactNode;
   readonly hint?: ReactNode;
+  /** WO-36: a long explanation that is always the same, as a (!) after the (?). Short lines; never a rule, error or result. */
+  readonly note?: ReactNode;
   readonly className?: string;
   /**
    * T-440: this field's rule. Adds the live helper line OUTSIDE the label (a wrapper `<div>` holds label + line) and, with the
@@ -120,7 +123,7 @@ function inferredWidth(children: ReactNode): FieldProps['width'] {
   return undefined;
 }
 
-export function Field({ label, hint, span, width, size, tiny, className, rule, hidden, children }: FieldProps) {
+export function Field({ label, hint, note, span, width, size, tiny, className, rule, hidden, children }: FieldProps) {
   const resolvedWidth = width ?? (span || size ? undefined : inferredWidth(children));
   const resolvedSize: FieldSize = size ?? (span === 'full' ? 'L' : span === 'wide' ? 'M' : resolvedWidth ? SIZE_OF_WIDTH[resolvedWidth] : 'S');
   const outer = `erp-form-field erp-fs-${resolvedSize} min-w-0${resolvedWidth ? ` erp-field-${resolvedWidth}` : ''}${className ? ` ${className}` : ''}`;
@@ -133,6 +136,9 @@ export function Field({ label, hint, span, width, size, tiny, className, rule, h
         {rule && rule.optional !== true ? <span aria-hidden="true" className="ml-0.5 text-danger">*</span> : null}
         {hint !== undefined && hint !== null && hint !== false && (
           <HelpTip label={typeof label === 'string' ? label : undefined}>{hint}</HelpTip>
+        )}
+        {note !== undefined && note !== null && note !== false && (
+          <SignalTip kind="note" label={typeof label === 'string' ? label : undefined}>{note}</SignalTip>
         )}
       </span>
       <span className="erp-field-control mt-1 block min-w-0">{children}</span>

@@ -9,7 +9,7 @@
  * Limits of the scan (static, regex-free of a real parser):
  *   - Only literal JSX text counts. `{expression}` children are dropped, so a paragraph built from a variable or a template
  *     literal is not seen; the text of nested tags (<b>, <Link>) is kept.
- *   - The class must be written on the <p> itself and contain `text-muted` (also matches `text-muted-foreground`, ...). A class
+ *   - The class must be written on the <p> itself and contain `text-muted` (also `text-muted-foreground`) or `text-neutral-300..600` (WO-36). A class
  *     held in a const, or a muted colour on a wrapping <div>, is not seen.
  *   - `<span>` / `<div>` / `<li>` / `<td>` explanations are not scanned, only `<p>`.
  *   - A paragraph the rules say never hides (a step the person must take, a blocking mismatch, legal or receipt text, a record's
@@ -42,6 +42,74 @@ const LONG: Readonly<Record<string, number>> = {
   'prices/page.tsx': 3,
   // Kept (never hides): the go-live pack is printed as a report (print text); a hidden tip would not print.
   'reports/dual-run/pack/page.tsx': 2,
+  // WO-36 (31 Dec 2026): the greys the first scan missed (text-neutral-300..600). Today's count per file is the ceiling; each batch lowers it, none may rise.
+  'admin/access-defaults/page.tsx': 3,
+  'admin/pos-tablets/ChargeOptionsSection.tsx': 1,
+  'admin/pos-tablets/ChargesSection.tsx': 1,
+  'admin/pos-tablets/DiscountsSection.tsx': 1,
+  'admin/pos-tablets/TablesSection.tsx': 1,
+  'admin/pos-tablets/TillsSection.tsx': 1,
+  'admin/stores/[id]/page.tsx': 4,
+  'admin/users/page.tsx': 1,
+  'admin/users/[personId]/page.tsx': 5,
+  'ap/invoices/[id]/page.tsx': 4,
+  'attendance/lane/page.tsx': 2,
+  'attendance/leave/page.tsx': 1,
+  'attendance/terminals/page.tsx': 2,
+  'attendance/[dayId]/page.tsx': 7,
+  'budgets/page.tsx': 1,
+  'cash-requests/[id]/page.tsx': 5,
+  'channel-settlements/page.tsx': 2,
+  'channel-settlements/SettlementForm.tsx': 1,
+  'commissary/catalogue/page.tsx': 4,
+  'commissary/discrepancies/page.tsx': 1,
+  'commissary/orders/page.tsx': 4,
+  'commissary/orders/[id]/page.tsx': 4,
+  'customers/page.tsx': 1,
+  'customers/[customerId]/page.tsx': 2,
+  'documents/[id]/print/page.tsx': 1,
+  'error.tsx': 1,
+  'expenses/recurring/page.tsx': 1,
+  'expenses/[id]/page.tsx': 4,
+  'findings/page.tsx': 2,
+  'fixed-assets/[id]/page.tsx': 2,
+  'inventory/counts/page.tsx': 1,
+  'inventory/counts/[id]/page.tsx': 1,
+  'inventory/deliveries/inbound/[shipmentId]/page.tsx': 2,
+  'inventory/deliveries/NewDeliveryForm.tsx': 1,
+  'inventory/deliveries/[id]/page.tsx': 1,
+  'inventory/production/page.tsx': 1,
+  'inventory/returns/page.tsx': 1,
+  'inventory/usage/page.tsx': 1,
+  'inventory/usage/[id]/page.tsx': 1,
+  'items/page.tsx': 1,
+  'items/[id]/page.tsx': 12,
+  'liabilities/[id]/page.tsx': 3,
+  'loans/[id]/page.tsx': 4,
+  'money-transfers/page.tsx': 1,
+  'money-transfers/RecordTransferForm.tsx': 1,
+  'not-found.tsx': 1,
+  'opening-balances/balance-sheet/page.tsx': 3,
+  'owners/[id]/page.tsx': 3,
+  'payroll/statutory-payments/new/page.tsx': 1,
+  'payroll/statutory-payments/[id]/page.tsx': 1,
+  'prepaid/[id]/page.tsx': 1,
+  'remittance/page.tsx': 3,
+  'reports/service-speed/page.tsx': 2,
+  'sales-days/new/page.tsx': 1,
+  'sales-days/[id]/page.tsx': 8,
+  'settings/attendance/page.tsx': 1,
+  'settings/organization/page.tsx': 1,
+  'settings/pos-link/page.tsx': 6,
+  'settings/sales-channels/page.tsx': 4,
+  'settings/wastage-monitor/page.tsx': 1,
+  'setup/page.tsx': 2,
+  'till/page.tsx': 2,
+  'trade/orders/NewOrderForm.tsx': 1,
+  'trade/orders/[id]/page.tsx': 1,
+  'trade/returns/page.tsx': 1,
+  'wastage/page.tsx': 1,
+  'wastage/[id]/page.tsx': 2,
 };
 
 
@@ -84,13 +152,16 @@ function dropExpressions(s: string): string {
   return out;
 }
 
+/** WO-36: a grey is `text-muted*` or a mid `text-neutral-300..600` (the greys that slipped past the first scan). */
+const GREY = /text-(muted|neutral-[3-6]00)/;
+
 export function countLongMuted(src: string): number {
   let n = 0;
   for (const m of src.matchAll(/<p(?=[\s>])/g)) {
     const end = tagEnd(src, m.index + 2);
     if (end < 0) continue;
     const open = src.slice(m.index, end);
-    if (open.endsWith('/>') || !/text-muted/.test(open)) continue;
+    if (open.endsWith('/>') || !GREY.test(open)) continue;
     const close = src.indexOf('</p>', end);
     if (close < 0) continue;
     const text = dropExpressions(src.slice(end, close)).replace(/<[^>]*>/g, '').replace(/&\w+;/g, ' ').replace(/\s+/g, ' ').trim();
@@ -113,7 +184,7 @@ describe('no long muted paragraph on a page (ratchet)', () => {
     expect(found).toEqual(LONG);
   });
   it('hard ceiling (lower it as pages are swept)', () => {
-    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(11);
+    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(160);
   });
   it('the scanner reads literal text only and counts a long muted <p>', () => {
     const long = 'x'.repeat(81);
@@ -122,5 +193,7 @@ describe('no long muted paragraph on a page (ratchet)', () => {
     expect(countLongMuted(`<p className="text-sm text-ink">${long}</p>`)).toBe(0);
     expect(countLongMuted(`<p className={a > b ? 'text-muted' : ''}>${long} <b>bold</b></p>`)).toBe(1);
     expect(countLongMuted(`<p className="text-muted">${'y'.repeat(80)}</p>`)).toBe(0);
+    expect(countLongMuted(`<p className="text-sm text-neutral-600 dark:text-neutral-400">${long}</p>`)).toBe(1);
+    expect(countLongMuted(`<p className="text-neutral-900">${long}</p>`)).toBe(0);
   });
 });

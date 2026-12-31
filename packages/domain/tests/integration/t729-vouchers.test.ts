@@ -346,9 +346,24 @@ describe('T-729 accounting (S2)', () => {
     const detail = await asOrg(s.f.orgId, (tx) => loadVoucherBatch(tx, s.owner, promo.batchId));
     expect(detail.codes.map((c) => c.status).sort()).toEqual(['active', 'used']);
     expect(detail.codes.find((c) => c.status === 'used')!.usedStoreName).toBe(s.f.storeName);
-    const month = await asOrg(s.f.orgId, (tx) => voucherMonthSummary(tx, s.owner, new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 7)));
+    const [sold] = await sql<{ m: string }[]>`select to_char(entry_date, 'YYYY-MM') m from journal_entries where org_id = ${s.f.orgId} and source_type = 'pos_voucher_usage'`;
+    const month = await asOrg(s.f.orgId, (tx) => voucherMonthSummary(tx, s.owner, sold!.m));
     expect(month).toEqual([{ reason: 'promo', storeId: s.f.storeId, storeName: s.f.storeName, used: 1, foodCost: '20.00' }]);
     void cc;
+  });
+
+  it('DEF-1120: a voucher used after midnight on the last business day of a month counts in that month, beside its food cost [kills: the use counted by the clock, the cost by the business day]', async () => {
+    const s = await stocked();
+    const { batchId } = await issue(s, { count: 1, name: 'Promo late night' });
+    const [code] = await codesOf(batchId);
+    await sell(s.f, { at: new Date(), items: [{ item: s.f.menu.cola, qty: 1 }], pay: [{ tenderId: s.f.cash, amount: '500.00' }], afterLines: async (sid) => { await redeem(s, sid, code!); } });
+    const [sold] = await sql<{ m: string }[]>`select to_char(entry_date, 'YYYY-MM') m from journal_entries where org_id = ${s.f.orgId} and source_type = 'pos_voucher_usage'`;
+    // The clock at the moment of use reads a later month than the business day.
+    const [later] = await sql<{ m: string }[]>`update vouchers set used_at = used_at + interval '40 days' where batch_id = ${batchId} returning to_char(used_at at time zone 'Asia/Manila', 'YYYY-MM') m`;
+    expect(later!.m).not.toBe(sold!.m);
+    const row = { reason: 'promo', storeId: s.f.storeId, storeName: s.f.storeName, used: 1, foodCost: '20.00' };
+    expect(await asOrg(s.f.orgId, (tx) => voucherMonthSummary(tx, s.owner, sold!.m))).toEqual([row]);
+    expect(await asOrg(s.f.orgId, (tx) => voucherMonthSummary(tx, s.owner, later!.m))).toEqual([]);
   });
 
   it('with "lower stock at each sale" OFF the voucher line posts no cost at all and the sale stands (the recorded shortcut) [kills: a cost invented without stock movements]', async () => {
