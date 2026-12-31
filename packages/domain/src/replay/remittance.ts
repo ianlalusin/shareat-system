@@ -202,7 +202,7 @@ export const remittanceKind: ReplayKind = {
     if (charge && made.varianceId && compare(money(v1Variance), money('0')) < 0) {
       const person = (await masterLinksRepo.linksFor(tx, actor.orgId, 'person')).find((l) => l.v1Id === charge.staffId);
       if (!person) return { refused: `v1 charged the shortage to staff ${charge.staffName || charge.staffId}, who is not linked to a v2 person` };
-      await resolveRemittanceVariance(tx, actor, { varianceId: made.varianceId, action: 'charge', personId: person.v2Id, reason: 'Charged in v1 (replayed)' });
+      await resolveRemittanceVariance(tx, actor, { varianceId: made.varianceId, action: 'charge', personId: person.v2Id, reason: 'Charged in v1 (replayed)', on: remittedOn });
       charged = person.v2Id;
     }
 
