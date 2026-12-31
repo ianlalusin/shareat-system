@@ -74,7 +74,7 @@ export async function createOrderAction(fd: FormData): Promise<void> {
     total = result.totalAmount;
   } catch (err) {
     // Every line box is kept, not only the changed ones: the rows are read back by position.
-    fd.delete('__changed');
+    fd.set('__changed', [...new Set(fd.keys())].join(','));
     return await redirectWithFlash('/trade/orders', { store: storeId }, { error: errorMessage(err), typed: keepTyping(fd, NEW_ORDER, storeId, { actorId: actor.personId }) });
   }
   revalidatePath('/trade/orders');
