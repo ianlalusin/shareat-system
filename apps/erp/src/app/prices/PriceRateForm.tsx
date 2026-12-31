@@ -21,6 +21,8 @@ export interface RateItemOption {
   code: string;
   baseUnit: string;
   pack: Pack | null;
+  /** The item's row on this list is priced per pack today, so the form opens that way. */
+  perPack?: boolean;
 }
 
 type Mode = 'fixed' | 'fixed_markup' | 'percent_markup';
@@ -42,7 +44,7 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
                 </option>
                 {items.map((it) => (
                   <option key={it.id} value={it.id}>
-                    {it.name} ({it.code}) — priced per {it.baseUnit}
+                    {it.name} ({it.code}) — priced per {it.perPack && it.pack ? it.pack.unit : it.baseUnit}
                   </option>
                 ))}
               </Select>
@@ -66,7 +68,7 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
             {/* T-795: the unit is sent as a value, never blank: `upsertPriceListItem` keeps the old one when given none. */}
             {item?.pack && (
               <Field label="Price is" width="short">
-                <Select key={item.id} name="unit" className="w-full">
+                <Select key={item.id} name="unit" defaultValue={item.perPack ? item.pack.unit : item.baseUnit} className="w-full">
                   <option value={item.baseUnit}>Per {item.baseUnit}</option>
                   <option value={item.pack.unit}>
                     Per {item.pack.unit} ({item.pack.size} {item.baseUnit})

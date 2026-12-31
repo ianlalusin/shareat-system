@@ -5,6 +5,7 @@ import { act, createElement as h, type ReactElement, type ReactNode } from 'reac
 import { createRoot } from 'react-dom/client';
 import { packQuantityText, packRecordText } from '@shareat/domain/pack';
 import { NewOrderForm } from '../src/app/trade/orders/NewOrderForm';
+import { PriceRateForm } from '../src/app/prices/PriceRateForm';
 import { unitsFor } from '../src/app/inventory/deliveries/NewDeliveryForm';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -104,6 +105,16 @@ describe('T-795 new order', () => {
     const host = await mount(form(opts));
     expect(soldBy(host)).toBeUndefined();
     expect(hidden(host, 'sellBy')).toBe('');
+  });
+});
+
+describe('T-795 price form', () => {
+  const pack = { unit: 'pack' as const, size: '6' };
+  it.each([[true, 'pack'], [false, 'pcs']] as const)('opens the way the item is priced today (per pack: %s)', async (perPack, unit) => {
+    const host = await mount(h(PriceRateForm, { listId: 'l1', items: [{ id: 'i1', code: 'ITM1', name: 'Milk drink', baseUnit: 'pcs', pack, perPack }] }));
+    expect(host.textContent).toContain(`priced per ${unit}`);
+    await choose(host.querySelector<HTMLSelectElement>('select[name="itemId"]')!, 'i1');
+    expect(host.querySelector<HTMLSelectElement>('select[name="unit"]')!.value).toBe(unit);
   });
 });
 

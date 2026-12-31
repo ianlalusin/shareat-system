@@ -41,7 +41,7 @@ export interface SetupsData {
   mayRows: boolean;
   setups: SetupSummary[];
   open: { list: PriceListRow; rows: SetupRow[] } | null;
-  items: { id: string; name: string; code: string; baseUnit: string; pack: Pack | null }[];
+  items: { id: string; name: string; code: string; baseUnit: string; pack: Pack | null; perPack: boolean }[];
 }
 
 /** Reads only. Cost comes from `costBasisFor` and the price from the shared resolvers (`priceOfRow`); nothing is computed here. */
@@ -60,7 +60,11 @@ export async function loadSetups(tx: Tx, actor: Actor, setupId: string | undefin
     const packFinal = priced?.packRate && priced.pack ? { rate: priced.packRate, pack: priced.pack } : null;
     rows.push({ row, cost: (await costOf(row.itemId)) ?? null, final: priced?.rate ?? null, packFinal });
   }
-  const items = mayRows ? (await listItems(actor.orgId, false, undefined, true)).map((it) => ({ id: it.id, name: it.name, code: it.code, baseUnit: it.baseUnit, pack: packOf(it) })) : [];
+  const rowUnits = new Map(rows.map((r) => [r.row.itemId, r.row.unit]));
+  const items = mayRows ? (await listItems(actor.orgId, false, undefined, true)).map((it) => {
+    const pack = packOf(it);
+    return { id: it.id, name: it.name, code: it.code, baseUnit: it.baseUnit, pack, perPack: pack !== null && rowUnits.get(it.id) === pack.unit };
+  }) : [];
   return { mayRule, mayRows, setups, open: { list: picked, rows }, items };
 }
 
