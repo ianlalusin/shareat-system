@@ -102,26 +102,23 @@ export async function setKeptPrice(
   orgId: string,
   input: { storeId: string; variantId: string; channel: MenuChannel; amount: Decimal<'14,2'> | null; updatedBy: string },
 ): Promise<void> {
-  const column = input.channel === 'store' ? 'keptStorePrice' : 'keptOnlinePrice';
-  const set = { [column]: input.amount, updatedBy: input.updatedBy, updatedAt: sql`now()` };
+  const stamp = { updatedBy: input.updatedBy, updatedAt: sql`now()` };
+  const mine = and(eq(menuVariantPricingRules.orgId, orgId), eq(menuVariantPricingRules.storeId, input.storeId), eq(menuVariantPricingRules.variantId, input.variantId));
   if (input.amount === null) {
-    await tx
-      .update(menuVariantPricingRules)
-      .set(set)
-      .where(
-        and(
-          eq(menuVariantPricingRules.orgId, orgId),
-          eq(menuVariantPricingRules.storeId, input.storeId),
-          eq(menuVariantPricingRules.variantId, input.variantId),
-          isNotNull(menuVariantPricingRules[column]),
-        ),
-      );
+    if (input.channel === 'store') {
+      await tx.update(menuVariantPricingRules).set({ keptStorePrice: sql`NULL`, ...stamp }).where(and(mine, isNotNull(menuVariantPricingRules.keptStorePrice)));
+    } else {
+      await tx.update(menuVariantPricingRules).set({ keptOnlinePrice: sql`NULL`, ...stamp }).where(and(mine, isNotNull(menuVariantPricingRules.keptOnlinePrice)));
+    }
     return;
   }
-  await tx
-    .insert(menuVariantPricingRules)
-    .values({ orgId, storeId: input.storeId, variantId: input.variantId, [column]: input.amount, updatedBy: input.updatedBy })
-    .onConflictDoUpdate({ target: [menuVariantPricingRules.storeId, menuVariantPricingRules.variantId], set });
+  const target = [menuVariantPricingRules.storeId, menuVariantPricingRules.variantId];
+  const row = { orgId, storeId: input.storeId, variantId: input.variantId, updatedBy: input.updatedBy };
+  if (input.channel === 'store') {
+    await tx.insert(menuVariantPricingRules).values({ ...row, keptStorePrice: input.amount }).onConflictDoUpdate({ target, set: { keptStorePrice: input.amount, ...stamp } });
+  } else {
+    await tx.insert(menuVariantPricingRules).values({ ...row, keptOnlinePrice: input.amount }).onConflictDoUpdate({ target, set: { keptOnlinePrice: input.amount, ...stamp } });
+  }
 }
 
 const centavos = (n: number): string => (Math.round(n * 100) / 100).toFixed(2);

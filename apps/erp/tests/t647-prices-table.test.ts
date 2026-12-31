@@ -58,7 +58,7 @@ const statusOk = (source: string): boolean =>
   source.includes('const isStatus = row !== undefined && (row.withdrawn ||') &&
   source.includes("cellForm('Set price',") &&
   /<span className="text-muted">\{figure\}<\/span>/.test(source);
-const offBlock = (source: string): string => source.match(/if \(!isOn\) \{[\s\S]*?\n  \}\n/)?.[0] ?? '';
+const offBlock = (source: string): string => source.match(/if \(!isOn \|\| off\) \{[\s\S]*?\n  \}\n/)?.[0] ?? '';
 const isOnOk = (source: string): boolean =>
   source.includes("const isOn = !sellOnline || (row !== undefined && !row.withdrawn) || data.slots.some((r) => r.variantId === variantId && r.channel === 'online' && !r.withdrawn);");
 /** OFF online shows "Not online" (clickable to set an online price rule when permitted), fault, and any future-dated price: no Withdraw. */
@@ -69,7 +69,7 @@ const offOnlyNotOnlineOk = (source: string): boolean => {
 /** A fault is drawn before the OFF early return as well, so it is never hidden. */
 const faultOk = (source: string): boolean => {
   const decl = source.indexOf('const faultBlock = fault && (');
-  const early = source.indexOf('if (!isOn) {');
+  const early = source.indexOf('if (!isOn || off) {');
   return decl !== -1 && early !== -1 && decl < early && offBlock(source).includes('{fault && faultBlock}');
 };
 // setBranchPriceAction: T-701 S2 Branch tab

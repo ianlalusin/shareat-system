@@ -837,52 +837,28 @@ function panelParts({
     />
   );
   const off = offCellOf({ itemType, channel, variantId, slots: data.slots, offPrices: data.offPrices });
-  if (off) {
-    const shown = (
-      <span className={`flex flex-col text-muted ${cell ? 'items-end' : 'items-start'}`}>
-        <span className="tabular-nums">{off.price}</span>
-        <span className="text-xs">{off.label}</span>
-      </span>
-    );
+  const shown = off && (
+    <span className={`flex flex-col text-muted ${cell ? 'items-end' : 'items-start'}`}>
+      <span className="tabular-nums">{off.price}</span>
+      <span className="text-xs">{off.label}</span>
+    </span>
+  );
+  const start = off ? { startAmount: off.price } : {};
+  // OFF online, or a channel not on sale that has a price (T-797): that price or "Not online" (clickable when permitted), plus any fault or future-dated price.
+  if (!isOn || off) {
     return {
       node: (
         <div className={frame}>
           {!cell && <h3 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h3>}
           {cell && canAdd ? (
-            cellForm(shown, `${off.price}, ${off.label} — set the ${CHANNEL_SHORT[channel]} price for ${label}`, FIGURE_TRIGGER, off.price)
+            cellForm(
+              shown ?? 'Not online',
+              `${off ? `${off.price}, ${off.label}` : 'Not online'} — set the ${CHANNEL_SHORT[channel]} price for ${label}`,
+              off ? FIGURE_TRIGGER : SET_PRICE_TRIGGER,
+              off?.price,
+            )
           ) : (
-            shown
-          )}
-          {!cell && canAdd && (
-            <div className="flex flex-wrap items-center gap-2">
-              <PriceForm
-                channel={channel}
-                itemType={itemType}
-                hidden={hidden}
-                trigger="Set price"
-                title={`Set price — ${CHANNEL_LABEL[channel]}`}
-                startAmount={off.price}
-                {...(whenChoices.length > 0 ? { whenChoices } : {})}
-              />
-            </div>
-          )}
-          {laterLines}
-        </div>
-      ),
-      more,
-      danger,
-    };
-  }
-  // OFF online: show "Not online" (clickable to set an online price rule when permitted), plus any fault or future-dated price.
-  if (!isOn) {
-    return {
-      node: (
-        <div className={frame}>
-          {!cell && <h3 className="text-sm font-semibold">{CHANNEL_LABEL[channel]}</h3>}
-          {cell && canAdd ? (
-            cellForm('Not online', `Not online — set the ${CHANNEL_SHORT[channel]} price for ${label}`, SET_PRICE_TRIGGER)
-          ) : (
-            <span className="inline-flex min-h-6 items-center text-sm text-muted">Not online</span>
+            (shown ?? <span className="inline-flex min-h-6 items-center text-sm text-muted">Not online</span>)
           )}
           {!cell && canAdd && (
             <div className="flex flex-wrap items-center gap-2">
@@ -893,7 +869,8 @@ function panelParts({
                 trigger="Set price"
                 title={`Set price — ${CHANNEL_LABEL[channel]}`}
                 {...(whenChoices.length > 0 ? { whenChoices } : {})}
-                {...(dayparted ? { defaultWhen: freeWindows[0]?.id ?? '' } : {})}
+                {...(dayparted && !off ? { defaultWhen: freeWindows[0]?.id ?? '' } : {})}
+                {...start}
               />
             </div>
           )}
