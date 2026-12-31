@@ -62,6 +62,7 @@ export {
   listPosQuarantine,
   replayQuarantinedEvent,
   discardQuarantinedEvent,
+  eventFault,
   refusalCode,
   POS_NOT_SWITCHED_ON,
   RETRYABLE_POS_CODES,

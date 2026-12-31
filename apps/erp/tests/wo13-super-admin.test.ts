@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { CAPABILITY_MATRIX } from '@shareat/auth';
 
@@ -7,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   anyDefaultAtStore: vi.fn(),
   attendanceFindLive: vi.fn(),
   listPendingOfStore: vi.fn(),
+  listQuarantinedEvents: vi.fn(),
   listForOrg: vi.fn(),
   getPosStore: vi.fn(),
   listLinks: vi.fn(),
@@ -24,6 +27,7 @@ vi.mock('@shareat/db', () => ({
   posApprovalRequestRepo: { listPendingOfStore: mocks.listPendingOfStore },
   posV2Repo: {
     getPosStore: mocks.getPosStore,
+    listQuarantinedEvents: mocks.listQuarantinedEvents,
   },
   posV1Repo: { listLinks: mocks.listLinks },
   storesRepo: { listForOrg: mocks.listForOrg },
@@ -64,6 +68,7 @@ describe('T-781 WO-13 — super admin page access and data', () => {
     mocks.anyDefaultAtStore.mockImplementation(async (_tx: unknown, id: string) => id === S1.id);
     mocks.attendanceFindLive.mockImplementation(async (_tx: unknown, id: string) => (id === S2.id ? { id: 'p1' } : undefined));
     mocks.listPendingOfStore.mockImplementation(async (_tx: unknown, _org: string, id: string) => (id === S1.id ? [{ id: 'e1' }, { id: 'e2' }] : []));
+    mocks.listQuarantinedEvents.mockImplementation(async (_tx: unknown, _org: string, id: string) => (id === S1.id ? [{ id: 'q1' }] : [{ id: 'q2' }, { id: 'q3' }]));
     mocks.getPosStore.mockImplementation(async (_tx: unknown, _org: string, id: string) => (id === S1.id ? { mode: 'live' } : { mode: 'test' }));
     mocks.listLinks.mockResolvedValue([{ storeId: S1.id, unlinkedAt: null, v1LastDay: '2027-01-31' }]);
     mocks.healthGet.mockResolvedValue(
@@ -76,6 +81,7 @@ describe('T-781 WO-13 — super admin page access and data', () => {
       storesNoAccessDefaults: 1,
       storesNoAttendancePolicy: 1,
       approvalsWaiting: 2,
+      salesSetAside: 3,
     });
     expect(out.system).toEqual({
       database: 'reachable',
@@ -88,12 +94,20 @@ describe('T-781 WO-13 — super admin page access and data', () => {
     ]);
   });
 
+  it('the page shows the set-aside count in its own row under approvals, linking to /pos-fixes', () => {
+    const page = readFileSync(join(__dirname, '../src/app/admin/page.tsx'), 'utf8');
+    const row = page.indexOf('<RowLink href="/pos-fixes">POS sales set aside for a manager</RowLink>');
+    expect(row).toBeGreaterThan(page.indexOf('POS approvals waiting for a manager'));
+    expect(page.indexOf('countCell(attention.salesSetAside)')).toBeGreaterThan(row);
+  });
+
   it('returns null (not 0) when a reader fails while keeping the other counts', async () => {
     mocks.listForOrg.mockResolvedValue([S1]);
     mocks.listWithAccessPage.mockRejectedValue(new Error('db boom'));
     mocks.anyDefaultAtStore.mockResolvedValue(true);
     mocks.attendanceFindLive.mockRejectedValue(new Error('policy boom'));
     mocks.listPendingOfStore.mockResolvedValue([{ id: 'e1' }]);
+    mocks.listQuarantinedEvents.mockRejectedValue(new Error('events boom'));
     mocks.getPosStore.mockResolvedValue(undefined);
     mocks.listLinks.mockResolvedValue([]);
     mocks.healthGet.mockRejectedValue(new Error('health boom'));
@@ -103,6 +117,7 @@ describe('T-781 WO-13 — super admin page access and data', () => {
     expect(out.attention.storesNoAccessDefaults).toBe(0);
     expect(out.attention.storesNoAttendancePolicy).toBeNull();
     expect(out.attention.approvalsWaiting).toBe(1);
+    expect(out.attention.salesSetAside).toBeNull();
     expect(out.system).toBeNull();
     expect(out.stores).toEqual([{ storeId: S1.id, code: 'LIPA', name: 'Lipa', mode: 'off', v1LastDay: null }]);
   });
