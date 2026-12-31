@@ -380,23 +380,21 @@ export interface EditableRecordViewProps extends EditableRecordProps {
 }
 
 // Single string literals (no template or `+`): the touch-target census resolves only literal initializers.
-// T-448 (Ian: white icon on a red or black round button, name on hover): Save is red, Edit and Cancel are ink.
-// T-589 B4a (Ian R1): Save is the form's main action, so it carries its word beside the icon.
+// WO-34: Save is red (primary); Edit and Cancel and every secondary trigger are white with a border.
 const PRIMARY =
   'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold border border-transparent bg-brand text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-40';
 const SECONDARY =
-  'erp-icon-btn inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full p-0 text-sm border border-transparent bg-ink text-canvas hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+  'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 
 // T-589 B2 (Ian R1: a main action carries a word): the pencil with "Edit" beside it. The accessible name stays "Edit {label}".
 const EDIT_BTN =
-  'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-transparent bg-ink px-4 text-sm text-canvas hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+  'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 
 const TEXT_BTN =
-  'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-transparent bg-ink px-4 text-sm text-canvas hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+  'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 
-// T-631: the quiet trigger for a record that is one row of a list. Still 44px tall; a hairline outline instead of the ink fill.
 const QUIET_BTN =
-  'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-surface-border bg-transparent px-4 text-sm text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+  'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 
 /** T-589 B2: the saved values, read-only. Two columns from `sm` up; label above value on a phone. */
 export function RecordSummary({ rows }: { rows: ReadonlyArray<SummaryRow> }) {
@@ -491,8 +489,9 @@ export function EditableRecordView({
             <DialogActions>
               <CheckSummary active={check?.active === true} summary={check?.summary ?? null} className="w-full text-left" />
               <RecordSave blocked={blocked} label={saveLabel} />
-              <button type="button" className={SECONDARY} onClick={onCancel} aria-label="Cancel" data-tip="Cancel">
+              <button type="button" className={SECONDARY} onClick={onCancel}>
                 <ActionIcon name="close" />
+                Cancel
               </button>
               {message ? (
                 <span role="alert" id={messageId} className="text-sm text-danger">
