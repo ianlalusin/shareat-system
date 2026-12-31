@@ -147,13 +147,21 @@ describe('the ⋯ sheet is small, not the full-height phone panel (Ian, 3 Dec 20
     expect(d.className).not.toMatch(/h-screen|h-full|h-dvh/);
     expect(d.style.height).toBe('');
   });
-  it('the stylesheet sizes the sheet to its content, max 60vh, rounded top, after the phone full-height rule [kills: height:100dvh wins / no max-height]', async () => {
+  it('on a phone the stylesheet sizes the sheet to its content, max 60vh, rounded top, after the phone full-height rule [kills: height:100dvh wins / no max-height]', async () => {
     const { readFileSync } = await import('node:fs');
     const css = readFileSync('apps/erp/src/app/globals.css', 'utf8');
-    const rule = css.match(/\.erp-dialog\[data-size="sheet"\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    const rule = css.match(/@media \(max-width: 767px\) \{\s*\.erp-dialog\[data-size="sheet"\]\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/height:\s*fit-content/);
     expect(rule).toMatch(/max-height:\s*60dvh/);
     expect(rule).toMatch(/border-radius:\s*20px 20px 0 0/);
     expect(css.indexOf('.erp-dialog[data-size="sheet"] {')).toBeGreaterThan(css.indexOf('height: 100dvh'));
+  });
+  it('from tablet up it is a small window, not a full-width panel, and its text starts on the left [kills: 100vw at every width / right-aligned from the table cell]', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('apps/erp/src/app/globals.css', 'utf8');
+    const base = css.match(/^\.erp-dialog\[data-size="sheet"\]\s*\{([^}]*)\}/m)?.[1] ?? '';
+    expect(base).toMatch(/--erp-dialog-width:\s*24rem/);
+    expect(base).not.toMatch(/100vw/);
+    expect(css.match(/^\.erp-dialog \{([^}]*)\}/m)?.[1]).toMatch(/text-align:\s*start/);
   });
 });
