@@ -817,6 +817,7 @@
   --erp-dialog-pad: 1.5rem; /* Ian 17 Dec: ONE side padding for header, body, footer and the pinned action band; 1rem on a phone (below) */
   background: var(--surface);
   color: var(--ink);
+  text-align: start; /* a window opened from a right-aligned table cell must not copy its alignment */
   box-shadow: 0 20px 50px rgb(0 0 0 / 0.18);
 }
 .erp-dialog-head, .erp-dialog-body { padding-inline: var(--erp-dialog-pad); }
@@ -878,17 +879,22 @@ html { scrollbar-gutter: stable; }
   [data-dialog-actions][data-n="4"] > [data-act="primary"] { flex: 1 1 100%; order: -1; }
 }
 
-/* T-672 S3: the ⋯ sheet. A small bottom sheet sized to its content: rounded top corners, 60vh at most, only the body scrolls, the backdrop dims the page.
-   Declared after the phone full-height rule above, so it wins at every width. */
-.erp-dialog[data-size="sheet"] {
-  --erp-dialog-width: 100vw;
-  width: 100vw; max-width: 100vw;
-  height: fit-content; max-height: 60vh; max-height: 60dvh;
-  margin: auto 0 0 0;
-  border-radius: 20px 20px 0 0;
-  border-bottom: 0;
-}
+/* T-672 S3, T-796: the ⋯ window. From tablet up a small centred window; on a phone a bottom sheet sized to its content: rounded top corners,
+   60vh at most, only the body scrolls. Declared after the phone full-height rule above, so it wins on a phone. */
+.erp-dialog[data-size="sheet"] { --erp-dialog-width: 24rem; }
 .erp-dialog[data-size="sheet"] > div { height: auto; }
+@media (min-width: 768px) {
+  .erp-dialog[data-size="sheet"] [data-sheet-handle] { display: none; }
+}
+@media (max-width: 767px) {
+  .erp-dialog[data-size="sheet"] {
+    width: 100vw; max-width: 100vw;
+    height: fit-content; max-height: 60vh; max-height: 60dvh;
+    margin: auto 0 0 0;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+  }
+}
 
 /* T-448: sibling cards share a row when they fit, instead of one full-width card per row. */
 .erp-card-grid {
