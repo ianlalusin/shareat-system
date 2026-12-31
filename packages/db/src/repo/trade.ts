@@ -9,7 +9,7 @@
  */
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { LIST_PAGE_SIZE, clampPage, searchCondition, type Paged } from './list-search';
-import type { Money, Quantity } from '@shareat/core/money';
+import type { Decimal, Money, Quantity } from '@shareat/core/money';
 import type { Tx } from '../client';
 import type { SafeInsert } from './numeric-input';
 import { refuse } from '../refusal';
@@ -138,6 +138,10 @@ export interface TradeOrderLineRow {
   quantity: string;
   unit: string;
   rate: string;
+  /** T-795. All three set on a line sold by the pack, else null. `quantity` stays in the base unit; `rate` is information only. */
+  packUnit: string | null;
+  packSize: string | null;
+  packRate: string | null;
   /** For a branch order: (fulfilled ?? requested) × rate — what this line COUNTS for. Zero when fulfilled is zero. */
   lineTotal: string;
   /** T-172. The room the goods leave. Set by `fulfilLine`; T-165 falls back to the store's default. */
@@ -204,6 +208,7 @@ export async function insertLines(
     unit: string;
     rate: Money;
     lineTotal: Money;
+    pack?: { unit: string; size: Decimal<'14,3'>; rate: Money };
   }[],
 ): Promise<void> {
   if (lines.length === 0) return;
@@ -215,6 +220,7 @@ export async function insertLines(
     unit: l.unit,
     rate: l.rate,
     lineTotal: l.lineTotal,
+    ...(l.pack ? { packUnit: l.pack.unit, packSize: l.pack.size, packRate: l.pack.rate } : {}),
   }));
   await tx.insert(tradeOrderLines).values(rows);
 }
