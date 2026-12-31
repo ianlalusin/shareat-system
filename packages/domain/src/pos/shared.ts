@@ -9,7 +9,7 @@ import { accessRepo, auditLogRepo, posV2Repo, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { readPosRules } from '../business-rules/pos-rules';
 import { refuse } from '../shared/refusal';
-import type { PriceDiscountInput, PriceLineInput, PriceLoyaltyInput, PriceSnapshot } from './price';
+import type { PriceDiscountInput, PriceLineInput, PriceLoyaltyInput, PriceSnapshot, PriceVoucherInput } from './price';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Business rules (BOSS ruling 6 Nov): percents travel as basis points (12% = 1200n); the day starts at an integer hour.
@@ -220,9 +220,10 @@ export { pendingOrdersSentence, type PendingOrders } from './rules-leaf';
 
 export const billedHeads = (headsCashier: number, headsServer: number | null): number => Math.max(headsCashier, headsServer ?? 0);
 
-export function snapshotOf(lines: readonly BillableLine[], vatRegistered: boolean, rules: Pick<PosRules, 'vatPercentBasisPoints' | 'scPwdPercentBasisPoints'>, charges: readonly { readonly id: string; readonly unitAmount: string; readonly qty: number; readonly percent?: string | null }[] = [], loyalty: readonly PriceLoyaltyInput[] = []): PriceSnapshot {
+export function snapshotOf(lines: readonly BillableLine[], vatRegistered: boolean, rules: Pick<PosRules, 'vatPercentBasisPoints' | 'scPwdPercentBasisPoints'>, charges: readonly { readonly id: string; readonly unitAmount: string; readonly qty: number; readonly percent?: string | null }[] = [], loyalty: readonly PriceLoyaltyInput[] = [], voucher?: PriceVoucherInput): PriceSnapshot {
   return {
     ...(loyalty.length > 0 ? { loyalty } : {}),
+    ...(voucher ? { voucher } : {}),
     charges: charges.map((c) => ({ chargeId: c.id, unitAmount: c.unitAmount, qty: c.qty, ...(c.percent ? { percent: c.percent } : {}) })),
     vatRegistered,
     vatPercentBasisPoints: rules.vatPercentBasisPoints,

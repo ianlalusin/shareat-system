@@ -6,7 +6,7 @@
  */
 import { fromCentavos, money, toCentavos, type Money } from '@shareat/core/money';
 import { checkAll, POS_PAYMENT_REFERENCE_RULES } from '@shareat/domain/field-rules';
-import { priceSession, type PriceChargeInput, type PriceLineInput, type PriceLoyaltyInput, type PricedSession } from '@shareat/domain/pos/price';
+import { priceSession, type PriceChargeInput, type PriceLineInput, type PriceLoyaltyInput, type PriceVoucherInput, type PricedSession } from '@shareat/domain/pos/price';
 import { saveFailureMessage, type NewPosEvent, type PosEvent } from '@/lib/pos-device';
 import type { ApprovalFields } from '../_shell/line-approval';
 import { printAmount } from '@/lib/pos-print/layout';
@@ -258,7 +258,7 @@ export function checkDiscount(bill: readonly BillLine[], heads: number, add: Dis
 // ---------------------------------------------------------------------------------------------------------------------
 // Pricing: the SAME function the server uses
 // ---------------------------------------------------------------------------------------------------------------------
-export function priceBill(i: { lines: PriceLineInput[]; charges?: PriceChargeInput[]; loyalty?: PriceLoyaltyInput[]; rules: { vatPercentBasisPoints: number; scPwdPercentBasisPoints: number }; vatRegistered: boolean }): PricedSession {
+export function priceBill(i: { lines: PriceLineInput[]; charges?: PriceChargeInput[]; loyalty?: PriceLoyaltyInput[]; voucher?: PriceVoucherInput | undefined; rules: { vatPercentBasisPoints: number; scPwdPercentBasisPoints: number }; vatRegistered: boolean }): PricedSession {
   return priceSession({
     vatRegistered: i.vatRegistered,
     vatPercentBasisPoints: BigInt(i.rules.vatPercentBasisPoints),
@@ -266,6 +266,7 @@ export function priceBill(i: { lines: PriceLineInput[]; charges?: PriceChargeInp
     lines: i.lines,
     charges: i.charges ?? [],
     ...(i.loyalty && i.loyalty.length > 0 ? { loyalty: i.loyalty } : {}),
+    ...(i.voucher ? { voucher: i.voucher } : {}),
   });
 }
 

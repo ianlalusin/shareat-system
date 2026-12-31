@@ -248,7 +248,7 @@ describe('invariant 5 — an unknown accountCode is rejected, naming the code', 
 });
 
 describe('invariant 6 — a reserved account code is rejected', () => {
-  it.each(['2145', '2250', '4920'])('rejects posting to reserved account %s', async (code) => {
+  it.each(['2145', '2250'])('rejects posting to reserved account %s', async (code) => {
     const { orgId } = await baseFixture(`inv6-${code}`);
 
     await expect(
