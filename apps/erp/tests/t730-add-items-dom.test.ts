@@ -113,7 +113,8 @@ describe('Add items', () => {
 describe('where the button is wired', () => {
   const tab = readFileSync(join(import.meta.dirname, '../src/app/menu/CategoriesTab.tsx'), 'utf8');
   it('only a menu manager sees it, only on an ACTIVE category, and the list is a la carte items only [kills: gate dropped / packages offered]', () => {
-    expect(tab).toContain("{canManage && c.status === 'active' && <AddItemsButton categoryId={c.id} name={c.name} />}");
+    expect(tab).toContain("const manage = canManage && c.status === 'active';");
+    expect(tab).toMatch(/const controls: RowControl\[\] = manage[\s\S]*<AddItemsButton categoryId=\{c\.id\} name=\{c\.name\} \/>[\s\S]*: \[\];/);
     expect(tab).toContain("i.itemType === 'a_la_carte' && i.status === 'active'");
   });
 });

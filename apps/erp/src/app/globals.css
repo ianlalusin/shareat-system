@@ -254,6 +254,14 @@
       .menu-list-hours .menu-grid { grid-template-columns: minmax(0, 1fr) 6.5rem 4.5rem 2.75rem; }
     }
 
+    .menu-list-categories .menu-grid { grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr) 3.5rem 6.5rem 5.5rem; }
+    .menu-list-categories[data-read] .menu-grid { grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); }
+    @container menulist (max-width: 47.98rem) {
+      .menu-list-categories:not([data-read]) .menu-grid { grid-template-columns: minmax(0, 1fr) 3.5rem 6.5rem 5.5rem; }
+      .menu-list-categories:not([data-read]) [role='row'] [data-col='items'] { display: none; }
+      .menu-list-categories:not([data-read]) li.menu-grid [data-col='items'] { grid-row: 2; grid-column: 1 / -1; }
+    }
+
     .menu-list-kitchen .menu-grid-stations { grid-template-columns: minmax(8rem, 1.4fr) minmax(0, 3fr) 5rem; }
     .menu-list-kitchen .menu-grid { grid-template-columns: 1.75rem minmax(8rem, 1.6fr) minmax(7rem, 1fr) minmax(9rem, 1.2fr) 6.5rem; }
     @container menulist (max-width: 35.98rem) {
