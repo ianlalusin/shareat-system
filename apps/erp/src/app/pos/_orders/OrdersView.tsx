@@ -3,17 +3,17 @@
 /**
  * T-527 R2 + R5 - the Orders tab as it is drawn: the tile grid and the table panel (orders.png). Presentational: everything arrives as props from the
  * container (`Orders.tsx`) and every action leaves as a callback, so this renders the same on the server (the tests) and in the browser.
- * `readOnly` (a phone or a kitchen browser, row 447) draws the tiles and the panel with NO Seat, Take-out, Add, heads or cancel control.
+ * `readOnly` (a phone or a kitchen browser, row 447) draws the tiles and the panel with NO Seat, Take-out, Add or cancel control.
  * Money is shown only as qty x unit price for the eye: the bill and its total are the Payment screen's (T-528). Tokens only; every control is 3rem or taller and opts out of the compact rule.
  */
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { standLabel as standLabelOf } from '@shareat/domain/pos/stand-label';
-import { Badge } from '@/components/ui';
+import { Badge, HelpTip } from '@/components/ui';
 import { billAskedClock, SETTLING_TAG } from './bill-asked';
 import { peso } from '@/lib/format';
 import { offlineFor } from '../_shell/status-pill';
-import { pendingOrdersSentence } from '@shareat/domain/pos/rules-leaf';
+import { pendingForVoid, pendingOrdersSentence } from '@shareat/domain/pos/rules-leaf';
 import { HEADS_LOCK_NOTE, POS_READ_ONLY_NOTE } from './payloads';
 import { PENDING_UNCHECKED_NOTE, pendingOnTill } from './pending';
 import { tileClock, type ProjectedLine, type ProjectedSession, type Tile } from './project';
@@ -29,7 +29,6 @@ export interface OrdersViewProps {
   onSeat: () => void;
   onTakeOut: () => void;
   onSelect: (sessionId: string) => void;
-  onHeads: (sessionId: string, delta: 1 | -1) => void;
   onAddItems: (sessionId: string) => void;
   /** T-778: false = the price list here has no online prices, so nothing is added to a website order's table. */
   onlinePrices?: boolean;
@@ -51,8 +50,6 @@ export interface OrdersViewProps {
   voidTable?: { onVoid: (sessionId: string) => void; blockedNote: string | null };
   /** T-671 S1: the manager's way past the heads lock. `note` set (offline): the button is drawn off and says why. Absent: no button. */
   unlockHeads?: { onUnlock: (sessionId: string) => void; note: string | null };
-  /** T-681 H1: the cashier's correction of a COUNTED table's guests (up or down, with a reason). `note` set (offline): drawn off and says why. Absent: no button. */
-  correctHeads?: { onCorrect: (sessionId: string) => void; note: string | null };
   /** T-721: the "Table code" button of an open dine-in table (the code a diner joins with). `note` set (offline): drawn off and says why. Absent: no button. */
   tableCode?: { onOpen: (sessionId: string) => void; note: string | null };
   /** T-729 S4: the "Voucher" button of an open bill (one-time promo or complaint code). `note` set (offline): drawn off and says why. Absent: no button. */
@@ -61,12 +58,13 @@ export interface OrdersViewProps {
   loyalty?: { onOpen: (sessionId: string) => void; note: string | null };
 }
 
+const CHANGE_BY_REQUEST = 'To change guests or the package, a server taps Request change on the Server tab. You approve it here.';
+
 // Plain literals: the touch-target census reads them. `min-h-12` is 3rem (POS_TOUCH), `min-h-16` is 4rem; both come from the spacing scale.
 const SEAT = 'min-h-16 inline-flex items-center justify-center gap-2 rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
 const TAKE_OUT = 'min-h-16 inline-flex items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-6 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const SECONDARY = 'min-h-12 min-w-12 inline-flex items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const VOID = 'min-h-12 min-w-12 inline-flex items-center justify-center gap-2 rounded-full border border-danger bg-surface px-4 text-sm font-semibold text-danger hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-60';
-const STEP = 'min-h-12 min-w-12 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface text-xl font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const PAY = 'min-h-16 w-full inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
 const TILE = 'flex min-h-24 w-full flex-col gap-1 rounded-2xl border bg-surface p-4 text-left hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
@@ -132,8 +130,8 @@ function LineRow({ line, readOnly, onCancel, onServe, serving }: { line: Project
   const served = line.servedQty ?? 0;
   const rest = line.qty - served;
   // A part-served line offers only the rest (the served part stays on the bill); nothing left, nothing to cancel.
-  const cancellable = !readOnly && !line.cancelled && !line.extraHeads && line.kitchenStatus === 'queued' && rest > 0;
-  const servable = !readOnly && !line.cancelled && !line.extraHeads && !line.pending && line.kitchenStatus === 'queued' && rest > 0;
+  const cancellable = !readOnly && !line.cancelled && !line.isPackage && line.kitchenStatus === 'queued' && rest > 0;
+  const servable = !readOnly && !line.cancelled && !line.pending && line.kitchenStatus === 'queued' && rest > 0;
   return (
     <li className="flex items-start justify-between gap-3 border-b border-surface-border py-3">
       <div className="min-w-0">
@@ -181,7 +179,6 @@ interface PanelProps {
   session: ProjectedSession | undefined;
   readOnly: boolean;
   nowMs: number;
-  onHeads: (delta: 1 | -1) => void;
   onAddItems: () => void;
   onlinePrices: boolean;
   onCancelLine: (lineId: string, name?: string) => void;
@@ -193,8 +190,6 @@ interface PanelProps {
   voidBlockedNote?: string | null;
   onUnlockHeads?: () => void;
   unlockNote?: string | null;
-  onCorrectHeads?: () => void;
-  correctNote?: string | null;
   onTableCode?: () => void;
   tableCodeNote?: string | null;
   onVoucher?: () => void;
@@ -203,14 +198,17 @@ interface PanelProps {
   loyaltyNote?: string | null;
 }
 
-function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems, onlinePrices, onCancelLine, onServe, servingLineId, offline, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onCorrectHeads, correctNote, onTableCode, tableCodeNote, onVoucher, voucherNote, onLoyalty, loyaltyNote }: PanelProps) {
+function Panel({ tile, session, readOnly, nowMs, onDetails, onAddItems, onlinePrices, onCancelLine, onServe, servingLineId, offline, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onTableCode, tableCodeNote, onVoucher, voucherNote, onLoyalty, loyaltyNote }: PanelProps) {
   const lines = session?.lines.filter((l) => !l.cancelled) ?? [];
   // T-671 S1 (v1 pending_verification): a dine-in package table is not billed until a server has counted the heads.
   const headsLock = tile.needsHeads && tile.paid !== true;
   // T-787: a dine-in table with a pending order is neither paid nor voided; when the kitchen cannot be asked the till only reminds.
   const checked = !readOnly && tile.mode === 'dine_in' && tile.paid !== true && session !== undefined;
   const noAdding = tile.online === true && !onlinePrices;
-  const held = checked && !offline ? pendingOrdersSentence(pendingOnTill(session)) : null;
+  const waiting = checked && !offline ? pendingOnTill(session) : null;
+  const held = waiting ? pendingOrdersSentence(waiting) : null;
+  // A void cancels the package with the table, so it does not wait for it.
+  const voidHeld = waiting ? pendingOrdersSentence(pendingForVoid(waiting)) : null;
   // Refills are never on the bill, so they are not among the lines: they get their own rows here, or the cashier could not clear them.
   const offBill = checked ? (session.waiting?.lines ?? []).filter((w) => !session.lines.some((l) => l.id === w.id)) : [];
   const canPay = onPay !== undefined && tile.paid !== true && session?.loaded === true && lines.length > 0 && !headsLock && held === null;
@@ -222,31 +220,11 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems,
         {tile.headsMismatch ? <Badge tone="warning" label={`Heads ${tile.headsCashier} vs ${tile.headsServer}`} /> : null}
         {tile.billRequestedAt && !tile.paid ? <Badge tone="warning" label={`${SETTLING_TAG} ${billAskedClock(tile.billRequestedAt)}`.trim()} /> : null}
       </div>
-      <div className="mt-2 flex items-center justify-between gap-3">
-        <p className="text-sm text-muted">
-          {headsText(tile)} · seated {clock.label}
-          {tile.needsHeads ? ' · heads not checked' : ''}
-        </p>
-        {!readOnly && tile.mode === 'dine_in' ? (
-          <div className="flex items-center gap-2" role="group" aria-label="Heads">
-            <button type="button" data-erp-size="free" className={STEP} aria-label="Fewer heads" onClick={() => onHeads(-1)}>
-              −
-            </button>
-            <span className="min-w-8 text-center text-lg font-semibold tabular-nums">{tile.headsCashier}</span>
-            <button type="button" data-erp-size="free" className={STEP} aria-label="More heads" onClick={() => onHeads(1)}>
-              +
-            </button>
-          </div>
-        ) : null}
-      </div>
-      {!readOnly && onCorrectHeads && tile.mode === 'dine_in' && tile.headsServer !== null && tile.paid !== true ? (
-        <div className="mt-2 space-y-1">
-          <button type="button" data-erp-size="free" className={SECONDARY} disabled={!!correctNote} aria-disabled={!!correctNote} onClick={onCorrectHeads}>
-            Correct guest count
-          </button>
-          {correctNote ? <p className="text-xs text-muted">{correctNote}</p> : null}
-        </div>
-      ) : null}
+      <p className="mt-2 text-sm text-muted">
+        {headsText(tile)} · seated {clock.label}
+        {tile.needsHeads ? ' · heads not checked' : ''}
+        {tile.mode === 'dine_in' && tile.packageName !== null && tile.paid !== true ? <HelpTip label="Guests and package">{CHANGE_BY_REQUEST}</HelpTip> : null}
+      </p>
       {!readOnly && onTableCode && tile.mode === 'dine_in' && tile.paid !== true ? (
         <div className="mt-2 space-y-2">
           <button type="button" data-erp-size="free" className={SECONDARY} disabled={!!tableCodeNote} aria-disabled={!!tableCodeNote} onClick={onTableCode}>
@@ -270,9 +248,11 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems,
             <li key={w.id} className="flex items-center justify-between gap-4 border-b border-surface-border py-2">
               <p className="min-w-0 text-sm font-semibold">{w.name}</p>
               <div className="flex shrink-0 flex-col items-end gap-2">
-                <button type="button" data-erp-size="free" className={SECONDARY} aria-label={`Cancel ${w.name}`} onClick={() => onCancelLine(w.id, w.name)}>
-                  Cancel
-                </button>
+                {w.isPackage ? null : (
+                  <button type="button" data-erp-size="free" className={SECONDARY} aria-label={`Cancel ${w.name}`} onClick={() => onCancelLine(w.id, w.name)}>
+                    Cancel
+                  </button>
+                )}
                 {onServe ? <ServedButton name={w.name} busy={servingLineId === w.id} onServe={() => onServe(w.id)} /> : null}
               </div>
             </li>
@@ -328,7 +308,7 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onDetails, onAddItems,
             </Link>
           ) : onVoid && tile.paid !== true ? (
             <>
-              <button type="button" data-erp-size="free" className={VOID} disabled={!!voidBlockedNote || held !== null} aria-disabled={!!voidBlockedNote || held !== null} onClick={onVoid}>
+              <button type="button" data-erp-size="free" className={VOID} disabled={!!voidBlockedNote || voidHeld !== null} aria-disabled={!!voidBlockedNote || voidHeld !== null} onClick={onVoid}>
                 Void table
               </button>
               {voidBlockedNote ? <p className="text-xs text-muted">{voidBlockedNote}</p> : null}
@@ -400,7 +380,6 @@ export function OrdersView(p: OrdersViewProps) {
             session={p.sessions[selected.sessionId]}
             readOnly={p.readOnly}
             nowMs={p.nowMs}
-            onHeads={(d) => p.onHeads(selected.sessionId, d)}
             onAddItems={() => p.onAddItems(selected.sessionId)}
             onlinePrices={p.onlinePrices !== false}
             onDetails={p.onDetails ? () => p.onDetails!(selected.sessionId) : undefined}
@@ -410,7 +389,6 @@ export function OrdersView(p: OrdersViewProps) {
             offline={p.offline === true}
             {...(p.onPay ? { onPay: () => p.onPay!(selected.sessionId) } : {})}
             {...(p.unlockHeads ? { onUnlockHeads: () => p.unlockHeads!.onUnlock(selected.sessionId), unlockNote: p.unlockHeads.note } : {})}
-            {...(p.correctHeads ? { onCorrectHeads: () => p.correctHeads!.onCorrect(selected.sessionId), correctNote: p.correctHeads.note } : {})}
             {...(p.voucher ? { onVoucher: () => p.voucher!.onOpen(selected.sessionId), voucherNote: p.voucher.note } : {})}
             {...(p.loyalty ? { onLoyalty: () => p.loyalty!.onOpen(selected.sessionId), loyaltyNote: p.loyalty.note } : {})}
             {...(p.tableCode ? { onTableCode: () => p.tableCode!.onOpen(selected.sessionId), tableCodeNote: p.tableCode.note } : {})}

@@ -47,7 +47,7 @@ import { PosShell } from '@/app/pos/_shell/PosShell';
 const A = id(600);
 const T = '2026-11-07T09:00:00.000Z';
 const STAND = { sessionId: A, standId: IDS.stand5, standNumber: 5, mode: 'dine_in', headsCashier: 2, headsServer: null, openedAtDevice: T };
-const WRITE_CONTROLS = /Seat a party|Take-out|Add items|Cancel|Fewer heads|More heads|Pay/;
+const WRITE_CONTROLS = /Seat a party|Take-out|Add items|Cancel|Pay/;
 
 let host: HTMLDivElement;
 let root: Root;
@@ -115,7 +115,7 @@ describe('audit 6 - the real Orders container', () => {
     await act(async () => host.querySelector<HTMLButtonElement>('button[aria-pressed]')!.click()); // open the table panel
   };
 
-  it('with no pairing it draws the tiles, the panel and the note, and no Seat, Take-out, Add, heads, cancel or Pay control', async () => {
+  it('with no pairing it draws the tiles, the panel and the note, and no Seat, Take-out, Add, cancel or Pay control', async () => {
     await show(false);
     expect(host.textContent).toContain('Stand 5');
     expect(host.textContent).toContain('Orders are taken on the store tablet.');
@@ -127,7 +127,6 @@ describe('audit 6 - the real Orders container', () => {
   it('control: the same container on a paired tablet draws them', async () => {
     await show(true);
     for (const word of ['Seat a party', 'Take-out', 'Add items']) expect(host.textContent, word).toContain(word);
-    expect(host.querySelector('[aria-label="Fewer heads"]')).toBeTruthy();
     expect(host.textContent).not.toContain('Orders are taken on the store tablet.');
   });
 });

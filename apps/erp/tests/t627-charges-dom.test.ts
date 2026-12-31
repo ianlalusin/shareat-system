@@ -20,7 +20,7 @@ const RULES = { vatPercentBasisPoints: 1200, scPwdPercentBasisPoints: 2000 };
 const line = (n: number, name: string, qty: number, unitPrice: string): BillLineRow => ({ lineId: id(n), name, kind: 'item', qty, bundleHeads: null, unitPrice, pending: false, discounts: [] });
 const PORK = [line(11, 'Pork belly', 2, '250.00')]; // 500.00
 const charge = (n: number, name: string, unitAmount: string, qty = 1, o: Partial<BillChargeRow> = {}): BillChargeRow => ({ id: id(n), presetId: null, name, unitAmount, qty, pending: false, ...o });
-const bill = (charges: BillChargeRow[], l: BillLineRow[] = PORK): ProjectedBill => ({ lines: l, charges, problem: null, notices: [], needsExtraFor: [] });
+const bill = (charges: BillChargeRow[], l: BillLineRow[] = PORK): ProjectedBill => ({ lines: l, charges, problem: null, needsExtraFor: [] });
 const PRESETS = [{ id: id(51), name: 'Leftover', amount: '100.00', perUnit: true }, { id: id(52), name: 'Extra griller', amount: '150.00', perUnit: false }];
 
 let host: HTMLDivElement;

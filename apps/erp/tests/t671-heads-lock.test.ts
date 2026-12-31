@@ -28,7 +28,7 @@ function view(o: { headsServer: number | null; package?: boolean; unlock?: { not
   return renderToStaticMarkup(
     createElement(OrdersView, {
       readOnly: false, tiles, sessions: p.sessions, selectedSessionId: S, nowMs: NOW.getTime(),
-      onSeat: () => undefined, onTakeOut: () => undefined, onSelect: () => undefined, onHeads: () => undefined, onAddItems: () => undefined, onCancelLine: () => undefined,
+      onSeat: () => undefined, onTakeOut: () => undefined, onSelect: () => undefined,onAddItems: () => undefined, onCancelLine: () => undefined,
       onPay: () => undefined,
       ...(o.unlock ? { unlockHeads: { onUnlock: () => undefined, note: o.unlock.note } } : {}),
     }),
