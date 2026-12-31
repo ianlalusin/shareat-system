@@ -304,15 +304,22 @@ export interface MonthSummaryRow {
   readonly foodCost: string;
 }
 
-/** One month (business dates `from` .. `to` inclusive): vouchers used, and the food cost booked on entries dated in it, by reason and store. */
+/** One month (business dates `from` .. `to` inclusive): vouchers used, and the food cost booked on entries dated in it, by reason and store.
+ *  DEF-1120: a use counts on the business day its cost was booked (a sale at 01:00 belongs to the day before), else on the day it was used. */
 export async function monthSummary(tx: Tx, orgId: string, from: string, to: string): Promise<MonthSummaryRow[]> {
   const rows = rowsOf(
     await tx.execute(sql`
-      with used as (
+      with booked as (
+        select split_part(source_id, ':', 1)::uuid as voucher_id, min(entry_date) as day
+          from journal_entries
+         where org_id = ${orgId} and source_type = 'pos_voucher_usage' and status <> 'draft'
+         group by 1
+      ), used as (
         select b.reason, v.used_store_id as store_id, count(*)::int as n
           from vouchers v join voucher_batches b on b.org_id = v.org_id and b.id = v.batch_id
+          left join booked k on k.voucher_id = v.id
          where v.org_id = ${orgId} and v.status = 'used'
-           and (v.used_at at time zone 'Asia/Manila')::date between ${from}::date and ${to}::date
+           and coalesce(k.day, (v.used_at at time zone 'Asia/Manila')::date) between ${from}::date and ${to}::date
          group by b.reason, v.used_store_id
       ), cost as (
         select b.reason, jl.store_id, sum(jl.debit - jl.credit) as amount
