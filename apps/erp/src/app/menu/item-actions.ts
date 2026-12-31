@@ -6,7 +6,7 @@
  * older page refuse exactly the same people. Each returns a result the row shows in words; `revalidatePath` redraws the page.
  */
 import { revalidatePath } from 'next/cache';
-import { addFlavour, addStockItemToMenu, clearSoldOutForRow, editFlavour, markSoldOut, moveMenuItemsToCategory, reorderMenuOptionValues, setOnlinePriceRuleBatch, switchOptionValue, startFlavourList } from '@shareat/domain';
+import { addFlavour, addStockItemToMenu, clearSoldOutForRow, editFlavour, keepMenuPrice, markSoldOut, moveMenuItemsToCategory, reorderMenuOptionValues, saveQuickStorePrice, setOnlinePriceRuleBatch, switchOptionValue, startFlavourList } from '@shareat/domain';
 import { menuRepo, refuse } from '@shareat/db';
 import { can } from '@shareat/auth';
 import { assertFieldRules } from '@shareat/domain';
@@ -32,8 +32,8 @@ const needId = (v: string): string => {
 // Online price (a la carte rows and the batch bar)
 // ---------------------------------------------------------------------------------------------------------------------
 /**
- * Set the online price rule of one or many variants at one store: `variantId` repeats once per variant, `kind` is same | pesos | percent | not_online, `value` the
- * signed figure. One transaction through `setOnlinePriceRuleBatch` (all or nothing; the refusal names the first item that failed).
+ * Set the online price rule of one or many variants at one store: `variantId` repeats once per variant, `kind` is same | pesos | percent | own | not_online, `value` the
+ * signed figure (the typed price for own). One transaction through `setOnlinePriceRuleBatch` (all or nothing; the refusal names the first item that failed).
  */
 export async function onlinePriceAction(fd: FormData): Promise<RowResult> {
   const actor = await requireActor(PATH);
@@ -51,6 +51,39 @@ export async function onlinePriceAction(fd: FormData): Promise<RowResult> {
     return fail(err);
   }
   return done(count > 1 ? `Online price set for ${count} items. ${wording}` : `Online price saved. ${wording}`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The two price boxes of an item row (T-794)
+// ---------------------------------------------------------------------------------------------------------------------
+/** A typed counter price of an item on sale: the saved cost rule is kept and the sizes that copy it follow. */
+export async function quickStorePriceAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  let sizes = 0;
+  try {
+    const storeId = needId(field(fd, 'storeId'));
+    const variantId = needId(field(fd, 'variantId'));
+    const amount = field(fd, 'amount');
+    sizes = (await withOrgPrincipal(actor.orgId, (tx) => saveQuickStorePrice(actor, { storeId, variantId, amount }, tx))).updatedVariationIds.length;
+  } catch (err) {
+    return fail(err);
+  }
+  return done(sizes === 0 ? 'Price saved.' : `Price saved. ${sizes} ${sizes === 1 ? 'size' : 'sizes'} updated too.`);
+}
+
+/** A price typed for a channel the item is not on sale in: kept, and nothing goes on sale. */
+export async function keepPriceAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  try {
+    const storeId = needId(field(fd, 'storeId'));
+    const variantId = needId(field(fd, 'variantId'));
+    const channel = field(fd, 'channel') === 'online' ? 'online' : 'store';
+    const amount = field(fd, 'amount');
+    await withOrgPrincipal(actor.orgId, (tx) => keepMenuPrice(actor, { storeId, variantId, channel, amount }, tx));
+  } catch (err) {
+    return fail(err);
+  }
+  return done('Price saved. It is not on sale yet.');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
