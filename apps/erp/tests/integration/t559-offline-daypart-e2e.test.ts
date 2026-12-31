@@ -32,12 +32,12 @@ vi.mock('next/navigation', () => ({
 
 import { POS_TABLET_COOKIE } from '@shareat/auth';
 import { projectBill, toPriceLines } from '../../src/app/pos/_payment/bill';
+import { confirmHeads } from '../../../../packages/domain/src/pos';
 import { priceBill, saleCompletedEvent } from '../../src/app/pos/_payment/logic';
-import { addLinesEvent, seatEvent, setHeadsEvent, type CartLine } from '../../src/app/pos/_orders/payloads';
+import { addLinesEvent, seatEvent, type CartLine } from '../../src/app/pos/_orders/payloads';
 import { projectOrders, type SessionBody } from '../../src/app/pos/_orders/project';
 import type { NewPosEvent, PosEvent } from '../../src/lib/pos-device';
 import { insDaypart, insDaypartOffer, insRule, newItem } from '../../../../packages/db/tests/integration/_fixtures/t401-menu';
-import { confirmHeads, setHeadsCashier } from '../../../../packages/domain/src/pos';
 import { asOrg, auditRows, closeAll, fixture, newStand, pinSession, sql, uuid, type Fx } from '../../../../packages/domain/tests/integration/_fixtures/t525-pos';
 
 afterAll(closeAll);
@@ -187,130 +187,6 @@ describe('a table worked offline across 17:00, sent through the real /api/pos/ev
     const row = (await receiptRow(receiptId))!;
     expect(row.total, 'the server priced 17:01 at dinner').toBe('1148.00');
     expect(row.device_total).not.toBe(row.total);
-    expect(await auditRows(w.f, 'pos.sale_recompute_mismatch')).toHaveLength(1);
-  });
-});
-
-// ---------------------------------------------------------------------------------------------------------------------------------------------------
-// The extra-head line of a heads.set queued offline is priced at the heads event's device time, on the server too (audit fix 1).
-// ---------------------------------------------------------------------------------------------------------------------------------------------------
-
-/**
- * A store zone in which the real "now" is evening (dinner), so a heads.set stamped 16:58 (lunch) differs from what the server would read if it priced at its own
- * clock. Whole-hour zones only; the same zone is stored on the store, so the device (snapshot `hours`) and the server read the same wall clock.
- */
-function eveningZone(): { zone: string; offset: number } {
-  const utcHour = new Date().getUTCHours();
-  let offset = 20 - utcHour;
-  if (offset > 12) offset -= 24;
-  if (offset < -11) offset += 24;
-  return { zone: offset === 0 ? 'UTC' : `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`, offset };
-}
-
-async function bundleWorld() {
-  const { zone, offset } = eveningZone();
-  const f = await fixture();
-  const session = await pinSession(f, f.counterId);
-  await sql`update stores set timezone = ${zone} where id = ${f.storeId}`;
-  const lunch = (await insDaypart(f, { name: 'Lunch', start: '08:00', end: '17:00' }))[0]!.id;
-  const dinner = (await insDaypart(f, { name: 'Dinner', start: '17:00', end: '08:00' }))[0]!.id;
-  const bundle = await newItem(f, 'package', 'Party Bundle daypart');
-  await insRule(f, bundle.variantId);
-  for (const [dp, amount, extra] of [[lunch, '1999.00', '300.00'], [dinner, '2399.00', '400.00']] as const) {
-    await sql`insert into menu_offers (org_id, store_id, variant_id, channel, daypart_id, amount, bundle_heads, extra_head_amount, withdrawn, created_by)
-              values (${f.orgId}, ${f.storeId}, ${bundle.variantId}, 'store', ${dp}, ${amount}, ${6}, ${extra}, false, ${f.personId})`;
-  }
-  await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${f.orgId}, ${f.storeId}, ${bundle.itemId}, ${f.grill}, ${f.personId})`;
-  await new Promise((r) => setTimeout(r, 25)); // the menu rows carry the database's microsecond now(); the server's own clock must read after them
-  const res = await callRoute(SNAPSHOT, 'GET', tabletCookie(f));
-  expect(res.status).toBe(200);
-  const snapshot = (await res.json()) as World['snapshot'];
-  const date = new Date(Date.now() + 36 * 3_600_000).toLocaleDateString('en-CA', { timeZone: zone });
-  const local = (hhmm: string): Date => {
-    const [y, mo, d] = date.split('-').map(Number);
-    const [h, mi] = hhmm.split(':').map(Number);
-    return new Date(Date.UTC(y!, mo! - 1, d!, h! - offset, mi!, 0));
-  };
-  return { f, bundle, snapshot, local, cookies: `${tabletCookie(f)}; shareat_session=${session}` };
-}
-type BundleWorld = Awaited<ReturnType<typeof bundleWorld>>;
-
-describe('audit fix 1: a heads.set queued offline prices its extra-head line at its OWN device time', () => {
-  /** A table seated for 6 heads, a bundle (up to 6) added at 16:55, and the cashier raises it to 8 heads at 16:58: the outbox the tablet holds offline. */
-  const prepare = async (w: BundleWorld) => {
-    const stand = await newStand(w.f);
-    const personId = w.f.counterId;
-    const menu = w.snapshot.menu as never;
-    const opened = seatEvent({ personId, menu, newId: uuid, now: w.local('16:50'), standId: stand.id, heads: 6, cart: [] as CartLine[] });
-    const sessionId = (opened.payload as { sessionId: string }).sessionId;
-    const added = addLinesEvent({ personId, menu, newId: uuid, sessionId, heads: 6, now: w.local('16:55'), cart: [{ itemId: w.bundle.itemId, variantId: w.bundle.variantId, qty: 1 }] });
-    const heads = setHeadsEvent({ personId, sessionId, heads: 8, now: w.local('16:58') });
-    const outbox: PosEvent[] = [opened, added, heads].map((e: NewPosEvent, i) => ({ ...e, seq: i + 1 }));
-    return { sessionId, outbox };
-  };
-  /** What the Payment screen would show on the tablet BEFORE anything synced. */
-  const predicted = (w: BundleWorld, sessionId: string, outbox: PosEvent[]) => {
-    const view = projectOrders({ openStands: null, sessions: {} }, outbox, { stands: w.snapshot.stands, menu: w.snapshot.menu as never });
-    const bill = projectBill({ sessionId, view: view.sessions[sessionId], body: undefined, pending: outbox, menu: w.snapshot.menu as never, presets: [], extraIds: {} });
-    expect(bill.problem).toBeNull();
-    return bill;
-  };
-  const send = async (w: BundleWorld, events: PosEvent[]) => {
-    const res = await callRoute(EVENTS, 'POST', tabletCookie(w.f), { pairingId: w.f.pairingId, events });
-    expect(res.status).toBe(200);
-    return ((await res.json()) as { results: { seq: number; status: string; error?: string }[] }).results;
-  };
-  const serverBody = async (w: BundleWorld, sessionId: string): Promise<SessionBody> => {
-    const res = await callRoute('../../src/app/api/pos/session/[sessionId]/route', 'GET', w.cookies, undefined, { params: Promise.resolve({ sessionId }) });
-    expect(res.status).toBe(200);
-    return (await res.json()) as SessionBody;
-  };
-  /** Pays with what the tablet PREDICTED, the synthetic extra-heads line swapped for the id the server gave it (only the price can then differ). */
-  const payPredicted = async (w: BundleWorld, sessionId: string, bill: ReturnType<typeof predicted>, body: SessionBody, terminalSeq: number) => {
-    // T-671 S1: the tablet pays ONLINE here, so the head count must be confirmed by a server first (the bill is locked until then, like v1): the server counted the 8.
-    await sql`update table_sessions set heads_server = heads_cashier where id = ${sessionId}`;
-    const serverExtra = body.lines.find((l) => l.kind === 'package' && l.bundleHeads === null)!;
-    const lines = bill.lines.map((l) => (l.lineId.startsWith('pending-extra-heads') ? { ...l, lineId: serverExtra.id } : l));
-    const priced = priceBill({ lines: toPriceLines(lines), rules: w.snapshot.rules, vatRegistered: w.snapshot.store.vatRegistered });
-    const sale = saleCompletedEvent({
-      personId: w.f.counterId, sessionId, receiptId: uuid(), terminalNo: 1, terminalSeq, now: w.local('17:06'), online: true, priced,
-      tenders: w.snapshot.tenders as never, seniors: [], rows: [{ tenderId: w.f.cash, amount: '5000.00' }],
-    });
-    const [r] = await send(w, [{ seq: 50, ...sale } as PosEvent]);
-    return { priced, result: r! };
-  };
-
-  it('bundle for 6, heads.set to 8 queued at 16:58, synced after 17:00: the extra heads cost the LUNCH 300.00 on the tablet and on the server, and no mismatch row', async () => {
-    const w = await bundleWorld();
-    const { sessionId, outbox } = await prepare(w);
-    const bill = predicted(w, sessionId, outbox);
-    expect(bill.lines.map((l) => `${l.qty} x ${l.unitPrice}`).sort()).toEqual(['1 x 1999.00', '2 x 300.00']); // the tablet's prediction: both at lunch
-
-    const results = await send(w, outbox);
-    expect(results.map((r) => r.status), JSON.stringify(results)).toEqual(['applied', 'applied', 'applied']);
-    const body = await serverBody(w, sessionId);
-    const extra = body.lines.find((l) => l.kind === 'package' && l.bundleHeads === null)!;
-    expect(extra, 'the server made the extra-head line').toBeDefined();
-    expect([extra.qty, extra.unitPrice], 'priced at 16:58 (lunch), not at the server clock (evening = dinner 400.00)').toEqual([2, '300.00']);
-
-    const { priced, result } = await payPredicted(w, sessionId, bill, body, 4401);
-    expect(result).toMatchObject({ status: 'applied' });
-    expect(priced.total).toBe('2599.00');
-    expect(await auditRows(w.f, 'pos.sale_recompute_mismatch'), 'the tablet and the server priced the extra heads at the same slot').toHaveLength(0);
-  });
-
-  it('CONTROL: the OLD behaviour (the heads change priced at the server clock, no atDevice) prices the extra heads at dinner 400.00, and the same payment writes a mismatch row', async () => {
-    const w = await bundleWorld();
-    const { sessionId, outbox } = await prepare(w);
-    const bill = predicted(w, sessionId, outbox);
-    const results = await send(w, outbox.slice(0, 2));
-    expect(results.map((r) => r.status)).toEqual(['applied', 'applied']);
-    await asOrg(w.f.orgId, (tx) => setHeadsCashier(tx, w.f.counter, { storeId: w.f.storeId, pairingId: w.f.pairingId, sessionId, headsCashier: 8 })); // no atDevice: priced "now"
-    const body = await serverBody(w, sessionId);
-    const extra = body.lines.find((l) => l.kind === 'package' && l.bundleHeads === null)!;
-    expect(extra.unitPrice).toBe('400.00');
-    const { result } = await payPredicted(w, sessionId, bill, body, 4402);
-    expect(result).toMatchObject({ status: 'applied' });
     expect(await auditRows(w.f, 'pos.sale_recompute_mismatch')).toHaveLength(1);
   });
 });

@@ -62,7 +62,7 @@ describe('T-755 S2 - the audit row (one per batch and person)', () => {
       flagged(ev(2, 'lines.added', f.counterId, linesAddedPayload(s1, [{ lineId: uuid(), item: f.menu.pork, qty: 1 }]))),
       ev(3, 'stand.opened', f.counterId, standOpenedPayload(s2, (await newStand(f)).id)), // unflagged
       flagged(ev(4, 'stand.opened', f.adminId, standOpenedPayload(s3, (await newStand(f)).id))),
-      flagged(ev(5, 'heads.set', f.counterId, { sessionId: s1, headsCashier: 3 })),
+      flagged(ev(5, 'lines.added', f.counterId, linesAddedPayload(s1, [{ lineId: uuid(), item: f.menu.cola, qty: 1 }]))),
     ];
     const r = await inbox.applyPosEvents({ pairing: pairingOf(f), events }, REAL);
     expect(r.results.map((x) => x.status)).toEqual(['applied', 'applied', 'applied', 'applied', 'applied']);

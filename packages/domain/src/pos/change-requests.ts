@@ -109,6 +109,11 @@ export async function requestChange(tx: Tx, actor: Actor, input: RequestChangeIn
   return { wrote: true, requestId: row.id };
 }
 
+const OWN_REQUEST = 'You asked for this change. Another cashier or a manager approves it.';
+/** T-798: whoever asked does not also approve, unless they may approve corrections at the store. */
+const approvingOwn = async (tx: Tx, actor: Actor, storeId: string, requestedBy: string): Promise<boolean> =>
+  requestedBy === actor.personId && !(await can(tx, actor, 'approve_pos_correction', { storeId }));
+
 export interface DecideChangeInput {
   storeId: string;
   requestId: string;
@@ -138,6 +143,7 @@ export async function decideChange(tx: Tx, actor: Actor, input: DecideChangeInpu
     return { wrote: true };
   }
 
+  if (await approvingOwn(tx, actor, input.storeId, req.requestedBy)) throw refuse('pos: own change request', OWN_REQUEST);
   const session = await lockOpenSession(tx, actor.orgId, input.storeId, req.sessionId);
   if (billedHeads(session.headsCashier, session.headsServer) !== req.headsAtRequest) throw refuse('pos: change request stale', STALE_REQUEST);
   const label = CHANGE_REASON_LABELS[req.reasonKey];
@@ -177,6 +183,7 @@ export async function previewChange(tx: Tx, actor: Actor, input: { storeId: stri
   const req = await posChangeRequestRepo.getRequest(tx, actor.orgId, input.storeId, uuidInput(input.requestId, 'The request'));
   if (!req) throw gone('pos: change request not found', 'request');
   if (req.status !== 'pending') return { blocked: `That request was already ${req.status}.`, notes: [] };
+  if (await approvingOwn(tx, actor, input.storeId, req.requestedBy)) return { blocked: OWN_REQUEST, notes: [] };
   let result: { blocked: string | null; notes: string[] } = { blocked: null, notes: [] };
   try {
     await tx.transaction(async (sp) => {

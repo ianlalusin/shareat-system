@@ -86,8 +86,8 @@ describe('S2 - the count lock', () => {
     const s = await table(f, 2);
     expect(await count(f, server, s, 4)).toEqual({ wrote: true });
     expect(await heads(s)).toEqual({ heads_server: 4, heads_cashier: 2 });
-    expect(await sentence(count(f, server, s, 6))).toBe('This table has already been counted. Ask the cashier to change it.'); // [mutant: lock removed -> 6 goes in]
-    expect(await sentence(count(f, server, s, 1))).toBe('This table has already been counted. Ask the cashier to change it.'); // lower is refused too
+    expect(await sentence(count(f, server, s, 6))).toBe('This table has already been counted. Tap Request change.'); // [mutant: lock removed -> 6 goes in]
+    expect(await sentence(count(f, server, s, 1))).toBe('This table has already been counted. Tap Request change.'); // lower is refused too
     expect(await heads(s)).toEqual({ heads_server: 4, heads_cashier: 2 });
     expect(await count(f, server, s, 4)).toEqual({ wrote: false });
   });
@@ -174,7 +174,7 @@ describe('T-681 H1 - the cashier corrects a counted table (v1 change-request app
     await count(f, server, s, 5);
     const [line] = await sql<{ id: string }[]>`select id from table_session_lines where session_id = ${s} and menu_item_id = ${f.menu.unli.itemId} and kitchen_status = 'queued'`;
     await asOrg(f.orgId, (tx) => serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: line!.id, servedAtDevice: nowIso() }));
-    expect(await sentence(correct(f, f.counter, s, 3))).toBe('The package was already served. Void the stand or keep the heads.');
+    expect(await sentence(correct(f, f.counter, s, 3))).toBe('The package was already served. Void the table or keep the guest count.');
     expect(await heads(s)).toEqual({ heads_server: 5, heads_cashier: 2 });
   });
 
