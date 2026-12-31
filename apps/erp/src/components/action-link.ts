@@ -28,6 +28,10 @@ export const ACTION_LINK =
  */
 export const NAV_LINK = 'inline-flex min-h-11 items-center text-sm underline underline-offset-4';
 
+/** A link that looks and works like the white button with a border: an icon and a word. One literal (the touch-target census reads it). */
+export const BUTTON_LINK =
+  'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+
 /** T-589 B4b. A filter that is a link (the list reloads with `?what=...`): a 44px chip, filled when it is the one in force. */
 export const FILTER_CHIP =
   'inline-flex min-h-11 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-medium text-ink hover:bg-canvas';

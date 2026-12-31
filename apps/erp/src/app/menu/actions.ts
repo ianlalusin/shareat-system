@@ -20,10 +20,10 @@ import { loadDestructiveTarget, retypeRefusalError } from '@/lib/destructive';
 import { retypeMatches } from '@/lib/retype';
 
 const PATH = '/menu';
-/** T-680: the old catalogue is the Categories tab of /menu; every action here returns to it. */
-const BACK = { tab: 'categories' } as const;
-/** Header forms (+ Item, the Uses-no-stock bar) show on every tab: they post the tab and store they were on, and come back to it. The Categories tab is the fallback. */
-const backOf = (fd: FormData): { tab: string; store?: string } => ({ tab: opt(fd, 'tab') ?? BACK.tab, ...(opt(fd, 'store') ? { store: opt(fd, 'store')! } : {}) });
+/** T-794: the categories live on the À la carte tab; every category action returns there, at the store it was on. */
+const BACK_TAB = 'items';
+/** Header forms (+ Item, the Uses-no-stock bar) show on every tab: they post the tab and store they were on, and come back to it. The À la carte tab is the fallback. */
+const backOf = (fd: FormData): { tab: string; store?: string } => ({ tab: opt(fd, 'tab') ?? BACK_TAB, ...(opt(fd, 'store') ? { store: opt(fd, 'store')! } : {}) });
 
 export async function createCategoryAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);
@@ -35,9 +35,9 @@ export async function createCategoryAction(fd: FormData): Promise<void> {
       createMenuCategory(actor, { name: str(fd, 'name'), ...(parentId ? { parentId } : {}) }, tx),
     );
   } catch (err) {
-    return await redirectWithFlash(PATH, BACK, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, backOf(fd), { error: menuErrorMessage(err) });
   }
-  return await redirectWithFlash(PATH, BACK, { ok: 'Category added.' });
+  return await redirectWithFlash(PATH, backOf(fd), { ok: 'Category added.' });
 }
 
 export async function editCategoryAction(fd: FormData): Promise<void> {
@@ -55,9 +55,9 @@ export async function editCategoryAction(fd: FormData): Promise<void> {
       return editMenuCategory(actor, { id, ...(name !== undefined ? { name } : {}) }, tx);
     });
   } catch (err) {
-    return await redirectWithFlash(PATH, BACK, { error: menuErrorMessage(err), typed: keepTyping(fd, MENU_CATEGORY, categoryId, { actorId: actor.personId }) });
+    return await redirectWithFlash(PATH, backOf(fd), { error: menuErrorMessage(err), typed: keepTyping(fd, MENU_CATEGORY, categoryId, { actorId: actor.personId }) });
   }
-  return await redirectWithFlash(PATH, BACK, { ok: 'Category saved.' });
+  return await redirectWithFlash(PATH, backOf(fd), { ok: 'Category saved.' });
 }
 
 /** Refused (in a sentence) while the category still holds an active item: the database trigger is the last word. */
@@ -70,9 +70,9 @@ export async function retireCategoryAction(fd: FormData): Promise<void> {
     if (!retypeMatches(str(fd, 'confirmName'), target.name ?? '')) throw retypeRefusalError(target.name ?? '');
     await withOrgPrincipal(actor.orgId, (tx) => retireMenuCategory(actor, { id }, tx));
   } catch (err) {
-    return await redirectWithFlash(PATH, BACK, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, backOf(fd), { error: menuErrorMessage(err) });
   }
-  return await redirectWithFlash(PATH, BACK, { ok: 'Category retired.' });
+  return await redirectWithFlash(PATH, backOf(fd), { ok: 'Category retired.' });
 }
 
 /** Super admin only (`add_menu_item`). Lands on the new item's own page. */
@@ -116,7 +116,7 @@ export async function setNoStockForPackagesAndRefillsAction(fd: FormData): Promi
   return await redirectWithFlash(PATH, backOf(fd), { ok: `Set ${changed} ${word(changed)} to Uses no stock.${note}` });
 }
 
-/** T-730 S3: the Categories tab's "Add items": every ticked à la carte item (`itemId` repeats) moves into `categoryId` in one transaction; one refusal moves none. */
+/** T-730 S3: a category row's "Add items": every ticked à la carte item (`itemId` repeats) moves into `categoryId` in one transaction; one refusal moves none. */
 export async function addItemsToCategoryAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);
   let moved: number;

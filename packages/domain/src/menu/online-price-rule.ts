@@ -2,15 +2,18 @@
  * T-672 S4 - the ONLINE price of a menu item, as a rule people can say in a few words. PURE: no database, no React (the screen's live preview imports this file).
  *
  * An online price is always one of: the store price plus or minus pesos (`fixed_markup`), plus or minus a percent (`percent_markup`), the same as the store (a
- * peso rule of 0.00), its own typed price (`fixed`, set elsewhere), or no online price at all. The rows already exist (`menu_offers`, R15); this only names them
+ * peso rule of 0.00), its own typed price (`fixed`), or no online price at all. The rows already exist (`menu_offers`, R15); this only names them
  * and works out the peso figure through `resolveOfferPrice`, so a preview can never disagree with what the tablet and the website will charge.
  */
 import { resolveOfferPrice } from './resolve-price';
 
-export type OnlineRule = { kind: 'same' } | { kind: 'pesos'; amount: string } | { kind: 'percent'; percent: string } | { kind: 'not_online' };
+export type OnlineRule = { kind: 'same' } | { kind: 'pesos'; amount: string } | { kind: 'percent'; percent: string } | { kind: 'own'; amount: string } | { kind: 'not_online' };
 
 /** The `setMenuOffer` fields of a rule that sets a price; null for "not online" (that withdraws the online row instead). */
-export function ruleToOffer(rule: OnlineRule): { pricingMode: 'fixed_markup'; fixedMarkupAmount: string } | { pricingMode: 'percent_markup'; markupPercent: string } | null {
+export function ruleToOffer(
+  rule: OnlineRule,
+): { pricingMode: 'fixed'; amount: string } | { pricingMode: 'fixed_markup'; fixedMarkupAmount: string } | { pricingMode: 'percent_markup'; markupPercent: string } | null {
+  if (rule.kind === 'own') return { pricingMode: 'fixed', amount: rule.amount };
   if (rule.kind === 'same') return { pricingMode: 'fixed_markup', fixedMarkupAmount: '0.00' };
   if (rule.kind === 'pesos') return { pricingMode: 'fixed_markup', fixedMarkupAmount: rule.amount };
   if (rule.kind === 'percent') return { pricingMode: 'percent_markup', markupPercent: rule.percent };
@@ -51,7 +54,7 @@ export function previewOnlinePrice(storeAmount: string, rule: OnlineRule, extraH
   const r = resolveOfferPrice({
     withdrawn: false,
     pricingMode: offer.pricingMode,
-    amount: null,
+    amount: 'amount' in offer ? offer.amount : null,
     bundleHeads: null,
     extraHeadAmount: null,
     markupPercent: 'markupPercent' in offer ? offer.markupPercent : null,

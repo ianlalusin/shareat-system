@@ -37,10 +37,10 @@ describe('T-788 MenuRow and RowNameLink', () => {
     expect(s.split('data-row-link').length - 1).toBe(1);
     expect(s).toContain('${ROW_LINK_STRETCH}');
   });
-  it('a Categories row holds several item links, so none is stretched over it (T-793) [kills: the row opening its first item]', () => {
-    const s = read('app/menu/CategoriesTab.tsx');
-    expect(s).toContain('<MenuRow');
-    expect(s).not.toMatch(/data-row-link|ROW_LINK_STRETCH/);
+  it('a category row is not a menu row: its name is a button and nothing is stretched over it (T-794) [kills: a tap on the row opening an item]', () => {
+    const s = read('app/menu/CategoryList.tsx');
+    expect(s).toContain('aria-expanded={open}');
+    expect(s).not.toMatch(/data-menu-row|data-row-link|ROW_LINK_STRETCH/);
   });
   it('controls in a menu row are lifted above the link, in a layer a utility can override [kills: a switch that navigates]', () => {
     const css = read('app/globals.css');
