@@ -208,6 +208,13 @@ describe('one row per category', () => {
     expect(section(host, 'Drinks').querySelector('[data-not-listed]')).toBeNull();
   });
 
+  it('an item not sold here has no row on All, and the not-listed line counts it [kills: counted, then missing without a word]', async () => {
+    const items = [ROWS[0]!, ROWS[1]!, row('v3', 'c2', 'Cola', { notSoldHere: true })];
+    const { host } = await mount({ data: data({ items }), rows: items.slice(0, 2) });
+    expect(words(toggle(host, 'Drinks'))).toContain('1 item');
+    expect(words(section(host, 'Drinks').querySelector('[data-not-listed]'))).toContain('1 more item is not listed here.');
+  });
+
   it('column names show once in a category that has rows [kills: names repeated per row]', async () => {
     const { host } = await mount();
     expect(section(host, 'Grill').querySelectorAll('[role="row"]')).toHaveLength(1);

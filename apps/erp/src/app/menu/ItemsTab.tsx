@@ -365,7 +365,8 @@ function sectionsOf(data: OnePageData, rows: ItemRow[], moveTo: CategoryChoice[]
     const count = holds(c.id);
     if (filtering ? shown.length === 0 : count === 0 && shown.length === 0 && !data.canManage) continue;
     const all = data.items.filter((r) => r.virtual === null && r.categoryId === c.id);
-    const listed = new Set(all.map((r) => r.itemId));
+    // On All, an item not sold here is counted above but has no row: the line below says so.
+    const listed = new Set((filtering ? all : shown).map((r) => r.itemId));
     const needs = new Set(all.filter((r) => r.status === 'needs_setup').map((r) => r.itemId)).size;
     sections.push({
       id: c.id,
