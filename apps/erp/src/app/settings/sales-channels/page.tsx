@@ -11,7 +11,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_PLATFORM_CODE_RULES, SETTINGS_SALES_CHANNEL_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Banner, ConfirmDestructive, DataTable, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, RowActions, Select } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DataTable, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, RowActions, Select, SignalTip } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { SALES_CHANNEL_EDIT } from './typed-forms';
@@ -239,11 +239,13 @@ export default async function SalesChannelsSettingsPage({
 
         {retired.length > 0 && (
           <section className="space-y-4">
-            <h2 className="font-medium">Retired</h2>
-            <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              Not offered on new sales days. Still shown on everything already recorded. A channel is
-              retired, never deleted.
-            </p>
+            <h2 className="font-medium">
+              Retired
+              <SignalTip kind="note" label="Retired">
+                <span className="block">Not offered on new sales days.</span>
+                <span className="block">Still shown on everything already recorded. A channel is retired, never deleted.</span>
+              </SignalTip>
+            </h2>
             <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
               {retired.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center justify-between gap-4 px-4 py-2 text-sm">

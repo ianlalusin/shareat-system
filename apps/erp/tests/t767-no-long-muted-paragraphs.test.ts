@@ -51,8 +51,8 @@ const LONG: Readonly<Record<string, number>> = {
   'admin/pos-tablets/TillsSection.tsx': 1,
   'admin/stores/[id]/page.tsx': 1,
   'admin/users/page.tsx': 1,
-  'admin/users/[personId]/page.tsx': 5,
-  'ap/invoices/[id]/page.tsx': 4,
+  'admin/users/[personId]/page.tsx': 1,
+  'ap/invoices/[id]/page.tsx': 1,
   'attendance/lane/page.tsx': 2,
   'attendance/leave/page.tsx': 1,
   'attendance/terminals/page.tsx': 2,
@@ -61,10 +61,9 @@ const LONG: Readonly<Record<string, number>> = {
   'cash-requests/[id]/page.tsx': 5,
   'channel-settlements/page.tsx': 2,
   'channel-settlements/SettlementForm.tsx': 1,
-  'commissary/catalogue/page.tsx': 4,
+  'commissary/catalogue/page.tsx': 1,
   'commissary/discrepancies/page.tsx': 1,
-  'commissary/orders/page.tsx': 4,
-  'commissary/orders/[id]/page.tsx': 4,
+  'commissary/orders/page.tsx': 3,
   'customers/page.tsx': 1,
   'customers/[customerId]/page.tsx': 2,
   'documents/[id]/print/page.tsx': 1,
@@ -94,14 +93,14 @@ const LONG: Readonly<Record<string, number>> = {
   'payroll/statutory-payments/new/page.tsx': 1,
   'payroll/statutory-payments/[id]/page.tsx': 1,
   'prepaid/[id]/page.tsx': 1,
-  'remittance/page.tsx': 3,
+  'remittance/page.tsx': 1,
   'reports/service-speed/page.tsx': 2,
   'sales-days/new/page.tsx': 1,
   'sales-days/[id]/page.tsx': 5,
   'settings/attendance/page.tsx': 1,
   'settings/organization/page.tsx': 1,
   'settings/pos-link/page.tsx': 4,
-  'settings/sales-channels/page.tsx': 4,
+  'settings/sales-channels/page.tsx': 3,
   'settings/wastage-monitor/page.tsx': 1,
   'setup/page.tsx': 2,
   // WO-36 batch 2: `staff` removed from SKIP; remaining lines are consequences, statuses and prerequisites.
@@ -188,7 +187,7 @@ describe('no long muted paragraph on a page (ratchet)', () => {
     expect(found).toEqual(LONG);
   });
   it('hard ceiling (lower it as pages are swept)', () => {
-    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(154);
+    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(136);
   });
   it('the scanner reads literal text only and counts a long muted <p>', () => {
     const long = 'x'.repeat(81);

@@ -39,7 +39,7 @@ import {
 import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, ConfirmDestructive, FlashBanner, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, FormModal, DialogActions } from '@/components/ui';
+import { Badge, ConfirmDestructive, FlashBanner, Input, LinkRow, NumTd, RowLink, Select, SignalTip, Table, Td, Th, FormModal, DialogActions } from '@/components/ui';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { typedFor, type TypedView } from '@/lib/keep-typing';
@@ -313,7 +313,13 @@ return (
 
       {invoice.status === 'pending' && may.editLines && (
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-          <h2 className="font-medium">What was on this bill</h2>
+          <h2 className="font-medium">
+            What was on this bill
+            <SignalTip kind="note" label="What was on this bill">
+              <span className="block">Quantity and unit price are in the unit the supplier billed.</span>
+              <span className="block">If they sell by the case, enter cases &mdash; then set &ldquo;per unit&rdquo; to how many of the item&rsquo;s own unit are in one, so ₱/kg stays comparable across suppliers.</span>
+            </SignalTip>
+          </h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             List the items before verifying. Ticking &ldquo;right items, right price&rdquo; only
             means something if the items are on record. Lines must add up to{' '}
@@ -323,11 +329,6 @@ return (
               : ''}
             . Leave them blank for a bill with no
             itemised detail (a utility bill), and the invoice still works.
-          </p>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            <strong>Quantity and unit price are in the unit the supplier billed.</strong> If they
-            sell by the case, enter cases &mdash; then set &ldquo;per unit&rdquo; to how many of the
-            item&rsquo;s own unit are in one, so ₱/kg stays comparable across suppliers.
           </p>
           <LinesShell
             saved={existingLines.length > 0}
@@ -431,11 +432,13 @@ return (
 
       {invoice.status === 'pending' && draftExpenses.length > 0 && (
         <section className="space-y-2 rounded-lg border border-warning p-4">
-          <h2 className="font-medium">What verifying will post</h2>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Verifying confirms the paper is genuine and posts these draft expenses straight away.
-            Check each category too: food, supplies and owner&rsquo;s drawings are taxed differently.
-          </p>
+          <h2 className="font-medium">
+            What verifying will post
+            <SignalTip kind="note" label="What verifying will post">
+              <span className="block">Verifying confirms the paper is genuine and posts these draft expenses straight away.</span>
+              <span className="block">Check each category too: food, supplies and owner&rsquo;s drawings are taxed differently.</span>
+            </SignalTip>
+          </h2>
           {/* The kit Table names the phone card (title, subtitle, two figures); a raw table collapsed to one-letter columns at 390. */}
           <Table label="What verifying will post" card={{ title: 'Category', subtitle: 'Particulars', keys: ['Amount', 'Running total'] }}>
               <thead>
@@ -483,11 +486,15 @@ return (
           className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
         >
           <input type="hidden" name="invoiceId" value={invoice.id} />
-          <h2 className="font-medium">Verify this invoice</h2>
+          <h2 className="font-medium">
+            Verify this invoice
+            <SignalTip kind="note" label="Verify this invoice">
+              <span className="block">Check the paper against what was entered, and confirm each part.</span>
+              <span className="block">Verifying is the approval &mdash; expenses can be recorded against it the moment you do.</span>
+            </SignalTip>
+          </h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Check the paper against what was entered, and confirm each part. Verifying is the
-            approval &mdash; expenses can be recorded against it the moment you do.
-            <strong className="ml-1">You cannot verify an invoice you logged yourself.</strong>
+            <strong>You cannot verify an invoice you logged yourself.</strong>
           </p>
           <div className="space-y-2 text-sm">
             {[

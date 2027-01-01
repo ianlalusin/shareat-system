@@ -13,7 +13,7 @@ import {
 import { withOrgPrincipal } from '../../expenses/lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Badge, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowLink, Select, statusTone, Table, Th, Td, NumTd } from '@/components/ui';
+import { Badge, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowLink, Select, SignalTip, statusTone, Table, Th, Td, NumTd } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_ORDER_NEW_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { FilterRow } from '@/components/FilterRow';
@@ -99,11 +99,13 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
       {choices.length > 0 ? (
         <ActionGate allowed={canPlaceOrder}>
           <section className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-            <h2 className="font-medium">New order from {store.name}</h2>
-            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-              Only one order per commissary can be open at a time, until the goods are signed for. You can only order what the
-              commissary offers, at the price your store will be charged.
-            </p>
+            <h2 className="font-medium">
+              New order from {store.name}
+              <SignalTip kind="note" label={`New order from ${store.name}`}>
+                <span className="block">Only one order per commissary can be open at a time, until the goods are signed for.</span>
+                <span className="block">You can only order what the commissary offers, at the price your store will be charged.</span>
+              </SignalTip>
+            </h2>
             <div className="mt-4 space-y-4">
               {choices.map((c) => (
                 <NewOrderForm key={c.id} choice={c} branchStoreId={storeId} />

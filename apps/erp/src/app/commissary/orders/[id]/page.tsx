@@ -39,7 +39,7 @@ import {
   COMMISSARY_WITHDRAW_RULES,
   nativeAttrs,
 } from '@shareat/domain/field-rules';
-import { branchOrderSteps, Button, ConfirmDestructive, DialogActions, exitStepFromTimestamps, Field, FlashBanner, FormGrid, FormModal, Input, isExitStage, nextLineFor, Select, StatusHero, type StatusIconKind, stepIndexFor, type Tone, EmptyNote } from '@/components/ui';
+import { branchOrderSteps, Button, ConfirmDestructive, DialogActions, exitStepFromTimestamps, Field, FlashBanner, FormGrid, FormModal, Input, isExitStage, nextLineFor, Select, SignalTip, StatusHero, type StatusIconKind, stepIndexFor, type Tone, EmptyNote } from '@/components/ui';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
@@ -245,11 +245,14 @@ export default async function BranchOrderPage({
             ))}
             <div className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
               <div className="grow">
-                <h3 className="font-medium">Confirm receipt</h3>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                  Sign for what actually arrived, line by line. Receiving puts the stock in your store and takes it off the
-                  commissary&rsquo;s goods on the way. Any shortfall goes to the commissary as a transit discrepancy.
-                </p>
+                <h3 className="font-medium">
+                  Confirm receipt
+                  <SignalTip kind="note" label="Confirm receipt">
+                    <span className="block">Sign for what actually arrived, line by line.</span>
+                    <span className="block">Receiving puts the stock in your store and takes it off the commissary&rsquo;s goods on the way.</span>
+                    <span className="block">Any shortfall goes to the commissary as a transit discrepancy.</span>
+                  </SignalTip>
+                </h3>
               </div>
               <Field label="Received on" className={LABEL} rule={COMMISSARY_RECEIVE_RULES.receivedOn}>
                 <Input {...nativeAttrs(COMMISSARY_RECEIVE_RULES.receivedOn)} type="date" defaultValue={today()} />
@@ -320,10 +323,13 @@ export default async function BranchOrderPage({
       {/* ---- The commissary's controls -------------------------------------------------------- */}
       {stage === 'submitted' && canCommissaryPack && (
         <section className={PANEL}>
-          <h2 className="font-medium">Accept this order?</h2>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Accepting copies every asked quantity into the packing list; you adjust from there. Nothing posts.
-          </p>
+          <h2 className="font-medium">
+            Accept this order?
+            <SignalTip kind="note" label="Accept this order?">
+              <span className="block">Accepting copies every asked quantity into the packing list; you adjust from there.</span>
+              <span className="block">Nothing posts.</span>
+            </SignalTip>
+          </h2>
           <div className="flex flex-wrap items-end gap-4">
             <RejectForm orderId={order.id} />
           </div>
@@ -332,12 +338,14 @@ export default async function BranchOrderPage({
 
       {stage === 'accepted' && canCommissaryPack && (
         <section className={PANEL}>
-          <h2 className="font-medium">Propose a substitution or an addition</h2>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Out of something? Set that line to 0 (or pick it as &ldquo;replaces&rdquo; here) and propose what you can send.
-            A proposed line does not count until the ordering store approves it, and the order cannot be marked ready
-            until they answer. The reason goes on the thread.
-          </p>
+          <h2 className="font-medium">
+            Propose a substitution or an addition
+            <SignalTip kind="note" label="Propose a substitution or an addition">
+              <span className="block">Out of something? Set that line to 0 (or pick it as &ldquo;replaces&rdquo; here) and propose what you can send.</span>
+              <span className="block">A proposed line does not count until the ordering store approves it, and the order cannot be marked ready until they answer.</span>
+              <span className="block">The reason goes on the thread.</span>
+            </SignalTip>
+          </h2>
           <FormModal trigger="Propose substitution" title="Propose a substitution or an addition" size="lg">
           <CheckedForm rules={COMMISSARY_ORDER_LINE_RULES} action={proposeLineAction} className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 sm:items-end">
             <input type="hidden" name="orderId" value={order.id} />
@@ -474,10 +482,13 @@ export default async function BranchOrderPage({
 
       {/* ---- The thread (T-175) --------------------------------------------------------------- */}
       <section>
-        <h2 className="text-lg font-medium">Thread</h2>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-          Proposals, decisions and rejections are written here automatically. Nothing on the thread can be edited.
-        </p>
+        <h2 className="text-lg font-medium">
+          Thread
+          <SignalTip kind="note" label="Thread">
+            <span className="block">Proposals, decisions and rejections are written here automatically.</span>
+            <span className="block">Nothing on the thread can be edited.</span>
+          </SignalTip>
+        </h2>
         <ul className="mt-4 space-y-2">
           {messages.length === 0 && <li><EmptyNote>Nothing said about this order yet.</EmptyNote></li>}
           {messages.map((m) => (
