@@ -13,7 +13,7 @@ import { TemplateEditor } from '@/components/documents/TemplateEditor';
  * the page that calls this has already passed `requirePageAccess` on its own path, and every domain read authorizes again. The page wraps the result in `<Page title description>`
  * (so every route renders the one page container); `null` means the template does not exist or is retired, and the page shows `TemplateNotFound`.
  */
-export async function templateEditorView(actor: Actor, templateId?: string): Promise<{ title: string; description: ReactNode; editor: ReactNode } | null> {
+export async function templateEditorView(actor: Actor, templateId?: string): Promise<{ title: string; description: ReactNode; live: ReactNode; editor: ReactNode } | null> {
   const { kinds, template, employees } = await withOrgPrincipal(actor.orgId, async (tx) => {
     const kinds = await listDocumentKinds(tx, actor);
     const template = templateId ? ((await listDocumentTemplates(tx, actor)).find((t) => t.id === templateId) ?? null) : null;
@@ -33,12 +33,15 @@ export async function templateEditorView(actor: Actor, templateId?: string): Pro
   const usable = kinds.filter((k) => k.active || k.id === template?.kindId);
   return {
     title: template ? template.name : 'New template',
-    description: (
+    description: template
+      ? 'Saving makes a new version; documents already issued keep the wording they were written from.'
+      : 'Write the wording, set the page, check the preview, then save.',
+    live: template ? (
       <>
-        {template ? `Version ${template.latest.versionNo} is shown. Saving makes a new version; documents already issued keep the wording they were written from.` : 'Write the wording, set the page, check the preview, then save.'}
+        Version {template.latest.versionNo} is shown.
         {latest?.legacy ? ' This template was written before the editor: its wording is shown as it was, and the letterhead lines it used to print are offered as the header.' : ''}
       </>
-    ),
+    ) : null,
     editor: (
       <TemplateEditor
         {...(template ? { templateId: template.id } : {})}
@@ -63,7 +66,7 @@ export async function templateEditorView(actor: Actor, templateId?: string): Pro
 
 export function TemplateNotFound() {
   return (
-    <Page density="table" title="Template not found" description="That template does not exist, or it is retired and can no longer be changed. Make a new template instead.">
+    <Page density="table" title="Template not found" live="That template does not exist, or it is retired and can no longer be changed. Make a new template instead.">
       <a href="/documents/templates" className="inline-flex min-h-11 items-center text-sm underline">
         Back to templates
       </a>

@@ -6,7 +6,7 @@ import { peso } from '@/lib/format';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { FilterRow } from '@/components/FilterRow';
 import { Badge, ConfirmDestructive, DataTable, Field, FlashBanner, Input, SectionTabs, type DataColumn } from '@/components/ui';
 import { REPLAY_DRIFT_DISMISS_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -173,10 +173,11 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Replay v1</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Copies what the stores recorded in the old ERP into this system, one record at a time, so you can check the two agree to the centavo. A record that cannot be copied is refused and says why. Replay as often as you like: nothing is copied twice.
-        </PageDescription>
+        </>}>
+          Replay v1
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

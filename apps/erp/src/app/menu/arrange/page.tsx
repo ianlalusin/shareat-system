@@ -5,7 +5,7 @@ import { builtInCategoryKind } from '@shareat/domain';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { Banner, FlashBanner } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { isUuid, loadItemPage, withOrgPrincipal } from '../lib';
@@ -51,11 +51,12 @@ export default async function ArrangeMenuPage({ searchParams }: { searchParams: 
     <Page density="table" className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Arrange order</h1>
-          <PageDescription className="mt-1">
+          <PageTitle note={<>
             Put the menu in the order guests and cashiers should see it. Choose a category to arrange its items, then an item to arrange its sizes and options. The
             POS tablets pick up a new order within a few minutes.
-          </PageDescription>
+          </>}>
+            Arrange order
+          </PageTitle>
         </div>
         <Link href="/menu" className={NAV_LINK}>
           Back to the menu

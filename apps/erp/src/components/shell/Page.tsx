@@ -26,7 +26,9 @@
  * (`components/ui/FormGrid.tsx`).
  */
 import type { ReactNode } from 'react';
+import { StatusCard, type StatusCardData } from '@/components/ui/StatusCard';
 import { PageDescription } from './PageDescription';
+import { PageTitle } from './PageTitle';
 
 export type PageDensity = 'narrow' | 'table' | 'wide';
 
@@ -67,7 +69,10 @@ export interface PageProps {
    * for new pages and for a later, deliberate pass; the candidates are nominated in T-234's report.
    */
   readonly title?: string;
+  /** What the page is for: behind the circle after the title. */
   readonly description?: ReactNode;
+  /** Anything from the record (store, date, count, status, amount, who): stays visible under the title. */
+  readonly live?: ReactNode;
   /** Optional breadcrumb rendered ABOVE the title, e.g. `<><a href="/settings">Settings</a> / X</>`. Needs `title`. */
   readonly crumb?: ReactNode;
   readonly actions?: ReactNode;
@@ -92,7 +97,7 @@ export interface PageProps {
   readonly children: ReactNode;
 }
 
-export function Page({ density, view, sectioned = false, loading = false, title, description, crumb, actions, className, children }: PageProps) {
+export function Page({ density, view, sectioned = false, loading = false, title, description, crumb, actions, live, className, children }: PageProps) {
   return (
     <div
       data-view={view}
@@ -103,7 +108,7 @@ export function Page({ density, view, sectioned = false, loading = false, title,
       className={`erp-page mx-auto w-full${WIDTH[density] ? ` ${WIDTH[density]}` : ''} px-4 py-4 ${className ?? 'space-y-4'}`}
     >
       {title !== undefined && (
-        <PageHeader title={title} description={description} crumb={crumb} actions={actions} />
+        <PageHeader title={title} description={description} live={live} crumb={crumb} actions={actions} />
       )}
       {children}
     </div>
@@ -113,6 +118,9 @@ export function Page({ density, view, sectioned = false, loading = false, title,
 export interface PageHeaderProps {
   readonly title: string;
   readonly description?: ReactNode;
+  readonly live?: ReactNode;
+  /** T-802: the page's status messages, drawn between the title and the buttons. */
+  readonly status?: StatusCardData;
   readonly crumb?: ReactNode;
   readonly actions?: ReactNode;
   /**
@@ -127,7 +135,7 @@ export interface PageHeaderProps {
 }
 
 /**
- * Title and actions in one row; the description under it.
+ * Title and actions in one row; the explanation behind the circle after the title, record data under it.
  *
  * ⭐ T-652 (Ian, 28 Nov 2026: "on every page that has buttons on header or top stick these buttons on top"): **when `actions` is set, the title and the
  * buttons stay on screen while the page scrolls.** The row is `sticky` (`top-14` clears the 56 px `TopBar` on both phone and desktop),
@@ -146,14 +154,15 @@ export const STICKY_HEADER_ROW =
 export const STICKY_HEADER_ROW_WRAP =
   'sticky top-14 z-20 -mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2';
 
-export function PageHeader({ title, description, crumb, actions, search }: PageHeaderProps) {
-  if (!actions) {
+export function PageHeader({ title, description, live, status, crumb, actions, search }: PageHeaderProps) {
+  const card = status && status.lines.length > 0 ? status : undefined;
+  if (!actions && !card) {
     const row = (
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         {/* basis-[16rem]: without a basis the row never wraps and a phone squeezes the title (T-589 B6). */}
         <div className="min-w-0 flex-1 basis-[16rem]">
-          <h1 className="text-2xl font-semibold">{title}</h1>
-          {description && <PageDescription className="mt-1">{description}</PageDescription>}
+          <PageTitle note={description}>{title}</PageTitle>
+          {live && <PageDescription className="mt-1">{live}</PageDescription>}
         </div>
       </div>
     );
@@ -166,26 +175,32 @@ export function PageHeader({ title, description, crumb, actions, search }: PageH
       </div>
     );
   }
+  const titleClass = search
+    ? 'order-1 flex-1 basis-[7rem] max-md:basis-full md:basis-[12rem]'
+    : `flex-1 basis-[12rem] max-md:basis-full${card ? ' md:flex-none' : ''}`;
+  // Beside a status card the buttons share its line on a phone.
+  const actionsWidth = card ? 'max-md:flex-1 max-md:justify-end' : 'max-md:w-full';
   return (
     <div className="contents" data-page-header>
       {crumb && <p className="text-xs text-neutral-500 dark:text-neutral-400">{crumb}</p>}
-      {/* Ian 16 Dec: on a phone the title and its description take the FULL width and the buttons sit in their own row under the title (never beside it, squeezing the text column). */}
+      {/* Ian 16 Dec: on a phone the title takes the FULL width and the buttons sit in their own row under it (never beside it, squeezing the text column). */}
       <div className={STICKY_HEADER_ROW_WRAP} data-sticky-header>
-        {search ? (
-          <h1 title={typeof title === 'string' ? title : undefined} className="order-1 min-w-0 flex-1 basis-[7rem] text-2xl font-semibold max-md:basis-full md:basis-[12rem]">{title}</h1>
-        ) : (
-          <h1 title={typeof title === 'string' ? title : undefined} className="min-w-0 flex-1 basis-[12rem] text-2xl font-semibold max-md:basis-full">{title}</h1>
+        <PageTitle note={description} className={titleClass}>{title}</PageTitle>
+        {card && (
+          <div className={`min-w-0 max-md:flex-none md:min-w-[10rem] md:flex-1 md:basis-0${search ? ' order-1' : ''}`}>
+            <StatusCard {...card} />
+          </div>
         )}
         {search ? (
           <>
             <div className="order-3 w-full md:order-2 md:w-96" data-header-search>{search}</div>
-            <div className="order-2 flex min-w-0 flex-wrap items-center gap-2 max-md:w-full md:order-3" data-wrap-actions>{actions}</div>
+            <div className={`order-2 flex min-w-0 flex-wrap items-center gap-2 ${actionsWidth} md:order-3`} data-wrap-actions>{actions}</div>
           </>
         ) : (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full" data-wrap-actions>{actions}</div>
+          actions && <div className={`flex min-w-0 flex-wrap items-center gap-2 ${actionsWidth}`} data-wrap-actions>{actions}</div>
         )}
       </div>
-      {description && <PageDescription className="mt-1">{description}</PageDescription>}
+      {live && <PageDescription className="mt-1">{live}</PageDescription>}
     </div>
   );
 }

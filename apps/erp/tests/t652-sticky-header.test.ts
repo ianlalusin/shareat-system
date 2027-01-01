@@ -8,7 +8,7 @@ import { ASK_ERP_CLEARANCE, DEFAULT_DOCK, clampDock, dockInsets, isDefaultDock, 
 const read = (p: string) => readFileSync(`apps/erp/src/${p}`, 'utf8').split('\r\n').join('\n');
 
 describe('T-652 rule 1 - the header row sticks only when the page has actions', () => {
-  const withActions = renderToStaticMarkup(createElement(PageHeader, { title: 'Menu', description: 'D', actions: createElement('a', { href: '/x' }, 'Go') }));
+  const withActions = renderToStaticMarkup(createElement(PageHeader, { title: 'Menu', live: 'D', actions: createElement('a', { href: '/x' }, 'Go') }));
   const without = renderToStaticMarkup(createElement(PageHeader, { title: 'Menu', description: 'D' }));
   it('has sticky classes under the TopBar, below it in z-order', () => {
     expect(withActions).toMatch(/class="[^"]*\bsticky\b/);

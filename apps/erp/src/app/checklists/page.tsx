@@ -33,7 +33,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
     <Page density="table">
       <PageHeader
         title="Checklists"
-        description={formatBusinessDayLong(date)}
+        live={formatBusinessDayLong(date)}
         actions={day.canManage && day.hasList ? <Link href={settings} className={NAV_LINK}>Edit lists</Link> : undefined}
       />
       <FilterRow ariaLabel="Choose the day">

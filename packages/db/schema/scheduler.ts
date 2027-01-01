@@ -161,6 +161,8 @@ export interface SchedulerFailure {
   reason: string;
   /** Absent = a failure. `'notice'` = said, not failed. */
   kind?: 'notice';
+  /** The business dates a notice is about, so a screen can drop the ones settled since. */
+  dates?: string[];
 }
 
 export const schedulerRuns = pgTable(

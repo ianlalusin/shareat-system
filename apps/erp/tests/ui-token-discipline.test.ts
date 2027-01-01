@@ -294,7 +294,8 @@ describe('Guard 10 — no \'use client\', no hooks (§9 R4)', () => {
     // T-767 render fix: SignalCount is a leaf client island too: its list opens as an overlay and closes on Esc / an outside click.
     // T-672 S3: StatusBadge is a leaf client island: its list opens on a TAP (a phone has no hover), which needs one open/closed state.
     // T-784: Combobox is a leaf client island: what is typed, and whether its list is open.
-    for (const file of COMPONENT_FILES.filter((f) => !/(ConfirmDestructive|Dialog|DialogActions|HelpTip|SignalTip|SignalCount|TooltipLayer|StatusBadge|RowActions|InlineCell|EditDialog|BulkBar|StorePicker|RememberStore|TabsStrip|PagedTable|Combobox)\.tsx$/.test(f))) {
+    // T-802: StatusCard is a leaf client island: whether its list is open.
+    for (const file of COMPONENT_FILES.filter((f) => !/(ConfirmDestructive|Dialog|DialogActions|HelpTip|SignalTip|SignalCount|TooltipLayer|StatusBadge|RowActions|InlineCell|EditDialog|BulkBar|StorePicker|RememberStore|TabsStrip|PagedTable|Combobox|StatusCard)\.tsx$/.test(f))) {
       expect(findClientDirectiveOrHook(readFileSync(file, 'utf8')), file).toBeNull();
     }
   });

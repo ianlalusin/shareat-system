@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { PREPAID_CATEGORIES } from '@shareat/db';
 import { add, ZERO } from '@shareat/core/money';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
-import { SchedulerStatus } from '../../components/scheduler-status';
+import { loadSchedulerStatus, schedulerCard } from '../../components/scheduler-status';
 import { storeListScope } from '@/lib/store-scope';
 import { createPrepaidItemAction } from './actions';
 import {
@@ -58,9 +58,11 @@ export default async function PrepaidPage({
     .filter((i) => i.status === 'active')
     .reduce((sum, i) => add(sum, i.remaining), ZERO);
 
+  const health = await loadSchedulerStatus({ orgId: actor.orgId, job: 'amortisation', label: 'Prepaid release', meanwhile: 'Until it is switched on, open each item and press Release every month.' });
+
   return (
     <Page density="table">
-      <PageHeader title="Prepaid expenses" description={<>
+      <PageHeader title="Prepaid expenses" status={schedulerCard(health)} description={<>
             Things already paid for but not yet used up: a year of insurance, a mayor&apos;s permit,
             rent paid in advance. Each one is spread over the months it covers.
           </>} actions={may['prepaid/actions.ts:createPrepaidItemAction'] ? (
@@ -140,7 +142,7 @@ export default async function PrepaidPage({
 
       {/* ⭐ Is anybody keeping these books? Reads scheduler_runs, not the ledger — a run that
           posts nothing looks exactly like a run that never happened (T-140, DEF-044). */}
-      <SchedulerStatus orgId={actor.orgId} job="amortisation" label="Prepaid release" meanwhile="Until it is switched on, open each item and press Release every month." />
+      {health.banner}
 
       {/*
         ⭐ THE REVIEW COUNTER IS THE WHOLE DESIGN (§11.2).

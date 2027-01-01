@@ -461,33 +461,50 @@ export default async function SalesDayDetailPage({
             // T-504 (one Save): the Platform boxes are part of the day's ONE save. `platform=1` tells the action to read the boxes as
             // platform rows; the domain writes them in the same transaction as everything else the edit carries.
             const facts = { channels: platformChannels.map((c) => ({ id: c.id, name: c.name })) };
-            const platformFields = (
+            const amountBox = (c: (typeof platformChannels)[number], className: string) => {
+              const row = channels.find((r) => r.channelId === c.id);
+              return (
+                <Input
+                  id={`channel_${c.id}`}
+                  name={`channel_${c.id}`}
+                  inputMode="decimal"
+                  defaultValue={row && !row.noSales ? row.amount : ''}
+                  className={`text-right tabular-nums ${className}`}
+                />
+              );
+            };
+            const noSalesSwitch = (c: (typeof platformChannels)[number]) => (
+              <span className="text-neutral-600 dark:text-neutral-400">
+                <SwitchField
+                  name={`nosales_${c.id}`}
+                  defaultOn={channels.find((r) => r.channelId === c.id)?.noSales ?? false}
+                  label={`No sales: ${c.name}`}
+                  text="No sales"
+                />
+              </span>
+            );
+            const checks = (
               <>
-                <DraftMemory personId={actor.personId} storeId={day.storeId} businessDate={day.businessDate} />
-                <FormGrid>
-                  {platformChannels.map((c) => {
-                    const row = channels.find((r) => r.channelId === c.id);
-                    return (
-                      <div key={c.id} className="min-w-0 space-y-1">
-                        <label htmlFor={`channel_${c.id}`} className="block">
-                          {c.name}
-                        </label>
-                        <Input
-                          id={`channel_${c.id}`}
-                          name={`channel_${c.id}`}
-                          inputMode="decimal"
-                          defaultValue={row && !row.noSales ? row.amount : ''}
-                          className="w-full text-right tabular-nums"
-                        />
-                        <span className="text-neutral-600 dark:text-neutral-400">
-                          <SwitchField name={`nosales_${c.id}`} defaultOn={row?.noSales ?? false} label={`No sales: ${c.name}`} text="No sales" />
-                        </span>
-                      </div>
-                    );
-                  })}
-                </FormGrid>
                 <RuleCheck id="salesDay.channels.tickedOrTyped" facts={facts} />
                 <RuleCheck id="salesDay.channels.blankHint" facts={facts} />
+              </>
+            );
+            const draft = <DraftMemory personId={actor.personId} storeId={day.storeId} businessDate={day.businessDate} />;
+            const platformFields = (
+              <>
+                {draft}
+                <FormGrid>
+                  {platformChannels.map((c) => (
+                    <div key={c.id} className="min-w-0 space-y-1">
+                      <label htmlFor={`channel_${c.id}`} className="block">
+                        {c.name}
+                      </label>
+                      {amountBox(c, 'w-full')}
+                      {noSalesSwitch(c)}
+                    </div>
+                  ))}
+                </FormGrid>
+                {checks}
               </>
             );
             return hasPlatformRows ? (
@@ -506,10 +523,21 @@ export default async function SalesDayDetailPage({
                 <input type="hidden" name="storeId" value={sp.store ?? ''} />
                 <input type="hidden" name="salesDayId" value={day.id} />
                 <input type="hidden" name="platform" value="1" />
-                {platformFields}
-                <SubmitButton variant="primary">
-                  Save
-                </SubmitButton>
+                {/* T-802 S5: one line per channel (box, switch), with Save at the end of the last line. */}
+                {draft}
+                <div className="space-y-2">
+                  {platformChannels.map((c, i) => (
+                    <div key={c.id} className="flex flex-wrap items-center gap-2"> {/* form-grid-ok: one line per channel with its switch and Save (T-802) */}
+                      <label htmlFor={`channel_${c.id}`} className="min-w-0 max-md:basis-full md:basis-40">
+                        {c.name}
+                      </label>
+                      {amountBox(c, 'min-w-0 flex-initial basis-32 md:basis-48')}
+                      {noSalesSwitch(c)}
+                      {i === platformChannels.length - 1 ? <SubmitButton variant="primary">Save</SubmitButton> : null}
+                    </div>
+                  ))}
+                </div>
+                {checks}
               </CheckedForm>
             );
           })()}

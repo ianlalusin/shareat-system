@@ -4,7 +4,7 @@ import { unlockOpeningCountAction } from '../actions';
 import { countedValueFor, loadCountLock, loadOpeningPosted, loadOtherRooms, loadRoomCountSheet, loadRooms } from '../lib';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { PrintLink } from '@/components/stock-count/PrintLink';
 import { withFlash } from '@/lib/flash';
@@ -79,14 +79,17 @@ export default async function CountPage({
           Back to opening balances
         </Link>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-semibold">Opening stock count — {store.name}, {room.name}</h1>
+          <PageTitle
+            note={<>
+              A one-time count for the stores moving to this system on 1 January 2027: what is on the shelf, and what it cost.
+              This becomes the opening inventory figure, so a guess here is a wrong number in every month that follows. A new
+              store starts at zero and records stock through deliveries, transfers and its first normal stock count.
+            </>}
+          >
+            Opening stock count — {store.name}, {room.name}
+          </PageTitle>
           <PrintLink href={`/opening-balances/stock-count/sheet?store=${storeId}&room=${roomId}`} />
         </div>
-        <PageDescription>
-          A one-time count for the stores moving to this system on 1 January 2027: what is on the shelf, and what it cost.
-          This becomes the opening inventory figure, so a guess here is a wrong number in every month that follows. A new
-          store starts at zero and records stock through deliveries, transfers and its first normal stock count.
-        </PageDescription>
       </div>
 
       <FlashBanner flash={sp} />

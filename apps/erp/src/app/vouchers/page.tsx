@@ -5,8 +5,8 @@ import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
-import { DataTable, FlashBanner, Input, SignalTip, type DataColumn } from '@/components/ui';
+import { PageTitle } from '@/components/shell/PageTitle';
+import { DataTable, FlashBanner, Input, type DataColumn } from '@/components/ui';
 import { withActorPrincipal } from '../expenses/lib';
 import { IssueForm } from './IssueForm';
 import { TemplatesWindow } from './TemplatesWindow';
@@ -79,13 +79,11 @@ export default async function VouchersPage({ searchParams }: { searchParams: Pro
     <Page density="table">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex items-center">
-            <h1 className="text-2xl font-semibold">Vouchers</h1>
-            <SignalTip kind="note" label="Vouchers">Each code works once. The cashier types it on the bill. A free item goes through at ₱0 and what it cost to make is booked as marketing; a percent or peso voucher shows as a discount.</SignalTip>
-          </div>
-          <PageDescription>
-            One-time codes for free items, a percent off or pesos off, for a promo or to make up for a complaint.
-          </PageDescription>
+          <PageTitle note={<>
+            One-time codes for free items, a percent off or pesos off, for a promo or to make up for a complaint. Each code works once. The cashier types it on the bill. A free item goes through at ₱0 and what it cost to make is booked as marketing; a percent or peso voucher shows as a discount.
+          </>}>
+            Vouchers
+          </PageTitle>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <TemplatesWindow templates={templates} />

@@ -6,7 +6,7 @@ import { ResetModal } from '../permissions/ResetModal';
 import { jobResetRows } from '../permissions/job-reset';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { ConfirmDestructive, Field, FlashBanner, Select } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ADMIN_COPY_DEFAULTS_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -97,11 +97,12 @@ export default async function AccessDefaultsPage({
   return (
     <Page density="wide" className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Position access defaults</h1>
-        <PageDescription>
+        <PageTitle note={<>
           What can a Cashier do here? Pick the store in the top bar and a job, then switch on what everyone in that job can do on top of their role. This only adds access. It cannot take away anything the
           role already gives.
-        </PageDescription>
+        </>}>
+          Position access defaults
+        </PageTitle>
       </div>
 
       {positions.length > 0 && (

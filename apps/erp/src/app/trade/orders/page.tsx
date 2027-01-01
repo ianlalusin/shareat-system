@@ -15,7 +15,6 @@ import { NoMatches, SearchBox } from '@/components/SearchBox';
 import { clearSearchHref } from '@/lib/search';
 import { listHref, readListParams } from '@/lib/list-params';
 import { ListPager } from '@/components/ListPager';
-import { PageDescription } from '@/components/shell/PageDescription';
 import { Badge, FlashBanner, FormModal, LinkRow, RowLink, EmptyState, Table, Th, Td, NumTd } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
@@ -71,15 +70,14 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
 
   return (
     <Page density="table">
-      <PageHeader title="Trade orders" actions={
+      <PageHeader title="Trade orders" description={<>
+        Wholesale sales and transfers to other stores, on one document. <strong>Nothing is posted until the order is dispatched.</strong>{' '}
+        A sale then bills the customer. A transfer puts the goods on the way until the receiving store confirms them.
+      </>} actions={
         <Link href="/trade/returns" className={NAV_LINK}>
           Customer returns
         </Link>
       } />
-      <PageDescription>
-        Wholesale sales and transfers to other stores, on one document. <strong>Nothing is posted until the order is dispatched.</strong>{' '}
-        A sale then bills the customer. A transfer puts the goods on the way until the receiving store confirms them.
-      </PageDescription>
 
       <FlashBanner flash={sp} suppress={typed !== null} />
 

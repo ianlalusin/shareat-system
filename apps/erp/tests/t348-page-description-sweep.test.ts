@@ -157,7 +157,7 @@ describe('T-348 S2 / T-652 — a page on <PageHeader actions> carries its prose 
 });
 
 describe('T-348 S2 — the population lands exactly, nothing dropped or doubled (SW4)', () => {
-  it('SW4: exactly 81 <PageDescription> call sites exist under app/', () => {
+  it('SW4: exactly 34 <PageDescription> call sites exist under app/', () => {
     let count = 0;
     for (const file of walk(appRoot)) {
       const content = readFileSync(file, 'utf8');
@@ -207,7 +207,8 @@ describe('T-348 S2 — the population lands exactly, nothing dropped or doubled 
     // 87 -> 86, Ian 16 Dec: /expenses/recurring moved onto <Page title description> (shared header); measured by walking app/.
     // T-734 S2: the three loyalty pages use <Page title description> (no <PageDescription>), so the count is unchanged.
     // 84 -> 80: channel-settlements, customers, money-accounts and money-transfers moved onto <Page title description actions> (shared sticky header).
-    expect(count).toBe(81); // T-785: 80 -> 81 (the two-choice screen of /expenses/new); 86 -> 84, T-701 S3: /customers/price-lists and /customers/price-lists/[id] became redirects to the Price setups tab, so their two <PageDescription> call sites left app/. 86 -> 86 -> 87, T-729 S3: /vouchers carries its <PageDescription>
+    // 81 -> 34, T-802: a page's explanation moved behind the circle (<PageTitle note> or PageHeader); <PageDescription> is left for record data. Measured by walking app/.
+    expect(count).toBe(34); // T-785: 80 -> 81 (the two-choice screen of /expenses/new); 86 -> 84, T-701 S3: /customers/price-lists and /customers/price-lists/[id] became redirects to the Price setups tab, so their two <PageDescription> call sites left app/. 86 -> 86 -> 87, T-729 S3: /vouchers carries its <PageDescription>
   });
 });
 
@@ -225,13 +226,13 @@ describe('T-348 S2 — the 9 linked descriptions keep their link target (SW5)', 
     // customers, money-accounts and money-transfers moved onto <Page title description actions>; their links are covered by SW5b below.
   };
 
-  it('SW5: each of the 9 pre-sweep hrefs is still present, now inside a <PageDescription> block', () => {
+  it('SW5: each of the 9 pre-sweep hrefs is still present, now inside the note of a <PageTitle> (T-802)', () => {
     const report: string[] = [];
     for (const [rel, href] of Object.entries(LINKED_SITES)) {
       const content = readFileSync(resolve(appRoot, rel), 'utf8');
-      const blocks = content.match(/<PageDescription[\s\S]*?<\/PageDescription>/g) ?? [];
+      const blocks = content.match(/<PageTitle[\s\S]*?<\/PageTitle>/g) ?? [];
       const hit = blocks.some((b) => b.includes(`"${href}"`));
-      if (!hit) report.push(`${rel}: no <PageDescription> block contains href="${href}"`);
+      if (!hit) report.push(`${rel}: no <PageTitle> block contains href="${href}"`);
     }
     expect(report).toEqual([]);
   });

@@ -8,7 +8,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { ASSET_CREATE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { withFlash } from '@/lib/flash';
 import { FlashBanner, Input, Select, Textarea } from '@/components/ui';
 
@@ -37,11 +37,12 @@ export default async function NewAssetPage({
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Add asset</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Record something the business owns. <strong>This does not record the purchase</strong>: an
           asset bought through an expense is already on the books.
-        </PageDescription>
+        </>}>
+          Add asset
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

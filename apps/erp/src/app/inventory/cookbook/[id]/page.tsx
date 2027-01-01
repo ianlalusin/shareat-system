@@ -59,7 +59,7 @@ export default async function CookbookRecipePage({
     <Page view="detail" sectioned density="table" className="space-y-4">
       <PageHeader
         title={recipe.name}
-        description={
+        live={
           <>
             {`Makes ${portions} portion${portions === '1' ? '' : 's'}`} <Badge status={recipe.status} />
           </>

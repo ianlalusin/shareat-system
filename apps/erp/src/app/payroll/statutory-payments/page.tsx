@@ -3,7 +3,7 @@ import { compare, formatMoney, money, ZERO } from '@shareat/core/money';
 import { storeListScope } from '@/lib/store-scope';
 import { AGENCIES, agencyLabel, isAgency, mismatches, monthWords, monthsFor, reconciliationFor, storeNamesFor } from './lib';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
 import { Banner, Button, FlashBanner, LinkRow, RowAction, RowLink, Select, Table, Td, NumTd, Th, EmptyState } from '@/components/ui';
@@ -50,11 +50,12 @@ export default async function StatutoryPaymentsPage({ searchParams }: { searchPa
   return (
     <Page density="table" className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Government payments</h1>
-        <PageDescription>
+        <PageTitle note={<>
           What payroll withheld and owes to SSS, PhilHealth, Pag-IBIG and BIR, and what has been paid to them. Each row is one agency,
           one month and one store. The oldest unpaid month is first.
-        </PageDescription>
+        </>}>
+          Government payments
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

@@ -8,7 +8,7 @@ import { issueDocumentAction } from '../actions';
 import { DOCUMENT_ISSUE } from '../typed-forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { FilterRow } from '@/components/FilterRow';
 import { Banner, EmptyState, Field, FlashBanner, Select, SignalTip } from '@/components/ui';
 import { WordingField } from '@/components/documents/WordingField';
@@ -59,8 +59,11 @@ export default async function NewDocumentPage({ searchParams }: { searchParams: 
   return (
     <Page density="table" className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Issue a document</h1>
-        <PageDescription>Pick the template and who it is for. The wording is filled in from the records and you can change it before it is issued.</PageDescription>
+        <PageTitle note={<>
+          Pick the template and who it is for. The wording is filled in from the records and you can change it before it is issued.
+        </>}>
+          Issue a document
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

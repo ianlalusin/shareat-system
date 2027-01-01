@@ -1,7 +1,7 @@
 import { toBusinessDate } from '@shareat/core/datetime';
 import { requirePageAccess } from '../../../lib/page-access';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { SetupForm } from './SetupForm';
 
 export const metadata = { title: 'Set up a partner company - Shareat System' };
@@ -23,10 +23,11 @@ export default async function PartnerSetupPage() {
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Set up a partner company</h1>
-        <PageDescription>
+        <PageTitle note={<>
           One form for a franchise or a licensee. Show the plan first; it lists exactly what will be created and what is already there. Nothing is written until you confirm.
-        </PageDescription>
+        </>}>
+          Set up a partner company
+        </PageTitle>
       </div>
       <SetupForm nextMonthStart={nextMonthStart(toBusinessDate())} />
     </Page>

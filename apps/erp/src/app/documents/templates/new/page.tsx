@@ -11,7 +11,7 @@ export default async function NewTemplatePage() {
   if (refusal) return refusal;
   const view = (await templateEditorView(actor))!; // a new template always has a view
   return (
-    <Page density="table" className="space-y-4" title={view.title} description={view.description}>
+    <Page density="table" className="space-y-4" title={view.title} description={view.description} live={view.live}>
       {view.editor}
     </Page>
   );
