@@ -39,8 +39,10 @@ describe('T-807 /settings/ai-hub', () => {
     expect(editor).toContain('Edit');
     expect(editor).toContain('Price needed');
     expect(editor).toContain('until you type it');
-    expect(code(read('FallbackOrder.tsx'))).toContain('<PriceLine');
-    expect(page).toContain('<PriceLine');
+    for (const screen of [code(read('FallbackOrder.tsx')), page]) {
+      expect(screen).toContain('<PriceLine');
+      expect(screen).toContain('<PriceEdit');
+    }
   });
 
   it('a replaced model and a retired one say so; the limits have the "Replace retired models" switch [kills: a silent swap]', () => {

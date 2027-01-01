@@ -13,7 +13,7 @@ import { Badge, SignalTip } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { deactivateModelAction, moveModelAction, setModelOrderAction, testModelAction } from './actions';
 import { TestBadge } from './model-bits';
-import { PriceLine, type PricedModel } from './PriceEditor';
+import { PriceEdit, PriceLine, type PricedModel } from './PriceEditor';
 
 export interface OrderCard extends PricedModel {
   providerLabel: string;
@@ -129,6 +129,7 @@ export function FallbackOrder({ cards }: { cards: OrderCard[] }) {
                 <PriceLine m={c} />
               </div>
               <div className="flex basis-full flex-wrap items-center gap-2">
+                <PriceEdit m={c} />
                 <MoveForm c={c} direction="up" label="Move earlier" disabled={i === 0} />
                 <MoveForm c={c} direction="down" label="Move later" disabled={i === keys.length - 1} />
                 <form action={testModelAction}>

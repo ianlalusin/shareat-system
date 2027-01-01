@@ -24,10 +24,10 @@ function PriceForm({ m }: { m: PricedModel }) {
       <input type="hidden" name="provider" value={m.provider} />
       <input type="hidden" name="model" value={m.model} />
       <FormGrid>
-        <Field label="Going in (US$)" rule={AI_PRICE_RULES.priceIn}>
+        <Field label="Price going in (US$)" rule={AI_PRICE_RULES.priceIn}>
           <Input {...nativeAttrs(AI_PRICE_RULES.priceIn)} inputMode="decimal" defaultValue={m.priceNeeded ? '' : dollars(m.centsPerMillionIn)} className="w-full text-right" />
         </Field>
-        <Field label="Going out (US$)" rule={AI_PRICE_RULES.priceOut}>
+        <Field label="Price going out (US$)" rule={AI_PRICE_RULES.priceOut}>
           <Input {...nativeAttrs(AI_PRICE_RULES.priceOut)} inputMode="decimal" defaultValue={m.priceNeeded ? '' : dollars(m.centsPerMillionOut)} className="w-full text-right" />
         </Field>
       </FormGrid>
@@ -43,14 +43,18 @@ function PriceForm({ m }: { m: PricedModel }) {
 export function PriceLine({ m }: { m: PricedModel }) {
   const amounts = `$${dollars(m.centsPerMillionIn)} in, $${dollars(m.centsPerMillionOut)} out`;
   return (
-    <div className="space-y-2 text-sm">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {m.priceNeeded && <Badge tone="warning" label="Price needed" />}
-        <span className="text-muted">{m.priceNeeded ? `Counted at ${amounts} until you type it` : `${amounts} per million tokens`}</span>
-      </div>
-      <FormModal trigger="Edit" triggerVariant="secondary" triggerLabel={`Edit the price of ${m.label}`} title={`Price of ${m.label}`} description="US dollars for one million tokens (small pieces of text), as the provider's price page gives it." size="sm">
-        <PriceForm m={m} />
-      </FormModal>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      {m.priceNeeded && <Badge tone="warning" label="Price needed" />}
+      <span className="text-muted">{m.priceNeeded ? `Counted at ${amounts} until you type it` : `${amounts} per million tokens`}</span>
     </div>
+  );
+}
+
+/** Sits in the row with the model's other buttons. */
+export function PriceEdit({ m }: { m: PricedModel }) {
+  return (
+    <FormModal trigger="Edit" triggerVariant="secondary" triggerLabel={`Edit the price of ${m.label}`} title={`Price of ${m.label}`} description="US dollars for one million tokens (small pieces of text), as the provider's price page gives it." size="sm">
+      <PriceForm m={m} />
+    </FormModal>
   );
 }

@@ -11,7 +11,7 @@ import { FallbackOrder } from './FallbackOrder';
 import { KeyEditor } from './KeyEditor';
 import { KnowledgeSection } from './KnowledgeSection';
 import { TestBadge } from './model-bits';
-import { PriceLine } from './PriceEditor';
+import { PriceEdit, PriceLine } from './PriceEditor';
 import { AI_SETTINGS_EDIT } from './typed-forms';
 import { Page } from '@/components/shell/Page';
 import { EditableRecord } from '@/components/forms';
@@ -328,6 +328,7 @@ function NotInUse({ view }: { view: AiHubView }) {
             phoneBare: true,
             cell: (m) => (
               <div className="flex flex-wrap items-center justify-end gap-2">
+                <PriceEdit m={m} />
                 <form action={testModelAction}>
                   <input type="hidden" name="provider" value={m.provider} />
                   <input type="hidden" name="model" value={m.model} />
