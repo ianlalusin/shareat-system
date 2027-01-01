@@ -59,7 +59,7 @@ describe('T-713 the customer profile door', () => {
 describe('T-713 /trade/orders opens on the door', () => {
   const page = read('trade/orders/page.tsx');
   it('2a. ?new=1 opens the modal and ?customer= reaches the form', () => {
-    expect(page).toContain("defaultOpen={sp.new === '1'}");
+    expect(page).toContain("defaultOpen={sp.new === '1' || typed !== null}");
     expect(page).toContain('initialCustomerId={sp.customer}');
   });
 

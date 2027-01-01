@@ -13,7 +13,7 @@ export const ITEM_EDIT = defineTypedForm({
   fields: [
     'isPurchasable', 'sellableRetail', 'sellableWholesale',
     'name', 'code', 'adoptSuggestedCode', 'aliasKeep', 'aliasAdd', 'aliasDraft',
-    'barcode', 'expenseCategoryId', 'expenseSubcategoryId', 'parentId', 'baseUnit',
+    'barcode', 'expenseCategoryId', 'expenseSubcategoryId', 'parentId', 'packUnit', 'packSize', 'baseUnit',
   ],
 });
 
@@ -27,6 +27,7 @@ export const ITEM_EDIT_FIELD_IDS = {
   category: 'item-category',
   subcategory: 'item-subcategory',
   variant: 'item-variant',
+  pack: 'item-pack',
   unit: 'item-unit',
 } as const;
 

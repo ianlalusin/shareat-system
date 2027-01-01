@@ -12,6 +12,7 @@ import { refuse, gone } from '../shared/refusal';
 import { loadStoreMenuWithVersions } from '../menu/load-store-menu';
 import { correctHeads, droppedLine, isUniqueViolation, lockOpenSession, missingRequiredChoice, removedLine, swapPackage } from './order';
 import { audit, billedHeads, loadLiveLines, requireContext, uuidInput, wholeNumber } from './shared';
+import { postSaleApprover } from './tender-correction';
 
 /** v1's five fixed reasons: ONE copy, in the client-safe leaf the Request Change sheet also reads. */
 import { CHANGE_REASON_LABELS, type ChangeReasonKey } from './rules-leaf';
@@ -109,6 +110,8 @@ export async function requestChange(tx: Tx, actor: Actor, input: RequestChangeIn
   return { wrote: true, requestId: row.id };
 }
 
+const MANAGER_NOTE = 'The package was already served. A manager approves a lower guest count.';
+const DISCOUNTS_STAY_NOTE = 'Discounts on the package stay. If the guest who left had one, remove it.';
 const OWN_REQUEST = 'You asked for this change. Another cashier or a manager approves it.';
 /** T-798: whoever asked does not also approve, unless they may approve corrections at the store. */
 const approvingOwn = async (tx: Tx, actor: Actor, storeId: string, requestedBy: string): Promise<boolean> =>
@@ -126,6 +129,8 @@ export interface DecideChangeInput {
   storeId: string;
   requestId: string;
   decision: 'approve' | 'reject';
+  /** T-800: a manager's passcode, for a lower guest count after the package was served. */
+  approval?: { pin: string };
 }
 
 /**
@@ -157,8 +162,9 @@ export async function decideChange(tx: Tx, actor: Actor, input: DecideChangeInpu
   let applied: Record<string, unknown>;
   if (req.kind === 'heads') {
     const before = { headsCashier: session.headsCashier, headsServer: session.headsServer, billed: billedHeads(session.headsCashier, session.headsServer) };
-    await correctHeads(tx, actor, headsCorrection(input.storeId, req));
-    applied = { kind: 'heads', before, afterBilled: req.requestedHeads };
+    let approvedBy: string | undefined;
+    await correctHeads(tx, actor, headsCorrection(input.storeId, req), { approveLower: async () => (approvedBy = await postSaleApprover(tx, actor, input.storeId, input.approval?.pin)) });
+    applied = { kind: 'heads', before, afterBilled: req.requestedHeads, ...(approvedBy ? { approvedBy } : {}) };
   } else {
     const r = await swapPackage(tx, actor, { storeId: input.storeId, pairingId: null }, session, req.requestedVariantId!, at);
     await audit(tx, actor, 'pos.package_change_approved', {
@@ -183,14 +189,15 @@ class PreviewRollback extends Error {}
 /**
  * What approving this request would do, shown in the cashier's confirm box BEFORE she taps Yes (audit H1): a refusal sentence (`blocked`), or the plain lines of what would be dropped (`notes`).
  * It runs the real approval inside a savepoint and rolls it back, so the preview can never disagree with the approval. Writes nothing. Needs `record_sale`.
+ * T-800: `needsManager` = a lower count after serving that the signed-in person may not approve alone. No passcode is asked for or tried here.
  */
-export async function previewChange(tx: Tx, actor: Actor, input: { storeId: string; requestId: string }): Promise<{ blocked: string | null; notes: string[] }> {
+export async function previewChange(tx: Tx, actor: Actor, input: { storeId: string; requestId: string }): Promise<{ blocked: string | null; notes: string[]; needsManager: boolean }> {
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const req = await posChangeRequestRepo.getRequest(tx, actor.orgId, input.storeId, uuidInput(input.requestId, 'The request'));
   if (!req) throw gone('pos: change request not found', 'request');
-  if (req.status !== 'pending') return { blocked: `That request was already ${req.status}.`, notes: [] };
-  if (await approvingOwn(tx, actor, input.storeId, req.requestedBy)) return { blocked: OWN_REQUEST, notes: [] };
-  let result: { blocked: string | null; notes: string[] } = { blocked: null, notes: [] };
+  if (req.status !== 'pending') return { blocked: `That request was already ${req.status}.`, notes: [], needsManager: false };
+  if (await approvingOwn(tx, actor, input.storeId, req.requestedBy)) return { blocked: OWN_REQUEST, notes: [], needsManager: false };
+  let result: { blocked: string | null; notes: string[]; needsManager: boolean } = { blocked: null, notes: [], needsManager: false };
   try {
     await tx.transaction(async (sp) => {
       try {
@@ -198,19 +205,29 @@ export async function previewChange(tx: Tx, actor: Actor, input: { storeId: stri
         if (billedHeads(session.headsCashier, session.headsServer) !== req.headsAtRequest) throw refuse('pos: change request stale', STALE_REQUEST);
         if (req.kind === 'package') {
           const r = await swapPackage(sp, actor, { storeId: input.storeId, pairingId: null }, session, req.requestedVariantId!, new Date());
-          result = { blocked: null, notes: r.dropped.map(droppedLine) };
+          result = { blocked: null, notes: r.dropped.map(droppedLine), needsManager: false };
         } else {
-          const discounts = async () => (await loadLiveLines(sp, actor.orgId, input.storeId, req.sessionId)).flatMap((l) => l.discounts);
+          const discounts = async () => (await loadLiveLines(sp, actor.orgId, input.storeId, req.sessionId)).flatMap((l) => l.discounts.map((d) => ({ ...d, onPackage: l.kind === 'package' })));
           const before = await discounts();
-          await correctHeads(sp, actor, headsCorrection(input.storeId, req));
-          const kept = new Set((await discounts()).map((d) => d.id));
+          let afterServing = false;
+          let needsManager = false;
+          await correctHeads(sp, actor, headsCorrection(input.storeId, req), {
+            approveLower: async () => {
+              afterServing = true;
+              needsManager = !(await can(sp, actor, 'approve_pos_correction', { storeId: input.storeId }));
+              return actor.personId;
+            },
+          });
+          const after = await discounts();
+          const kept = new Set(after.map((d) => d.id));
           const gone = new Map<string, number>();
           for (const d of before) if (!kept.has(d.id)) gone.set(d.kind, (gone.get(d.kind) ?? 0) + d.qty);
-          result = { blocked: null, notes: [...gone].map(([kind, qty]) => removedLine({ kind, qty })) };
+          const served = afterServing ? [MANAGER_NOTE, ...(after.some((d) => d.onPackage) ? [DISCOUNTS_STAY_NOTE] : [])] : [];
+          result = { blocked: null, notes: [...served, ...[...gone].map(([kind, qty]) => removedLine({ kind, qty }))], needsManager };
         }
       } catch (err) {
         if (!(err instanceof RefusalError)) throw err;
-        result = { blocked: err.userMessage, notes: [] };
+        result = { blocked: err.userMessage, notes: [], needsManager: false };
       }
       throw new PreviewRollback();
     });

@@ -3,6 +3,8 @@ import { viewingStoreFor } from '@/lib/viewing-store-page';
 import { requirePageAccess } from '../../../lib/page-access';
 import { createOrderAction } from './actions';
 import { NewOrderForm } from './NewOrderForm';
+import { typedFor } from '@/lib/keep-typing';
+import { NEW_ORDER } from './typed-forms';
 import { orderFormData, orderRegister, peso, today, tradeStoresFor, withOrgPrincipal } from './lib';
 import { can } from '@shareat/auth';
 import { StoreNotAvailable } from '../../../lib/page-access';
@@ -65,6 +67,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
     withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_chart_of_accounts', {})),
   ]);
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
+  const typed = typedFor(sp, NEW_ORDER, storeId, actor.personId);
 
   return (
     <Page density="table">
@@ -78,7 +81,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
         A sale then bills the customer. A transfer puts the goods on the way until the receiving store confirms them.
       </PageDescription>
 
-      <FlashBanner flash={sp} />
+      <FlashBanner flash={sp} suppress={typed !== null} />
 
       <FilterRow>
         <input type="hidden" name="store" value={storeId} />
@@ -91,9 +94,11 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
           title="New trade order"
           description={<>Saved as a <strong>draft</strong> — nothing posts until it is dispatched from the order&rsquo;s page. A wholesale line needs an item the selling store sells wholesale (set on the item&rsquo;s page); an internal transfer needs no such flag.</>}
           size="lg"
-          defaultOpen={sp.new === '1'}
+          defaultOpen={sp.new === '1' || typed !== null}
         >
+          {typed !== null && <FlashBanner flash={sp} />}
           <NewOrderForm
+            initial={typed?.kind === 'typed' ? typed.fields : undefined}
             action={createOrderAction}
             storeId={storeId}
             storeName={storeName.get(storeId) ?? 'this store'}
@@ -103,6 +108,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
             wholesaleItemIds={form.wholesaleItemIds}
             quotes={form.quotes}
             appliedLists={form.appliedLists}
+            packQuotes={form.packQuotes}
             canEditPriceList={canEditPriceList}
             branchPrices={form.branchPrices}
             today={today()}

@@ -109,12 +109,13 @@ export async function requestChangeAction(input: { storeId: string; sessionId: s
 }
 
 /** T-681 S3+S4 - the cashier approves or rejects a pending change request. Online only. The domain judges `record_sale`, applies the change in one transaction (a failure leaves the request pending) and audits it. */
-export async function decideChangeAction(input: { storeId: string; requestId: string; decision: 'approve' | 'reject' }): Promise<WriteResult> {
+export async function decideChangeAction(input: { storeId: string; requestId: string; decision: 'approve' | 'reject'; pin?: string }): Promise<WriteResult> {
   const actor = await requireActor('/pos');
   try {
     const store = await actionStore(actor, input?.storeId);
     if ('error' in store) return { ok: false, error: store.error };
-    const r = await withOrgPrincipal(actor.orgId, (tx) => decideChange(tx, actor, { storeId: store.storeId, requestId: input.requestId, decision: input.decision }));
+    const pin = typeof input.pin === 'string' && input.pin !== '' ? { approval: { pin: input.pin } } : {};
+    const r = await withOrgPrincipal(actor.orgId, (tx) => decideChange(tx, actor, { storeId: store.storeId, requestId: input.requestId, decision: input.decision, ...pin }));
     return { ok: true, wrote: r.wrote };
   } catch (err) {
     return { ok: false, error: actionErrorMessage(err, 'decideChangeAction') };
@@ -122,13 +123,13 @@ export async function decideChangeAction(input: { storeId: string; requestId: st
 }
 
 /** T-681 audit H1 - what approving would do, read before the cashier confirms: a refusal sentence, or the plain lines of what would be dropped. Writes nothing. */
-export async function previewChangeAction(input: { storeId: string; requestId: string }): Promise<{ ok: true; blocked: string | null; notes: string[] } | { ok: false; error: string }> {
+export async function previewChangeAction(input: { storeId: string; requestId: string }): Promise<{ ok: true; blocked: string | null; notes: string[]; needsManager: boolean } | { ok: false; error: string }> {
   const actor = await requireActor('/pos');
   try {
     const store = await actionStore(actor, input?.storeId);
     if ('error' in store) return { ok: false, error: store.error };
     const r = await withOrgPrincipal(actor.orgId, (tx) => previewChange(tx, actor, { storeId: store.storeId, requestId: input.requestId }));
-    return { ok: true, blocked: r.blocked, notes: r.notes };
+    return { ok: true, blocked: r.blocked, notes: r.notes, needsManager: r.needsManager };
   } catch (err) {
     return { ok: false, error: actionErrorMessage(err, 'previewChangeAction') };
   }

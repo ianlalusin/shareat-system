@@ -39,6 +39,11 @@ export const ITEMS_RENAME_RULES = defineFieldRules('items.renameItem', {
   code: { label: 'The item code', kind: 'text', requires: 'Give the item a code.' },
 });
 
+/** T-795: the size on an item's pack. What a counted or measured unit allows is the domain's (`setItemPurchaseUnit`). */
+export const ITEMS_PACK_RULES = defineFieldRules('items.setItemPack', {
+  packSize: { label: 'The pack size', optional: true, kind: 'number', min: 0.001 },
+});
+
 /** Change an item's unit (super-admin). */
 export const ITEMS_UNIT_RULES = defineFieldRules('items.changeItemUnit', {
   baseUnit: { label: 'The unit', kind: 'text', requires: UNIT_SAYS },

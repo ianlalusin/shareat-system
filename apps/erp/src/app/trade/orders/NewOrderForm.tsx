@@ -16,14 +16,20 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Button, DialogActions, FormGrid, FormSection, Input, Select , Field } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
-import type { AppliedPriceList, CustomerOption, ItemOption } from './lib';
+import { packChoiceLabels, piecesIn, unitWord } from '@shareat/domain/pack';
+import type { AppliedPriceList, CustomerOption, ItemOption, PackQuote } from './lib';
 
 interface LineDraft {
   key: number;
   itemId: string;
   quantity: string;
   rate: string;
+  /** T-795: null = not chosen yet, so the buyer's price row decides. */
+  sellBy: 'pack' | 'pcs' | null;
 }
+
+/** T-795: a choice made for another item or buyer does not carry over, and neither does a price typed per pack. */
+const dropPack = (l: LineDraft): LineDraft => (l.sellBy === null ? l : { ...l, sellBy: null, rate: l.sellBy === 'pack' ? '' : l.rate });
 
 const TREATMENT_HINT: Record<string, string> = {
   internal: 'One of our own stores: an internal transfer. No sale is recorded; stock moves at cost and the store price is the default rate.',
@@ -42,9 +48,11 @@ export function NewOrderForm({
   wholesaleItemIds,
   quotes,
   appliedLists,
+  packQuotes,
   canEditPriceList = false,
   branchPrices,
   today,
+  initial,
 }: {
   action: (fd: FormData) => void | Promise<void>;
   /** T-771 S4: the top bar's store is the SELLING store; the form carries it hidden and has no store select. */
@@ -57,6 +65,7 @@ export function NewOrderForm({
   /** T-713: per selling store, the ids of the items it sells wholesale (the item flag with the store override). Absent = no filtering. */
   wholesaleItemIds?: Record<string, readonly string[]>;
   quotes: Record<string, Record<string, string>>;
+  packQuotes?: Record<string, Record<string, PackQuote>>;
   /**
    * T-719: customerId -> the price list that prices them (own, else the default; null = none). Present = a SALE lists only items that have a price on it (`quotes`);
    * absent = no price filtering (the older callers and tests).
@@ -66,11 +75,22 @@ export function NewOrderForm({
   canEditPriceList?: boolean;
   branchPrices: Record<string, string>;
   today: string;
+  /** What was typed before a refused save, by field name; a line box repeats once per row. */
+  initial?: Record<string, string | string[]>;
 }) {
-  const [customerId, setCustomerId] = useState(customers.find((c) => c.id === initialCustomerId)?.id ?? customers[0]?.id ?? '');
+  const typedList = (name: string): string[] => [initial?.[name] ?? []].flat();
+  const typedOne = (name: string): string | undefined => typedList(name)[0];
+  const typedLines: LineDraft[] = typedList('itemId').map((itemId, i) => ({
+    key: i + 1,
+    itemId,
+    quantity: typedList('quantity')[i] ?? '',
+    rate: typedList('rate')[i] ?? '',
+    sellBy: typedList('sellBy')[i] === 'pack' ? 'pack' : 'pcs',
+  }));
+  const [customerId, setCustomerId] = useState(customers.find((c) => c.id === (typedOne('customerId') ?? initialCustomerId))?.id ?? customers[0]?.id ?? '');
   const sellingStoreId = storeId;
-  const [lines, setLines] = useState<LineDraft[]>([{ key: 1, itemId: items[0]?.id ?? '', quantity: '', rate: '' }]);
-  const [nextKey, setNextKey] = useState(2);
+  const [lines, setLines] = useState<LineDraft[]>(typedLines.length > 0 ? typedLines : [{ key: 1, itemId: items[0]?.id ?? '', quantity: '', rate: '', sellBy: null }]);
+  const [nextKey, setNextKey] = useState(typedLines.length + 2);
 
   const customer = customers.find((c) => c.id === customerId);
   const treatment = customer?.treatment ?? 'external';
@@ -96,7 +116,7 @@ export function NewOrderForm({
     setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   }
   function addLine() {
-    setLines((prev) => [...prev, { key: nextKey, itemId: items[0]?.id ?? '', quantity: '', rate: '' }]);
+    setLines((prev) => [...prev, { key: nextKey, itemId: items[0]?.id ?? '', quantity: '', rate: '', sellBy: null }]);
     setNextKey((k) => k + 1);
   }
   function removeLine(key: number) {
@@ -138,7 +158,10 @@ export function NewOrderForm({
 
 
               value={customerId}
-              onChange={(e) => setCustomerId(e.target.value)}
+              onChange={(e) => {
+                setCustomerId(e.target.value);
+                setLines((prev) => prev.map(dropPack));
+              }}
             >
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -149,10 +172,10 @@ export function NewOrderForm({
             </Select>
           </Field>
           <Field label="Order date" rule={TRADE_ORDER_RULES.orderDate} className={`${label} erp-field-date`}>
-            <Input {...nativeAttrs(TRADE_ORDER_RULES.orderDate)}  type="date"  defaultValue={today} />
+            <Input {...nativeAttrs(TRADE_ORDER_RULES.orderDate)}  type="date"  defaultValue={typedOne('orderDate') ?? today} />
           </Field>
           <Field label="Reference (optional)" className="erp-field-code">
-            <Input name="referenceNo" placeholder="DR-0001" />
+            <Input name="referenceNo" placeholder="DR-0001" defaultValue={typedOne('referenceNo')} />
           </Field>
         </FormGrid>
       </FormSection>
@@ -193,13 +216,19 @@ export function NewOrderForm({
         {visibleItems.length > 0 && lines.map((l, idx) => {
           const itemId = effectiveItemId(l.itemId);
           const item = itemById.get(itemId);
-          const dflt = defaultRate(itemId);
+          const pack = treatment === 'external' ? (item?.pack ?? null) : null;
+          const packQuote = pack ? packQuotes?.[customerId]?.[itemId] : undefined;
+          const sellBy = pack ? (l.sellBy ?? (packQuote?.perPack ? 'pack' : 'pcs')) : 'pcs';
+          const byPack = pack !== null && sellBy === 'pack';
+          const dflt = byPack ? (packQuote?.rate ?? null) : defaultRate(itemId);
+          const pieces = byPack && /^\s*\d+\s*$/.test(l.quantity) ? piecesIn(l.quantity, pack.size) : null;
+          const choice = pack && item ? packChoiceLabels(pack, item.baseUnit) : null;
           return (
             <div
               key={l.key}
-              className="grid grid-cols-2 gap-2 rounded-md border border-neutral-200 p-2 sm:grid-cols-[1fr_7rem_9rem_auto] sm:items-end dark:border-neutral-800"
+              className={`grid grid-cols-2 gap-2 rounded-md border border-neutral-200 p-2 items-end dark:border-neutral-800 ${choice ? 'sm:grid-cols-[1fr_7rem_9rem_13rem_auto]' : 'sm:grid-cols-[1fr_7rem_9rem_auto]'}`}
             >
-              <span className="col-span-2 text-xs font-medium text-neutral-600 dark:text-neutral-400 sm:col-span-4">
+              <span className={`col-span-2 text-xs font-medium text-neutral-600 dark:text-neutral-400 ${choice ? 'sm:col-span-5' : 'sm:col-span-4'}`}>
                 Line {idx + 1}
               </span>
               <label className={`${label} col-span-2 sm:col-span-1`}>
@@ -208,7 +237,7 @@ export function NewOrderForm({
                   name="itemId"
                   required
                   value={itemId}
-                  onChange={(e) => update(l.key, { itemId: e.target.value })}
+                  onChange={(e) => update(l.key, { ...dropPack(l), itemId: e.target.value })}
                 >
                   {visibleItems.map((i) => (
                     <option key={i.id} value={i.id}>
@@ -218,7 +247,7 @@ export function NewOrderForm({
                 </Select>
               </label>
               <label className={label}>
-                Quantity{item ? ` (${item.baseUnit})` : ''}
+                Quantity{item ? ` (${byPack ? unitWord(pack.unit, '2') : item.baseUnit})` : ''}
                 <Input
                   name="quantity"
                   required
@@ -229,14 +258,25 @@ export function NewOrderForm({
                   className="tabular-nums"
                 />
               </label>
+              {choice && (
+                <label className={label}>
+                  Sold by
+                  <Select value={sellBy} onChange={(e) => update(l.key, { sellBy: e.target.value === 'pack' ? 'pack' : 'pcs', rate: '' })}>
+                    <option value="pack">{choice.pack}</option>
+                    <option value="pcs">{choice.piece}</option>
+                  </Select>
+                </label>
+              )}
+              <input type="hidden" name="sellBy" value={byPack ? 'pack' : ''} />
+              <input type="hidden" name="packSizeShown" value={byPack ? pack.size : ''} />
               <label className={label}>
-                Rate ₱ (blank = default)
+                {byPack ? `Price per ${pack.unit} ₱ (blank = default)` : 'Rate ₱ (blank = default)'}
                 <Input
                   name="rate"
                   inputMode="decimal"
                   placeholder={dflt ? `₱${dflt}` : 'no default — state one'}
                   value={l.rate}
-                  onChange={(e) => update(l.key, { rate: e.target.value })}
+                  onChange={(e) => update(l.key, { rate: e.target.value, sellBy: pack ? sellBy : null })}
                   className={`tabular-nums ${dflt || l.rate ? '' : 'ring-1 ring-warning-ink'}`}
                 />
               </label>
@@ -249,6 +289,11 @@ export function NewOrderForm({
               >
                 Remove
               </Button>
+              {byPack && pieces && (
+                <p className="col-span-2 text-xs text-neutral-500 sm:col-span-5">
+                  {l.quantity.trim()} {unitWord(pack.unit, l.quantity)} = {pieces} {item!.baseUnit}
+                </p>
+              )}
             </div>
           );
         })}
@@ -262,14 +307,14 @@ export function NewOrderForm({
       <FormSection title="Fees and notes">
         <FormGrid layout="fields">
           <Field label="Delivery fee ₱ (optional)" rule={TRADE_ORDER_RULES.deliveryFee} className={`${label} erp-field-code`}>
-            <Input {...nativeAttrs(TRADE_ORDER_RULES.deliveryFee)}   placeholder="0.00" className="tabular-nums" />
+            <Input {...nativeAttrs(TRADE_ORDER_RULES.deliveryFee)} defaultValue={typedOne('deliveryFee')} placeholder="0.00" className="tabular-nums" />
           </Field>
           <Field label="Other fees ₱ (optional)" rule={TRADE_ORDER_RULES.otherFees} className={`${label} erp-field-code`}>
-            <Input {...nativeAttrs(TRADE_ORDER_RULES.otherFees)}   placeholder="0.00" className="tabular-nums" />
+            <Input {...nativeAttrs(TRADE_ORDER_RULES.otherFees)} defaultValue={typedOne('otherFees')} placeholder="0.00" className="tabular-nums" />
           </Field>
           <label className={`${label} erp-field-long`}>
             Notes (optional)
-            <Input name="notes" />
+            <Input name="notes" defaultValue={typedOne('notes')} />
           </label>
         </FormGrid>
       </FormSection>

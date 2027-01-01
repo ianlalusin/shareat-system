@@ -566,7 +566,12 @@ export async function listOpenStands(tx: Tx, actor: Actor, input: { storeId: str
 }
 
 type QueuedRow = Awaited<ReturnType<typeof posV2Repo.listQueuedLines>>[number];
-const ticket = (r: Omit<QueuedRow, 'seatingNote' | 'seatingCounts' | 'firstOrder'> & Partial<Pick<QueuedRow, 'seatingNote' | 'seatingCounts' | 'firstOrder'>>) => ({
+type TicketExtras = 'seatingNote' | 'seatingCounts' | 'firstOrder' | 'headsCashier' | 'headsServer';
+const ticket = (r: Omit<QueuedRow, TicketExtras> & Partial<Pick<QueuedRow, TicketExtras>>) => ({
+  // T-800: one group, one package order: the kitchen shows the waiting package lines of a table and variant as one row with the guests.
+  ...(r.sessionMode === 'dine_in' && r.line.kind === 'package' && r.headsCashier !== undefined
+    ? { guests: billedHeads(r.headsCashier, r.headsServer ?? null), groupKey: `${r.line.sessionId}:${r.line.menuItemVariantId}` }
+    : {}),
   /** T-775: the counts and the note, on the table's first ticket only; null on the others. */
   seating: r.firstOrder && (r.seatingNote || r.seatingCounts) ? { counts: r.seatingCounts ?? [], note: r.seatingNote ?? null } : null,
   lineId: r.line.id, sessionId: r.line.sessionId, standNumber: r.standNumber, standName: r.standName, sessionMode: r.sessionMode, kind: r.line.kind, name: r.line.name,

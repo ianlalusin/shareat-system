@@ -90,7 +90,7 @@ describe('H1 / H2: the discounts of a package swap', () => {
     const r = await ask(f, sv, t.sessionId, { kind: 'package', variantId: free.variantId });
     const expected = 'The new package cannot keep the senior/PWD discount for 2 guests — change the package or the count first.';
     expect(await sentence(decide(f, f.counter, r.requestId, 'approve'))).toBe(expected); // [H1]
-    expect(await preview(f, r.requestId)).toEqual({ blocked: expected, notes: [] }); // [H1b]
+    expect(await preview(f, r.requestId)).toEqual({ blocked: expected, notes: [], needsManager: false }); // [H1b]
     const ls = await lines(t.sessionId);
     expect(ls).toHaveLength(1);
     expect(ls[0]).toMatchObject({ id: t.packageLineId, kitchen_status: 'queued', cancelled_qty: 0 });
@@ -107,7 +107,7 @@ describe('H1 / H2: the discounts of a package swap', () => {
     await discount(f, t.packageLineId, { kind: 'senior', diner: 1 });
     await discount(f, t.packageLineId, { kind: 'custom', valueType: 'fixed', value: '150' });
     const r = await ask(f, sv, t.sessionId, { kind: 'package', variantId: cheap.variantId });
-    expect(await preview(f, r.requestId)).toEqual({ blocked: null, notes: ['The custom discount on 1 guest will be dropped: the new package cannot take it.'] }); // [H1b]
+    expect(await preview(f, r.requestId)).toEqual({ blocked: null, notes: ['The custom discount on 1 guest will be dropped: the new package cannot take it.'], needsManager: false }); // [H1b]
     expect((await request(r.requestId)).status).toBe('pending'); // the preview wrote nothing
     expect((await lines(t.sessionId))).toHaveLength(1);
     expect(await decide(f, f.counter, r.requestId, 'approve')).toEqual({ wrote: true });

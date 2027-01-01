@@ -14,7 +14,7 @@ import { Banner } from '@/components/ui';
 import { usePos } from '../_shell/pos-context';
 import { cancelLineAction, serveAllAction, serveLineAction } from '../kitchen/actions';
 import { kitchenAccess } from './access';
-import { applyPartlyServed, buildKitchenCards, stationChips, stationCounts, type KitchenTicket, type PartlyServed } from './cards';
+import { applyPartlyServed, buildKitchenCards, rowKeyOf, stationChips, stationCounts, type KitchenTicket, type PartlyServed } from './cards';
 import { KitchenBoard } from './KitchenBoard';
 import { RecentlyServed } from './RecentlyServed';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
@@ -72,12 +72,12 @@ export function Kitchen() {
     };
   }, [sound]);
   // T-671 S4 (v1: the beep is for the ACTIVE station's tickets only): a beep when a line of the SELECTED station chip that this screen has not seen shows up. Every line on the poll is
-  // remembered as seen, whatever its station, so changing the chip never beeps for what is already on the board. A refresh of a ticket already held (same line id) is silent.
+  // remembered as seen, whatever its station, so changing the chip never beeps for what is already on the board. A refresh of a row already held (same line id, or the same table's package order) is silent.
   useEffect(() => {
     if (!tickets) return;
-    const mine = tickets.filter((t) => !stationId || t.stationId === stationId).map((t) => t.lineId);
+    const mine = tickets.filter((t) => !stationId || t.stationId === stationId).map(rowKeyOf);
     if (newTicketLineIds(seen.current, mine).length > 0) sound.beep();
-    seen.current = new Set(tickets.map((t) => t.lineId));
+    seen.current = new Set(tickets.map(rowKeyOf));
   }, [tickets, sound, stationId]);
   // The remembered chip is read once the stations are known, so a retired station reads as All (never a chip that does not exist).
   const stationKey = stations.map((s) => s.id).join(',');
@@ -111,15 +111,17 @@ export function Kitchen() {
   const serve = async (lineId: string, qty: number | null) => {
     const t = ticketOf(lineId);
     if (!storeId || !t || inFlight.current.has(lineId)) return;
+    // T-800: one Serve takes a whole package order, so every line behind its row leaves with it.
+    const ids = t.groupKey === undefined ? [lineId] : shown.filter((x) => x.groupKey === t.groupKey).map((x) => x.lineId);
     const all = qty === null || qty >= t.qty;
     const serverQty = tickets?.find((x) => x.lineId === lineId)?.qty ?? t.qty;
     const before = partly[lineId];
-    inFlight.current.add(lineId);
+    for (const id of ids) inFlight.current.add(id);
     setProblem(null);
-    if (all) hide([lineId]);
+    if (all) hide(ids);
     else setPartly((p) => ({ ...p, [lineId]: { from: serverQty, by: (p[lineId]?.from === serverQty ? p[lineId]!.by : 0) + (qty ?? 0) } }));
     const undo = () => {
-      if (all) unhide([lineId]);
+      if (all) unhide(ids);
       else setPartly((p) => (before ? { ...p, [lineId]: before } : Object.fromEntries(Object.entries(p).filter(([id]) => id !== lineId))));
     };
     try {
@@ -133,14 +135,14 @@ export function Kitchen() {
       undo();
       setProblem(actionFailureSentence(err, pos.online));
     } finally {
-      inFlight.current.delete(lineId);
+      for (const id of ids) inFlight.current.delete(id);
     }
   };
   // ✓ on a line with one left serves it at once; with more, the quantity dialog asks first.
   const onServe = (lineId: string) => {
     const t = ticketOf(lineId);
     if (!t) return;
-    if (t.qty > 1) setServeDialog(lineId);
+    if (t.groupKey === undefined && t.qty > 1) setServeDialog(lineId);
     else void serve(lineId, null);
   };
   const cancel = async (lineId: string, reason: string, pin: string): Promise<string | null> => {

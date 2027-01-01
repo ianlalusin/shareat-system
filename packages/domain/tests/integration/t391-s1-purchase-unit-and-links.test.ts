@@ -533,12 +533,12 @@ describe('15 - setItemPurchaseUnit audit legs', () => {
       const f = await fixture('a2');
       const id = await newItem(f, 'pcs');
       await asOrg(f.orgId, (tx) => setUnit()(tx, f.superAdmin, { itemId: id, purchaseUnit: 'box', purchaseFactor: '24' }));
-      await asOrg(f.orgId, (tx) => setUnit()(tx, f.superAdmin, { itemId: id, purchaseUnit: 'box', purchaseFactor: '12.5' }));
+      await asOrg(f.orgId, (tx) => setUnit()(tx, f.superAdmin, { itemId: id, purchaseUnit: 'box', purchaseFactor: '36' }));
       const rows = await auditRows(id);
       expect(rows).toHaveLength(2);
       expect((rows[0]!.after as { purchaseFactor: string }).purchaseFactor).toBe('24.000000');
       expect((rows[1]!.before as { purchaseFactor: string }).purchaseFactor).toBe('24.000000');
-      expect((rows[1]!.after as { purchaseFactor: string }).purchaseFactor).toBe('12.500000');
+      expect((rows[1]!.after as { purchaseFactor: string }).purchaseFactor).toBe('36.000000');
     },
     30_000,
   );
@@ -554,7 +554,7 @@ describe('15 - setItemPurchaseUnit audit legs', () => {
       const id = await newItem(f, 'pcs');
       const err = await failure(asOrg(f.orgId, (tx) => domain.updateItem(tx, f.manager, id, values as never)));
       plain(err);
-      expect((err as { userMessage: string }).userMessage).toMatch(/buying unit/i);
+      expect((err as { userMessage: string }).userMessage).toMatch(/Set the pack/);
       expect((await itemRow(id))!.purchase_unit).toBeNull();
     },
     30_000,
@@ -563,13 +563,13 @@ describe('15 - setItemPurchaseUnit audit legs', () => {
 
 describe('15 - changeItemBaseUnit refuses while a purchase unit is set', () => {
   it(
-    'B1: purchase unit set -> changeItemBaseUnit refused with "Clear the buying unit first", base unit unchanged, no change audit row; after clearing it succeeds. Killing mutant: refusal removed. Red today: setup UPDATE fails (no column)',
+    'B1: purchase unit set -> changeItemBaseUnit refused with "Clear the pack first", base unit unchanged, no change audit row; after clearing it succeeds. Killing mutant: refusal removed. Red today: setup UPDATE fails (no column)',
     async () => {
       const f = await fixture('b1');
       const id = await newItem(f, 'pcs');
       await sql`update items set purchase_unit = 'box', purchase_factor = 24 where id = ${id}`;
       const err = await failure(asOrg(f.orgId, (tx) => changeItemBaseUnit(tx, f.superAdmin, { itemId: id, baseUnit: 'kg' })));
-      expect(String((err as Error).message)).toContain('Clear the buying unit first');
+      expect(String((err as Error).message)).toContain('Clear the pack first');
       expect((await itemRow(id))!.base_unit).toBe('pcs');
       expect(
         await sql`select 1 from audit_log where entity = 'items' and entity_id = ${id} and action = 'change_item_base_unit'`,

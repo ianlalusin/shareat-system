@@ -332,6 +332,8 @@ export const tableSessionLines = pgTable(
     voucherId: uuid('voucher_id'),
     /** Migration 0370 (POS Service Speed Scorecard): timestamp of the first non-payment serve; frozen once set. Declared last because 0370 added it last. */
     firstServedAtDevice: timestamp('first_served_at_device', { withTimezone: true }),
+    /** T-800 (migration 0373): how much of `served_qty` a manager took off the bill; only goes up, package lines only. */
+    takenOffQty: integer('taken_off_qty').notNull().default(0),
   },
   (t) => [
     check('table_session_lines_unit_price_finite_check', sql`${t.unitPrice} > '-Infinity'::numeric and ${t.unitPrice} < 'Infinity'::numeric`),
@@ -352,6 +354,8 @@ export const tableSessionLines = pgTable(
     check('table_session_lines_status_from_qty_check', sql`(${t.kitchenStatus} = 'cancelled') = (${t.cancelledQty} = ${t.qty}) and (${t.kitchenStatus} = 'served') = (${t.servedQty} > 0 and ${t.servedQty} + ${t.cancelledQty} = ${t.qty})`),
     // NOTE: paid_cleared_qty (and its guard rules) is hand-added in migration 0308 (T-671 S4).
     check('table_session_lines_paid_cleared_check', sql`${t.paidClearedQty} >= 0 and ${t.paidClearedQty} <= ${t.servedQty}`),
+    // NOTE: the guard rules of taken_off_qty (only up, never on a paid or voided session) are hand-added in migration 0373.
+    check('table_session_lines_taken_off_check', sql`${t.takenOffQty} >= 0 and ${t.takenOffQty} <= ${t.servedQty} and (${t.takenOffQty} = 0 or ${t.kind} = 'package')`),
     check('table_session_lines_note_check', sql`length(${t.note}) <= 200`),
     // NOTE: table_session_lines_bundle_heads_check is added in migration 0240 (T-524 F1).
     check('table_session_lines_bundle_heads_check', sql`${t.bundleHeads} between 1 and 200`),
