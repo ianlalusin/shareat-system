@@ -8,7 +8,7 @@
  * the domain (which holds the master key) opens it. Neither function logs.
  * ⛔ `insertCall` takes the prompt's SHA-256 and never any text. Month and day boundaries are Manila's, worked out in SQL from the database clock.
  */
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { aiCalls, aiModels, aiProviderKeys, aiSettings, aiStoreSwitches, type AiModelRow, type AiProviderName, type AiSettingsRow } from '../../schema/ai-hub';
 import { persons } from '../../schema/persons';
@@ -23,12 +23,13 @@ export interface KeyListRow {
   setByName: string;
   updatedAt: Date | null;
   createdAt: Date;
+  modelsCheckedAt: Date | null;
 }
 
 /** Every key of the org, WITHOUT the ciphertext: the provider, the last four characters, who set it and when. */
 export async function listKeys(tx: Tx, orgId: string): Promise<KeyListRow[]> {
   return tx
-    .select({ provider: aiProviderKeys.provider, keyLast4: aiProviderKeys.keyLast4, setByName: persons.displayName, updatedAt: aiProviderKeys.updatedAt, createdAt: aiProviderKeys.createdAt })
+    .select({ provider: aiProviderKeys.provider, keyLast4: aiProviderKeys.keyLast4, setByName: persons.displayName, updatedAt: aiProviderKeys.updatedAt, createdAt: aiProviderKeys.createdAt, modelsCheckedAt: aiProviderKeys.modelsCheckedAt })
     .from(aiProviderKeys)
     .innerJoin(persons, eq(persons.id, aiProviderKeys.setBy))
     .where(eq(aiProviderKeys.orgId, orgId))
@@ -56,7 +57,7 @@ export async function upsertKey(tx: Tx, input: { orgId: string; provider: AiProv
     .values(input)
     .onConflictDoUpdate({
       target: [aiProviderKeys.orgId, aiProviderKeys.provider],
-      set: { keyEnvelope: input.keyEnvelope, keyLast4: input.keyLast4, setBy: input.setBy, updatedAt: sql`now()` },
+      set: { keyEnvelope: input.keyEnvelope, keyLast4: input.keyLast4, setBy: input.setBy, updatedAt: sql`now()`, modelsCheckedAt: null },
     })
     .returning({ id: aiProviderKeys.id });
   return { id: row!.id };
@@ -145,6 +146,66 @@ export async function setPriority(tx: Tx, orgId: string, provider: AiProviderNam
     .update(aiModels)
     .set({ priority, updatedAt: sql`now()` })
     .where(and(eq(aiModels.orgId, orgId), eq(aiModels.provider, provider), eq(aiModels.model, model), eq(aiModels.active, true)));
+}
+
+// -------------------------------------------------------------------------------------------------------------------
+// T-807: what the provider's list says, and who reads it
+// -------------------------------------------------------------------------------------------------------------------
+export interface ListedModelInfo {
+  model: string;
+  label: string;
+  family: string | null;
+  releasedAt: Date | null;
+}
+
+export async function insertFoundModel(tx: Tx, orgId: string, provider: AiProviderName, info: ListedModelInfo, foundAt: Date | null): Promise<void> {
+  await tx.insert(aiModels).values({ orgId, provider, ...info, foundAt }).onConflictDoNothing();
+}
+
+/** The list's words for a stored model. `retired` sets `retired_at` once (and keeps it), or clears it. */
+export async function updateModelInfo(tx: Tx, orgId: string, provider: AiProviderName, info: ListedModelInfo, retired: boolean): Promise<void> {
+  await tx
+    .update(aiModels)
+    .set({ label: info.label, family: info.family, releasedAt: info.releasedAt, retiredAt: retired ? sql`coalesce(${aiModels.retiredAt}, now())` : null, updatedAt: sql`now()` })
+    .where(and(eq(aiModels.orgId, orgId), eq(aiModels.provider, provider), eq(aiModels.model, info.model)));
+}
+
+/** Marks a stored model retired, or not, without touching the list's other words (it is on the list but filtered out, or gone from it). */
+export async function setModelRetired(tx: Tx, orgId: string, provider: AiProviderName, model: string, retired: boolean): Promise<void> {
+  await tx
+    .update(aiModels)
+    .set({ retiredAt: retired ? sql`coalesce(${aiModels.retiredAt}, now())` : null, updatedAt: sql`now()` })
+    .where(and(eq(aiModels.orgId, orgId), eq(aiModels.provider, provider), eq(aiModels.model, model)));
+}
+
+/** Claims this provider's turn to be read: true only when `models_checked_at` is still `seen`, so two questions at once read once. */
+export async function claimModelsCheck(tx: Tx, orgId: string, provider: AiProviderName, seen: Date | null, at: Date): Promise<boolean> {
+  const rows = await tx
+    .update(aiProviderKeys)
+    .set({ modelsCheckedAt: at })
+    .where(
+      and(
+        eq(aiProviderKeys.orgId, orgId),
+        eq(aiProviderKeys.provider, provider),
+        seen === null ? isNull(aiProviderKeys.modelsCheckedAt) : sql`date_trunc('milliseconds', ${aiProviderKeys.modelsCheckedAt}) = ${seen.toISOString()}::timestamptz`,
+      ),
+    )
+    .returning({ id: aiProviderKeys.id });
+  return rows.length === 1;
+}
+
+export async function setModelPrice(tx: Tx, orgId: string, provider: AiProviderName, model: string, centsIn: number, centsOut: number): Promise<void> {
+  await tx
+    .insert(aiModels)
+    .values({ orgId, provider, model, centsIn, centsOut })
+    .onConflictDoUpdate({ target: [aiModels.orgId, aiModels.provider, aiModels.model], set: { centsIn, centsOut, updatedAt: sql`now()` } });
+}
+
+export async function markReplacement(tx: Tx, orgId: string, provider: AiProviderName, model: string, replaces: string): Promise<void> {
+  await tx
+    .update(aiModels)
+    .set({ replacesModel: replaces, replacedAt: sql`now()`, updatedAt: sql`now()` })
+    .where(and(eq(aiModels.orgId, orgId), eq(aiModels.provider, provider), eq(aiModels.model, model)));
 }
 
 // -------------------------------------------------------------------------------------------------------------------

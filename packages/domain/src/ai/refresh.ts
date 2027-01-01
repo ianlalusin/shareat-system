@@ -1,0 +1,36 @@
+/**
+ * T-807 - stores what a provider's list says. INTERNAL: no `authorize`, so it is not exported from the package; only `check.ts` and `replace.ts` call it.
+ *
+ * Only a complete read may retire anything (a failed, empty or partial list changes nothing). A stored model missing from the RAW list counts as retired; one the
+ * filters drop but the provider still lists does not.
+ */
+import { aiHubRepo, type Tx } from '@shareat/db';
+import { catalogueModel, type AiProvider, type ProviderList } from '@shareat/ai';
+
+export interface RefreshResult {
+  /** Models found for the first time (not the ones the code already listed). */
+  readonly found: string[];
+}
+
+export async function refreshProviderModels(tx: Tx, orgId: string, provider: AiProvider, list: ProviderList, now: Date = new Date()): Promise<RefreshResult> {
+  const found: string[] = [];
+  if (!list.complete) return { found };
+  const stored = new Map((await aiHubRepo.listModels(tx, orgId)).filter((m) => m.provider === provider).map((m) => [m.model, m]));
+  const raw = new Set(list.rawIds);
+  const listed = new Map(list.models.map((m) => [m.model, m]));
+
+  for (const m of list.models) {
+    const info = { model: m.model, label: m.label, family: m.family, releasedAt: m.releasedAt };
+    if (stored.has(m.model)) {
+      await aiHubRepo.updateModelInfo(tx, orgId, provider, info, m.retired);
+    } else if (!m.retired) {
+      const known = !!catalogueModel(provider, m.model);
+      await aiHubRepo.insertFoundModel(tx, orgId, provider, info, known ? null : now);
+      if (!known) found.push(m.model);
+    }
+  }
+  for (const model of stored.keys()) {
+    if (!listed.has(model)) await aiHubRepo.setModelRetired(tx, orgId, provider, model, !raw.has(model));
+  }
+  return { found };
+}

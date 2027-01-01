@@ -4,7 +4,7 @@
  *
  *  - `ai_provider_keys`  one row per organisation and provider. `key_envelope` is the AES-256-GCM ciphertext (never the key); `key_last4` is the only
  *                        part ever shown. A repo LIST never selects `key_envelope`; one reader does (`getKeyEnvelope`), and the domain decrypts in memory.
- *  - `ai_models`         a model from the list in code, with the result of its last Test call. Active only after a test passed (CHECK), and active
+ *  - `ai_models`         a model from the code or the provider's list (T-807, 0376), with the result of its last Test call. Active only after a test passed (CHECK), and active
  *                        exactly when it has a priority.
  *  - `ai_settings`       one row per organisation: the on/off switch, the monthly cap (pesos), the daily questions per person, the peso rate, the warning percent.
  *                        No row means the defaults in code; the first save writes it.
@@ -38,6 +38,8 @@ export const aiProviderKeys = pgTable(
     keyEnvelope: text('key_envelope').notNull(),
     /** The last four characters of the key: the only part ever shown. */
     keyLast4: text('key_last4').notNull(),
+    /** When the provider's model list was last read (or the read was last claimed). NULL: never. Cleared when the key is replaced. T-807. */
+    modelsCheckedAt: timestamp('models_checked_at', { withTimezone: true }),
     setBy: uuid('set_by')
       .notNull()
       .references(() => persons.id, { onDelete: 'restrict' }),
@@ -61,7 +63,7 @@ export const aiModels = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: 'restrict' }),
     provider: text('provider', { enum: AI_PROVIDER_NAMES }).notNull(),
-    /** A model name from the list in code (`MODEL_CATALOGUE`); the domain refuses any other. Never typed on screen. */
+    /** A model name from the list in code (`MODEL_CATALOGUE`) or from the provider's own list; never typed on screen. */
     model: text('model').notNull(),
     /** From the last PASSING test: did the model call the test tool? Null until a test has passed. */
     toolCalling: boolean('tool_calling'),
@@ -76,6 +78,19 @@ export const aiModels = pgTable(
     active: boolean('active').notNull().default(false),
     /** 1 is tried first. Set exactly when `active`. */
     priority: integer('priority'),
+    /** T-807: what the provider's list says. NULL for a model only the code knows. */
+    label: text('label'),
+    family: text('family'),
+    releasedAt: timestamp('released_at', { withTimezone: true }),
+    /** When the app first found it on a list (the "New" badge). */
+    foundAt: timestamp('found_at', { withTimezone: true }),
+    retiredAt: timestamp('retired_at', { withTimezone: true }),
+    /** A price a person typed, US cents per million tokens; both or neither. NULL keeps the screen asking. */
+    centsIn: integer('cents_in'),
+    centsOut: integer('cents_out'),
+    /** The model this one replaced by itself, and when. */
+    replacesModel: text('replaces_model'),
+    replacedAt: timestamp('replaced_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
   },
@@ -87,6 +102,10 @@ export const aiModels = pgTable(
     check('ai_models_priority_iff_active_check', sql`(${t.active} and ${t.priority} is not null and ${t.priority} >= 1) or (not ${t.active} and ${t.priority} is null)`),
     check('ai_models_note_check', sql`${t.lastTestNote} is null or char_length(${t.lastTestNote}) <= 300`),
     check('ai_models_latency_check', sql`${t.lastTestLatencyMs} is null or ${t.lastTestLatencyMs} >= 0`),
+    check('ai_models_label_check', sql`${t.label} is null or char_length(${t.label}) between 1 and 120`),
+    check('ai_models_family_check', sql`${t.family} is null or char_length(${t.family}) <= 40`),
+    check('ai_models_cents_check', sql`(${t.centsIn} is null and ${t.centsOut} is null) or (${t.centsIn} is not null and ${t.centsOut} is not null and ${t.centsIn} between 0 and 100000 and ${t.centsOut} between 0 and 100000)`),
+    check('ai_models_replaces_check', sql`${t.replacesModel} is null or char_length(${t.replacesModel}) <= 80`),
     // a model exists only while its provider has a key; removing a key removes its models first (the domain), so this restricts a stray delete
     foreignKey({ columns: [t.orgId, t.provider], foreignColumns: [aiProviderKeys.orgId, aiProviderKeys.provider], name: 'ai_models_provider_key_fk' }).onDelete('restrict'),
   ],
@@ -109,6 +128,8 @@ export const aiSettings = pgTable(
     pesosPerUsdHundredths: integer('pesos_per_usd_hundredths').notNull().default(5800),
     /** The share of the monthly cap, in percent, at which administrators are warned. */
     warnAtPercent: integer('warn_at_percent').notNull().default(80),
+    /** T-807: may the app replace a retired model by itself, once the new one passes its Test. */
+    autoReplace: boolean('auto_replace').notNull().default(true),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
     updatedBy: uuid('updated_by').references(() => persons.id, { onDelete: 'restrict' }),
   },
