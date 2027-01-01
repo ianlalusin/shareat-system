@@ -89,9 +89,9 @@ export function failureSentence(kind: AiErrorKind): string {
     case 'auth':
       return 'The provider refused the key. Check that it was copied whole and belongs to this provider.';
     case 'rate_limit':
-      return 'The provider says there are too many requests right now. Try again in a minute.';
+      return 'The provider refused for now: too many requests, or your account with this provider has no allowance for this model (some models need billing turned on). Try again in a minute.';
     case 'timeout':
-      return 'The provider did not answer in time. Try again.';
+      return 'The provider did not answer within 30 seconds. Try again. If it keeps happening, this model is too slow on your account right now.';
     case 'network':
       return 'The provider could not be reached from the server.';
     case 'server':
