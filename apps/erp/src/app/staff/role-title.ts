@@ -7,6 +7,13 @@ export function staffRoleTitle(role: string | null | undefined, primaryPosition:
   return 'No active role';
 }
 
+/** Every assigned position, primary first; "(primary)" only says something when there is more than one. */
+export function positionsLine(positions: readonly { name: string; isPrimary: boolean }[]): string {
+  if (positions.length === 0) return 'No position yet';
+  const ordered = [...positions].sort((x, y) => Number(y.isPrimary) - Number(x.isPrimary));
+  return ordered.map((p) => (p.isPrimary && ordered.length > 1 ? `${p.name} (primary)` : p.name)).join(', ');
+}
+
 interface HolderRow { id: string; displayName: string; role?: string | null; positions: { positionId: string }[] }
 
 /** Everyone assigned to a position, whatever their role; legacy non-staff holders carry an explanatory note. */

@@ -30,7 +30,7 @@ import { photoKinds } from '@/lib/photo-link';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { staffRoleTitle } from '../role-title';
+import { positionsLine, staffRoleTitle } from '../role-title';
 import { STAFF_END_RULES, STAFF_GOV_ID_RULES, STAFF_PIN_RULES, STAFF_RENAME_RULES, STAFF_SUSPEND_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, HelpTip, Input, SignalTip, SwitchField } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
@@ -77,7 +77,7 @@ export default async function EmploymentDetailPage({
   searchParams,
 }: {
   params: Promise<{ employmentId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; edit?: string }>;
 }) {
   const { employmentId } = await params;
   const sp = await withFlash(searchParams);
@@ -138,13 +138,13 @@ export default async function EmploymentDetailPage({
   const primaryId = detail.positions.find((p) => p.isPrimary)?.positionId;
   const typedName = typedFor(sp, STAFF_RENAME, employmentId, actor.personId);
   const typedPositions = typedFor(sp, STAFF_POSITIONS, employmentId, actor.personId);
-  // Every assigned position, primary first; "(primary)" only says something when there is more than one.
-  const ordered = [...detail.positions].sort((x, y) => Number(y.isPrimary) - Number(x.isPrimary));
-  const positionsText = ordered.map((p) => (p.isPrimary && ordered.length > 1 ? `${p.name} (primary)` : p.name)).join(', ');
   const editPositions = !isEnded && canPositions && (roleOnly ? detail.positions.length > 0 : true);
-  const rest = [detail.storeName, capital(detail.employment.employmentStatus), `Started ${formatBusinessDayLong(detail.employment.startedOn)}`]
-    .map((t) => ` · ${t}`)
-    .join('');
+  const summary = [
+    roleOnly ? staffRoleTitle(detail.role, null) : positionsLine(detail.positions),
+    detail.storeName,
+    capital(detail.employment.employmentStatus),
+    `Started ${formatBusinessDayLong(detail.employment.startedOn)}`,
+  ].join(' · ');
 
   const account = ACCOUNT_BADGE[detail.accountStatus];
   const statePills = (
@@ -242,14 +242,13 @@ export default async function EmploymentDetailPage({
                 autoSave={{ action: setStaffPhotoAction, remove: canRemovePhoto ? removeStaffPhotoAction : undefined, values: { employmentId } }}
               />
             )}
-            <div className="min-w-0">
+            <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-semibold">{detail.personName}</h1>
                 {!isEnded && detail.canRename && may['staff/actions.ts:renamePersonAction'] && (
                   <FormModal
                     trigger="Edit name"
-                    triggerVariant="ghost"
-                    triggerClassName="-my-2 h-11 w-11 min-h-11 min-w-11 !bg-transparent !text-muted hover:!bg-canvas hover:!text-ink"
+                    triggerVariant="secondary"
                     title="Edit name"
                     size="md"
                     defaultOpen={typedName !== null}
@@ -281,22 +280,15 @@ export default async function EmploymentDetailPage({
                 )}
                 {statePills}
               </div>
-              <div className="flex flex-wrap items-center gap-x-1 text-sm text-neutral-500 dark:text-neutral-400">
-                {roleOnly ? (
-                  <span>{staffRoleTitle(detail.role, null)}</span>
-                ) : detail.positions.length === 0 ? (
-                  <span className="text-muted">No position yet</span>
-                ) : (
-                  <span>{positionsText}</span>
-                )}
+              <div className="flex flex-col items-start gap-2 text-sm text-neutral-500 dark:text-neutral-400 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
+                <span className="min-w-0 break-words">{summary}</span>
                 {editPositions && (
                   <FormModal
                     trigger="Edit positions"
-                    triggerVariant="ghost"
-                    triggerClassName="-my-2 h-11 w-11 min-h-11 min-w-11 !bg-transparent !text-muted hover:!bg-canvas hover:!text-ink"
+                    triggerVariant="secondary"
                     title="Edit positions"
                     size="md"
-                    defaultOpen={!roleOnly && typedPositions !== null}
+                    defaultOpen={sp.edit === 'positions' || (!roleOnly && typedPositions !== null)}
                   >
                     {roleOnly ? (
                       <div className="space-y-3 text-sm">
@@ -332,7 +324,6 @@ export default async function EmploymentDetailPage({
                     )}
                   </FormModal>
                 )}
-                <span>{rest}</span>
               </div>
               <p className="text-xs text-muted">Staff code {detail.employment.staffCode}</p>
             </div>
