@@ -48,7 +48,7 @@ describe('T-640 the AI package is the only door to a model', () => {
   });
 
   it('the privacy guard sits in front of both callers: the real call and the Test call both run through `guarded` [kills: a path that skips the guard]', () => {
-    for (const f of ['packages/domain/src/ai/call.ts', 'packages/domain/src/ai/test-model.ts']) {
+    for (const f of ['packages/domain/src/ai/call.ts', 'packages/domain/src/ai/test-run.ts']) {
       const text = readFileSync(join(ROOT, f), 'utf8');
       const at = text.indexOf('guarded(');
       const call = text.indexOf('.chat(');
