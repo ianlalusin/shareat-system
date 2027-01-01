@@ -310,7 +310,9 @@ function NotInUse({ view }: { view: AiHubView }) {
             header: 'Last test',
             cell: (m) => (
               <div className="space-y-2">
-                <TestBadge test={m.test} toolCalling={m.toolCalling} />
+                <div className="whitespace-nowrap">
+                  <TestBadge test={m.test} toolCalling={m.toolCalling} />
+                </div>
                 {m.testNote && (
                   <p className="text-sm">
                     {m.testNote}

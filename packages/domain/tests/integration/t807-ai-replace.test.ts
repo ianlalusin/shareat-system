@@ -290,3 +290,30 @@ describe('T-807 what the screen and the Home tile are told', () => {
     expect(await count()).toBe(1);
   });
 });
+
+describe('T-807 replacement edges', () => {
+  it('Check now with the cap reached still stores the list, and swaps nothing [kills: the whole check refused because one test could not be paid for]', async () => {
+    const n = net();
+    const f = await ready('capped', n);
+    await asOrg(f.orgId, (tx) => saveAiSettings(tx, f.sup, { enabled: '1', monthlyCapPesos: '0', dailyLimitPerPerson: '30', pesosPerUsd: '58', warnAtPercent: '80' }));
+    retire(n);
+    const r = await checkModelsNow(runnerFor(f.orgId), f.sup, deps(n));
+    expect(r).toMatchObject({ found: 2, swaps: [], failed: [] });
+    expect(await active(f.orgId)).toEqual([OLD]);
+  });
+
+  it('when the newer model is already on, the retired one is only switched off, with no Test call [kills: a second place for one model]', async () => {
+    const n = net();
+    const f = await ready('already', n);
+    n.ids = [OLD, NEW];
+    await checkModelsNow(runnerFor(f.orgId), f.sup, deps(n));
+    await testAiModel(runnerFor(f.orgId), f.sup, { provider: 'anthropic', model: NEW }, deps(n));
+    await asOrg(f.orgId, (tx) => activateAiModel(tx, f.sup, { provider: 'anthropic', model: NEW }));
+    n.asked.length = 0;
+    n.ids = [NEW];
+    await checkModelsNow(runnerFor(f.orgId), f.sup, deps(n));
+    expect(n.asked).toEqual([]);
+    expect((await models(f.orgId)).filter((m) => m.active).map((m) => [m.model, m.priority, m.replaces_model])).toEqual([[NEW, 1, null]]);
+    expect(await replaced(f.orgId)).toHaveLength(1);
+  });
+});

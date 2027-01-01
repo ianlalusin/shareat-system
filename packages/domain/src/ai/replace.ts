@@ -5,7 +5,7 @@
 import { aiHubRepo, auditLogRepo, socialRepo, type Tx } from '@shareat/db';
 import { catalogueModel, type AiProvider } from '@shareat/ai';
 import { assertUnderCap, openKey } from './engine';
-import { bareRow, priceOf } from './price';
+import { priceOf } from './price';
 import { settingsOrDefaults, type HubDeps, type TxRunner } from './shared';
 import { recordTestRun, runTestCall } from './test-run';
 
@@ -55,7 +55,7 @@ export async function replaceRetiredModel(run: TxRunner, orgId: string, provider
     assertUnderCap(settings, await aiHubRepo.spendThisMonthMicro(tx, orgId));
     const key = await openKey(tx, orgId, provider, deps);
     if (!key) return null;
-    return { pick, settings, key, price: priceOf({ ...pick, replacesModel: old.model }, rows.length ? rows : [bareRow(provider, old.model)]) };
+    return { pick, settings, key, price: priceOf({ ...pick, replacesModel: old.model }, rows) };
   });
   if (!plan) return null;
 

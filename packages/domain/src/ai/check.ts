@@ -48,8 +48,13 @@ async function checkProvider(run: TxRunner, orgId: string, provider: AiProvider,
   const retired = await run(async (tx) => (await aiHubRepo.listActiveModels(tx, orgId)).filter((m) => m.provider === provider && m.retiredAt).map((m) => m.model));
   const swaps: Swap[] = [];
   for (const model of retired) {
-    const swap = await replaceRetiredModel(run, orgId, provider, model, deps);
-    if (swap) swaps.push(swap);
+    // a Test that cannot run (the cap is reached) leaves the old model in place; the card says so, and the rest of the check stands
+    try {
+      const swap = await replaceRetiredModel(run, orgId, provider, model, deps);
+      if (swap) swaps.push(swap);
+    } catch (e) {
+      logger.warn({ provider, error: e instanceof Error ? e.name : 'unknown' }, 'ai hub: a retired model was not replaced');
+    }
   }
   return { found: found.length, swaps, failed: null };
 }
