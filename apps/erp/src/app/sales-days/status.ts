@@ -42,13 +42,14 @@ function storeLine(s: StoreStatus, carry: string): StatusLine | null {
   if (s.toVerify > 0) {
     return {
       name: s.name,
-      text: [`${days(s.toVerify)} to verify`, ...rest].join(', '),
+      text: `${days(s.toVerify)} to verify`,
       href: `/sales-days?status=unverified&store=${s.id}`,
       ...(s.oldest && dayHref ? { more: { text: `oldest ${shortDay(s.oldest.date)}`, href: dayHref } } : {}),
+      ...(rest.length > 0 ? { tail: rest.join(', ') } : {}),
     };
   }
   // A typed or POS-receipt day is not in that count; it must still be named.
-  if (s.oldest) return { name: s.name, text: [`${shortDay(s.oldest.date)} is not verified`, ...rest].join(', '), href: dayHref };
+  if (s.oldest) return { name: s.name, text: `${shortDay(s.oldest.date)} is not verified`, href: dayHref, ...(rest.length > 0 ? { tail: rest.join(', ') } : {}) };
   return rest.length > 0 ? { name: s.name, text: rest.join(', ') } : null;
 }
 
@@ -62,7 +63,7 @@ export function salesDayStatus({ stores, onePicked, importLine, importShort, car
 
   const only = onePicked ? lines[0] : undefined;
   const summary = only
-    ? [`${only.name}: ${only.text}`, ...(only.more ? [only.more.text] : [])].join(', ')
+    ? [`${only.name}: ${only.text}`, ...(only.more ? [only.more.text] : []), ...(only.tail ? [only.tail] : [])].join(', ')
     : total > 0
       ? `${days(total)} to verify at ${storeCount(counted.length)}`
       : uncounted > 0

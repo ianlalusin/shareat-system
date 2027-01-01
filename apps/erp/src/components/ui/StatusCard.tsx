@@ -16,6 +16,8 @@ export interface StatusLine {
   readonly href?: string;
   /** A second link after the text, e.g. the oldest day. */
   readonly more?: StatusLink;
+  /** Plain words after the links. */
+  readonly tail?: string;
 }
 
 export interface StatusCardData {
@@ -59,6 +61,7 @@ export function StatusCard({ summary, short, lines }: StatusCardData) {
         type="button"
         aria-expanded={open}
         aria-controls={id}
+        data-erp-size="free"
         onClick={() => setOpen((o) => !o)}
         className="flex h-11 w-full min-w-0 items-center gap-2 rounded-md bg-ink px-4 text-left text-sm font-medium text-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
       >
@@ -76,13 +79,14 @@ export function StatusCard({ summary, short, lines }: StatusCardData) {
         {lines.map((line, i) => (
           <li key={i} className="py-2">
             {line.name ? <strong className="font-semibold">{line.name}: </strong> : null}
-            {line.href ? <a href={line.href} className="underline">{line.text}</a> : line.text}
+            {line.href ? <a href={line.href} className="inline-flex min-h-6 items-center underline">{line.text}</a> : line.text}
             {line.more ? (
               <>
                 {', '}
-                <a href={line.more.href} className="underline">{line.more.text}</a>
+                <a href={line.more.href} className="inline-flex min-h-6 items-center underline">{line.more.text}</a>
               </>
             ) : null}
+            {line.tail ? `, ${line.tail}` : null}
           </li>
         ))}
       </ul>

@@ -18,7 +18,7 @@
     },
     "menu": {
       "off": 0,
-      "hairline": 55
+      "hairline": 54
     },
     "daily": {
       "off": 0,
@@ -30,7 +30,7 @@
     },
     "inventory": {
       "off": 0,
-      "hairline": 100
+      "hairline": 97
     },
     "money": {
       "off": 0,
@@ -38,7 +38,7 @@
     },
     "trade": {
       "off": 0,
-      "hairline": 29
+      "hairline": 26
     },
     "setup": {
       "off": 0,

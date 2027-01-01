@@ -13,9 +13,6 @@
     "app/attendance/lane/page.tsx": [
       16
     ],
-    "app/budgets/page.tsx": [
-      20
-    ],
     "app/commissary/orders/page.tsx": [
       16,
       20,
@@ -33,7 +30,6 @@
       20
     ],
     "app/expenses/new/page.tsx": [
-      20,
       20
     ],
     "app/expenses/recurring/page.tsx": [
@@ -65,7 +61,6 @@
       20
     ],
     "app/payroll/separations/page.tsx": [
-      20,
       20
     ],
     "app/prepaid/[id]/page.tsx": [
@@ -145,9 +140,6 @@
     "app/payroll/separations/page.tsx": [
       "intrinsic checkbox/radio box, independent of font size — not resolvable from source (Ian’s ruling, §6.1)"
     ],
-    "app/sales-days/page.tsx": [
-      "ancestry truncated — no font size resolvable"
-    ],
     "app/settings/sales-channels/page.tsx": [
       "intrinsic checkbox/radio box, independent of font size — not resolvable from source (Ian’s ruling, §6.1)"
     ],
@@ -207,8 +199,8 @@
     ]
   },
   "_totals": {
-    "fail": 41,
-    "unresolved": 39,
-    "total": 2123
+    "fail": 38,
+    "unresolved": 38,
+    "total": 2125
   }
 }

@@ -102,7 +102,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
         <PageTitle note={<>
           What a store may spend per category, per period. <strong>A cap only warns; it never
           blocks.</strong> The warning shows on{' '}
-          <Link href="/expenses/new" className="underline underline-offset-2">
+          <Link href="/expenses/new" className="inline-flex min-h-6 items-center underline underline-offset-2">
             new expense
           </Link>{' '}
           while someone is deciding.

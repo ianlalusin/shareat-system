@@ -45,8 +45,10 @@ describe('must-see banner text stays visible', () => {
       'Deciding what happened lifts the block. Choosing Audit only does not — it records that somebody looked and chose to wait, which is a decision to wait, not a resolution.',
     );
   });
+  // T-802: the list's yellow banner became the store's line in the status card; the block is still said on the day itself.
   it('sales-days: the newer-day block', () => {
-    visible('sales-days', 'A newer day cannot be created for that store until it is done (admins excepted).');
+    visible('sales-days/[id]', 'no newer day can be created for this store meanwhile.');
+    expect(readFileSync(resolve(app, 'sales-days/page.tsx'), 'utf8')).not.toContain('revenue is not counted yet');
   });
   it('prepaid: "Show only these" keeps the 44px tap target', () => {
     const src = readFileSync(resolve(app, 'prepaid/page.tsx'), 'utf8');

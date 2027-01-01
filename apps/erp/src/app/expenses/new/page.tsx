@@ -107,7 +107,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
         <PageTitle note={<>
           Pick the store, then the supplier invoice. This saves as a <strong>draft</strong>; it posts when the invoice
           is verified, or when you approve it. No invoice yet?{' '}
-          <a href="/ap" className="underline">Log one first</a>. Changing the store starts the form over.
+          <a href="/ap" className="inline-flex min-h-6 items-center underline">Log one first</a>. Changing the store starts the form over.
         </>}>
           New expense
         </PageTitle>

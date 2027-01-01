@@ -85,7 +85,7 @@ export default async function SeparationsPage({
       <div>
         <PageTitle note={<>
           Final wages are a regular pay run that ends on the last day worked. Use{' '}
-          <a href="/payroll" className="underline">Payroll</a> for that. This screen works out the pro-rated 13th month and
+          <a href="/payroll" className="inline-flex min-h-6 items-center underline">Payroll</a> for that. This screen works out the pro-rated 13th month and
           holds the payout until clearance is confirmed.{' '}
           <b>Separation pay is your decision.</b> The amount below is never filled in for you, because the law owes it only
           for certain causes.

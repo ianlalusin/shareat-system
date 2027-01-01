@@ -530,7 +530,7 @@ export default async function SalesDayDetailPage({
                       <label htmlFor={`channel_${c.id}`} className="min-w-0 max-md:basis-full md:basis-40">
                         {c.name}
                       </label>
-                      {amountBox(c, 'min-w-0 flex-1 md:flex-initial md:basis-48')}
+                      {amountBox(c, 'min-w-0 flex-initial basis-32 md:basis-48')}
                       {noSalesSwitch(c)}
                       {i === platformChannels.length - 1 ? <SubmitButton variant="primary">Save</SubmitButton> : null}
                     </div>
