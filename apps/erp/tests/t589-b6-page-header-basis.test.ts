@@ -29,7 +29,8 @@ describe('T-589 B6 - page header basis', () => {
     );
     // T-652: with actions the row is the STICKY title + buttons row (the description sits under it); it still wraps, and the title still has a basis.
     const row = /<div class="([^"]*)" data-sticky-header/.exec(html)?.[1] ?? '';
-    const title = /<h1 [^>]*class="([^"]*)"/.exec(html)?.[1] ?? '';
+    // T-802: the title's place in the row is the block holding the h1 and its circle.
+    const title = /<div class="([^"]*)"><h1 /.exec(html)?.[1] ?? '';
     expect(row).toContain('flex-wrap');
     expect(title).toContain('min-w-0');
     expect(title).toContain('flex-1');
@@ -37,7 +38,7 @@ describe('T-589 B6 - page header basis', () => {
     // without actions the original row (basis-[16rem] title block) is unchanged
     const plain = renderToStaticMarkup(createElement(PageHeader, { title: 'Accounts payable', description: 'd' }));
     expect(/^<div class="([^"]*)"/.exec(plain)?.[1] ?? '').toContain('flex-wrap');
-    expect(/<div class="([^"]*)"><h1/.exec(plain)?.[1] ?? '').toContain('basis-[16rem]');
+    expect(/<div class="([^"]*)"><div class="flex min-w-0 items-center"><h1 /.exec(plain)?.[1] ?? '').toContain('basis-[16rem]');
   });
 
   it('no page.tsx hand-writes a basis-less `min-w-0 flex-1` title block around its <h1', () => {

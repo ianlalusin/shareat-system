@@ -9,7 +9,7 @@ import { ReportFilters } from '@/components/reports/ReportFilters';
 import { CsvExportLink } from '@/components/reports/CsvExportLink';
 import { CashFlowTable, CashFlowReconciliationIndicator } from '@/components/reports/CashFlowTable';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 
 export const metadata = { title: 'Cash Flow — Shareat System' };
 
@@ -69,11 +69,12 @@ export default async function CashFlowPage({
   return (
     <Page density="wide">
       <div>
-        <h1 className="text-2xl font-semibold">Cash Flow</h1>
-        <PageDescription>
+        <PageTitle note={<>
           How cash moved: profit, adjusted for items that did not use cash and for changes in what
           is owed. Checked against the actual change in cash balances.
-        </PageDescription>
+        </>}>
+          Cash Flow
+        </PageTitle>
       </div>
 
       <ReportFilters

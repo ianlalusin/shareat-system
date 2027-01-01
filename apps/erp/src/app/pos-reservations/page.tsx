@@ -5,7 +5,7 @@ import { listReservationsForOffice } from '@shareat/domain';
 import { peso } from '../../lib/format';
 import { withOrgPrincipal } from '../expenses/lib';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { Banner, NumTd, Table, Td, Th } from '@/components/ui';
 
 export const metadata = { title: 'POS reservations — Shareat System' };
@@ -24,8 +24,11 @@ export default async function PosReservationsPage({ searchParams }: { searchPara
   return (
     <Page density="table">
       <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">POS reservations</h1>
-        <PageDescription>Tables held for customers and the deposits held for them, per store. Read-only: reservations are taken, seated and settled on the POS tablet.</PageDescription>
+        <PageTitle note={<>
+          Tables held for customers and the deposits held for them, per store. Read-only: reservations are taken, seated and settled on the POS tablet.
+        </>}>
+          POS reservations
+        </PageTitle>
       </header>
       {rows.length === 0 ? <Banner tone="info">No reservations in the last 30 days or coming up.</Banner> : null}
       {rows.length > 0 ? (

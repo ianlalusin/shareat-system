@@ -9,6 +9,7 @@ import { cashAccountsFor, payrollStoresFor, payoutsFor, peso, preview, runsFor }
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { withFlash } from '@/lib/flash';
 import { CheckedForm } from '@/components/forms';
 import { PAYROLL_VOID_RULES } from '@shareat/domain/field-rules';
@@ -81,12 +82,12 @@ export default async function ThirteenthMonthPage({
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">13th-month pay</h1>
+        <PageTitle note="Total basic pay each person earned in the year, divided by 12, from the payroll already posted. Anyone with no posted basic pay for the year is left out.">
+          13th-month pay
+        </PageTitle>
         <PageDescription>
-          Total basic pay each person earned in <b>{year}</b>, divided by 12, from the payroll already posted.
-          Anyone with no posted basic pay for the year is left out.{' '}
-          <b>The 2026 figures are not final here</b>, because this system only started in October 2026. Work out
-          the real 2026 payout outside the system.
+          Year <b>{year}</b>. <b>The 2026 figures are not final here</b>, because this system only started in October 2026. Work out the
+          real 2026 payout outside the system.
         </PageDescription>
       </div>
 

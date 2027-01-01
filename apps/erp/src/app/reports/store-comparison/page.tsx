@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/reports/EmptyState';
 import { CsvExportLink } from '@/components/reports/CsvExportLink';
 import { StoreComparisonTable, type StoreComparisonColumn } from '@/components/reports/StoreComparisonTable';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { FilterRow } from '@/components/FilterRow';
 import { Checkbox, Input } from '@/components/ui';
 
@@ -86,11 +86,12 @@ export default async function StoreComparisonPage({
   return (
     <Page density="wide">
       <div>
-        <h1 className="text-2xl font-semibold">Store Comparison</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Each store's income statement side by side, with the same figures as the single-store
           Income Statement.
-        </PageDescription>
+        </>}>
+          Store Comparison
+        </PageTitle>
       </div>
 
       <FilterRow action="/reports/store-comparison" submitLabel="Apply">

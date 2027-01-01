@@ -21,7 +21,7 @@ import { heldStoreIdsOrAll } from '@/lib/held-stores';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { withFlash } from '@/lib/flash';
 import { typedFor, type TypedView } from '@/lib/keep-typing';
 import { BUDGET_CAP_EDIT } from './typed-forms';
@@ -99,15 +99,16 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Budgets</h1>
-        <PageDescription>
+        <PageTitle note={<>
           What a store may spend per category, per period. <strong>A cap only warns; it never
           blocks.</strong> The warning shows on{' '}
-          <Link href="/expenses/new" className="underline underline-offset-2">
+          <Link href="/expenses/new" className="inline-flex min-h-6 items-center underline underline-offset-2">
             new expense
           </Link>{' '}
           while someone is deciding.
-        </PageDescription>
+        </>}>
+          Budgets
+        </PageTitle>
       </div>
 
       {/* The error keeps its "Refused:" lead; warning and notice go through FlashBanner. */}

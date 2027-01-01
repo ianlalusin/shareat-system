@@ -14,7 +14,7 @@ import {
   type SalesPeriodRow,
 } from '@/components/reports/SalesRollupTable';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { FilterRow } from '@/components/FilterRow';
 import { Input, Select } from '@/components/ui';
 
@@ -73,11 +73,12 @@ export default async function SalesRollupPage({
   return (
     <Page density="wide">
       <div>
-        <h1 className="text-2xl font-semibold">Sales Rollup</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Sales from verified days, by period, channel and payment mode. Each of the three totals is
           checked against the other two.
-        </PageDescription>
+        </>}>
+          Sales Rollup
+        </PageTitle>
       </div>
 
       <FilterRow action="/reports/sales-rollup" submitLabel="Apply">

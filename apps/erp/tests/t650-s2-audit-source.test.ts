@@ -31,7 +31,7 @@ describe('T-650 audit item 5 - the three Cookbook pages use the sticky <PageHead
     it(`${f}: title, description and top buttons live in <PageHeader title description actions>, no own h1`, () => {
       const src = read(f);
       expect(src).toMatch(/<PageHeader\s[^]*title=/);
-      expect(src).toMatch(/description=/);
+      expect(src).toMatch(/(description|live)=/);
       expect(src).toMatch(/actions=\{/);
       expect(src).not.toContain('<h1');
       expect(src).not.toContain('PageDescription');

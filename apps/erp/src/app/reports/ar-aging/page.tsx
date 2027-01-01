@@ -8,7 +8,7 @@ import { ArAgingTable, ArAgingReconciliationIndicator, type ArAgingTableRow } fr
 import { PlatformAgingSection } from '@/components/reports/PlatformAgingSection';
 import { CsvExportLink } from '@/components/reports/CsvExportLink';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 
 export const metadata = { title: 'AR Aging — Shareat System' };
 
@@ -68,11 +68,12 @@ export default async function ArAgingPage({
   return (
     <Page density="wide">
       <div>
-        <h1 className="text-2xl font-semibold">AR Aging</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Every unpaid customer balance, grouped by how overdue it is. The total is checked against
           what the books say customers owe.
-        </PageDescription>
+        </>}>
+          AR Aging
+        </PageTitle>
       </div>
 
       <AgingFilters

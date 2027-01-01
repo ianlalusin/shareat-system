@@ -97,9 +97,9 @@ describe('R3 — className is spacing-only and lands on the <p> — STATIC', () 
 // =================================================================================================
 
 describe('R4 — PageHeader renders through PageDescription, text column is flex-1 — STATIC', () => {
-  it('renderToStaticMarkup(<PageHeader title="T" description="D" />) contains line-clamp-3 and a flex-1 text column — was red today: a plain <p>, no flex-1', async () => {
+  it('renderToStaticMarkup(<PageHeader title="T" description="D" />) contains line-clamp-3 and a flex-1 text column (T-802: the clamped paragraph is the record-data `live` line)', async () => {
     const { PageHeader } = await import('../src/components/shell/Page');
-    const html = renderToStaticMarkup(createElement(PageHeader, { title: 'T', description: 'D' }));
+    const html = renderToStaticMarkup(createElement(PageHeader, { title: 'T', live: 'D' }));
     expect(html).toContain('line-clamp-3');
     // The text column is the div wrapping <h1>+description; item 7 makes it `min-w-0 flex-1`.
     const textColumnMatch = html.match(/<div[^>]*min-w-0[^>]*>/);

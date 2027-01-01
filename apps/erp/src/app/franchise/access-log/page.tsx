@@ -4,7 +4,7 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { withActorPrincipal } from '../../expenses/lib';
 import { FILTER_CHIP, FILTER_CHIP_ON } from '@/components/action-link';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { NumTd, Table, Td, Th, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Who looked at our data — Shareat System' };
@@ -31,11 +31,12 @@ export default async function FranchiseAccessLogPage({ searchParams }: { searchP
   return (
     <Page density="table" className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Who looked at our data</h1>
-        <PageDescription className="mt-1">
+        <PageTitle note={<>
           Every time the company that licenses your franchise looks at your sales or stock, or signs in or approves something with a PIN inside your system, it is listed
           here with who it was, when, and the reason they gave. Newest first.
-        </PageDescription>
+        </>}>
+          Who looked at our data
+        </PageTitle>
       </div>
       <p className="flex flex-wrap gap-2 text-sm">
         <a href="/franchise/access-log" aria-current={what ? undefined : 'page'} className={what ? FILTER_CHIP : FILTER_CHIP_ON}>

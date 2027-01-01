@@ -5,7 +5,7 @@ import type { PreflightItem } from '@shareat/domain';
 import { requirePageAccess } from '../../../../../lib/page-access';
 import { posPreflightFor, posSoakChecksFor, storeDetail } from '../../lib';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { Badge, Banner } from '@/components/ui';
 
 export const metadata = { title: 'POS pre-flight — Shareat System' };
@@ -52,8 +52,11 @@ export default async function PosPreflightPage({ params }: { params: Promise<{ i
         <Link data-screen-return href={`/admin/stores/${id}`} className="inline-flex min-h-11 items-center text-sm underline underline-offset-2">
           {store.code} — {store.name}
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold">POS pre-flight</h1>
-        <PageDescription>What this store still needs before it is switched on for the new POS.</PageDescription>
+        <PageTitle className="mt-2" note={<>
+          What this store still needs before it is switched on for the new POS.
+        </>}>
+          POS pre-flight
+        </PageTitle>
       </div>
 
       {result.blocking.length === 0 ? (

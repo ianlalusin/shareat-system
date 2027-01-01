@@ -3,7 +3,7 @@ import { POS_EXPORT_MAX_DAYS } from '@shareat/domain';
 import { reportScope } from '../lib';
 import { PickOneStore } from '@/lib/page-access';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { FilterRow } from '@/components/FilterRow';
 import { Input } from '@/components/ui';
 
@@ -48,10 +48,11 @@ export default async function PosDataPage({ searchParams }: { searchParams: Prom
   return (
     <Page density="wide">
       <div>
-        <h1 className="text-2xl font-semibold">POS data download</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Download every POS record for one store and date range. You get one file per list, and each opens in Excel. Close the day before downloading, so every receipt falls on its own day.
-        </PageDescription>
+        </>}>
+          POS data download
+        </PageTitle>
       </div>
 
       <FilterRow action="/reports/pos-data" submitLabel="Apply">

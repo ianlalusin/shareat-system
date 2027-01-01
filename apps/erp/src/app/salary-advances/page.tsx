@@ -8,6 +8,7 @@ import { withFlash } from '@/lib/flash';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { Badge, Banner, Checkbox, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, FormModal, Input, RowAction, Select, type DataColumn } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { SALARY_ADVANCE_POLICY_RULES, SALARY_ADVANCE_RECORD_RULES, SALARY_ADVANCE_REPAY_RULES, SALARY_ADVANCE_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -99,10 +100,10 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Salary advances</h1>
-        <PageDescription>
-          Cash handed to a colleague against their pay at {store.name}. Record it as you hand it over: there is no approval step. It is taken back from their pay, and the manager decides how much on payday.
-        </PageDescription>
+        <PageTitle note="Cash handed to a colleague against their pay. Record it as you hand it over: there is no approval step. It is taken back from their pay, and the manager decides how much on payday.">
+          Salary advances
+        </PageTitle>
+        <PageDescription>At {store.name}.</PageDescription>
       </div>
 
       <FlashBanner flash={sp} />

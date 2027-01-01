@@ -10,6 +10,7 @@ import { CheckedForm, FieldCheck } from '@/components/forms';
 import { SALES_DAY_CREATE_RULES, SALES_DAY_IMPORT_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
 import { FlashBanner, Input } from '@/components/ui';
@@ -66,20 +67,18 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
         >
           All sales days
         </a>
-        <h1 className="mt-1 text-2xl font-semibold">New sales day</h1>
-        <PageDescription>
-          {link ? (
+        <PageTitle
+          className="mt-1"
+          note={
             <>
-              This store&apos;s sales come from POS. <strong>Nothing posts to the ledger until the imported day is
-              verified.</strong> Verifying is what counts the revenue.
+              <strong>Nothing posts to the ledger until {link ? 'the imported day' : 'it'} is verified.</strong> Verifying is what counts the
+              revenue.
             </>
-          ) : (
-            <>
-              Saved as a draft. <strong>Nothing posts to the ledger until it is verified.</strong> Verifying
-              is what counts the revenue.
-            </>
-          )}
-        </PageDescription>
+          }
+        >
+          New sales day
+        </PageTitle>
+        <PageDescription>{link ? <>This store&apos;s sales come from POS.</> : 'Saved as a draft.'}</PageDescription>
       </div>
 
       <FlashBanner flash={sp} fieldLabels={{ store: 'Store' }} />

@@ -1,7 +1,7 @@
 import { listSalaryAdvanceHistory, type AdvanceHistoryRow } from '@shareat/domain';
 import { requirePageAccess } from '@/lib/page-access';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { Badge, DataTable, type DataColumn } from '@/components/ui';
 import { peso, withOrgPrincipal } from '../lib';
 
@@ -27,8 +27,11 @@ export default async function MySalaryAdvancesPage() {
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">My salary advances</h1>
-        <PageDescription>The cash advances you were given, what you paid back, and what was taken from your pay. Only you can see this list.</PageDescription>
+        <PageTitle note={<>
+          The cash advances you were given, what you paid back, and what was taken from your pay. Only you can see this list.
+        </>}>
+          My salary advances
+        </PageTitle>
       </div>
       <p className="text-sm" data-my-advances-owed>
         Still owed on advances: <strong>{peso(Number(history.owed))}</strong>

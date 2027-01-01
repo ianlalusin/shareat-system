@@ -5,7 +5,7 @@ import { reportScope, runReport } from '../lib';
 import { EmptyState } from '@/components/reports/EmptyState';
 import { JournalLinesTable, type JournalLineRow } from '@/components/reports/JournalLinesTable';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { FilterRow } from '@/components/FilterRow';
 import { Input } from '@/components/ui';
 import { readQ } from '@/lib/search';
@@ -94,12 +94,11 @@ export default async function JournalLinesPage({
   return (
     <Page density="wide">
       <div>
-        <h1 className="text-2xl font-semibold">
-          Journal Lines{sp.code ? ` — ${sp.code}` : ''} {sp.name ?? ''}
-        </h1>
-        <PageDescription>
+        <PageTitle note={<>
           Every entry posted to this account in the dates below, behind a line on a report.
-        </PageDescription>
+        </>}>
+          Journal Lines{sp.code ? ` — ${sp.code}` : ''} {sp.name ?? ''}
+        </PageTitle>
       </div>
 
       <p className="text-sm text-neutral-600 dark:text-neutral-400">

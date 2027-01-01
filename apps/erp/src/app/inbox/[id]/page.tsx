@@ -39,7 +39,7 @@ export default async function ConversationPage({ params, searchParams }: { param
       density="table"
       className="space-y-4"
       title={customerLabel(head.displayName, head.externalUserId)}
-      description={
+      live={
         <>
           {head.pageName} · {head.storeName} <Badge tone={view.windowOpen ? 'success' : 'closed'} label={windowLabel(view.windowOpen, view.msLeft)} />
         </>

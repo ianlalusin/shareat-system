@@ -27,7 +27,7 @@ export default async function ChecklistSettingsPage({ searchParams }: { searchPa
     <Page density="table">
       <PageHeader
         title="Checklist settings"
-        description={stores.find((s) => s.id === storeId)?.name}
+        live={stores.find((s) => s.id === storeId)?.name}
         actions={<Link href={`/checklists?store=${storeId}`} className={NAV_LINK}>Today</Link>}
       />
       <ChecklistEditor

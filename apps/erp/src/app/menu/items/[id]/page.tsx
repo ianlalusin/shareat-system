@@ -97,7 +97,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
 
   return (
     <Page view="detail" sectioned density="table" className="space-y-4">
-      <PageHeader title={item.name} description={<>
+      <PageHeader title={item.name} live={<>
             {`${TYPE_LABEL[item.itemType] ?? item.itemType}${item.itemType === 'a_la_carte' ? ` in ${data.category?.name ?? 'no category'}` : ''}. ${item.description ?? ''}`}
           </>} actions={
         <div className="flex flex-wrap items-center gap-4 text-sm">

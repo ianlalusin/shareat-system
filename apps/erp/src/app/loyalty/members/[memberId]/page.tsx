@@ -60,7 +60,7 @@ export default async function LoyaltyMemberPage({ params, searchParams }: { para
       view="detail"
       sectioned
       title={member.name}
-      description={
+      live={
         <>
           {member.phone}. {member.balance.toLocaleString('en-PH')} points, {member.held.toLocaleString('en-PH')} held for a code.{' '}
           <a className={NAV_LINK} href="/loyalty/members">

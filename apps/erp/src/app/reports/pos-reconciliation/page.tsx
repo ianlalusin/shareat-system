@@ -6,7 +6,7 @@ import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { PosReconciliationCard } from '@/components/reports/PosReconciliationCard';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { FilterRow } from '@/components/FilterRow';
 import { withFlash } from '@/lib/flash';
 import { PickOneStore } from '@/lib/page-access';
@@ -60,11 +60,12 @@ export default async function PosReconciliationPage({
   return (
     <Page density="wide">
       <div>
-        <h1 className="text-2xl font-semibold">POS Reconciliation</h1>
-        <PageDescription>
+        <PageTitle note={<>
           What POS reported for the day, next to this system&apos;s own sales record. Where it is
           offered, Check POS again takes a fresh reading.
-        </PageDescription>
+        </>}>
+          POS Reconciliation
+        </PageTitle>
       </div>
 
       {/* DEF-604: a refused recheck comes back to this page; its sentence arrives in the flash. */}

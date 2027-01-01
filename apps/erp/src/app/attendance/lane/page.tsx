@@ -8,7 +8,7 @@ import { LANE_HEALTH } from '@shareat/domain';
 import { discardEventAction, retryEventAction } from './actions';
 import { ago, loadHealth, loadQuarantine, rawJson, when } from './lib';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
@@ -77,11 +77,12 @@ export default async function LanePage({
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Failed clock punches</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Whether the clock terminals are sending their punches to us, and which punches did not go
           through. Nothing is lost: every one can be recovered.
-        </PageDescription>
+        </>}>
+          Failed clock punches
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

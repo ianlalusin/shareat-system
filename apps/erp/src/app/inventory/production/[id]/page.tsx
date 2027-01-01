@@ -57,7 +57,7 @@ export default async function ProductionRecordPage({
 
   return (
     <Page view="detail" sectioned density="table">
-      <PageHeader title={KIND_LABEL[record.kind] ?? record.kind} description={<>
+      <PageHeader title={KIND_LABEL[record.kind] ?? record.kind} live={<>
             {formatBusinessDayLong(record.producedOn)} · {locationName} · revision {record.revision} ·{' '}
             <span className="font-medium">{statusLabel(record.status)}</span>
           </>} actions={
