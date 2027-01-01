@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 const PRINT_CSS = `@media print {
   @page { size: A4; margin: 8mm; }
   body:has(.voucher-print-root) *:not(:has(.voucher-print-root)):not(.voucher-print-root):not(.voucher-print-root *) { display: none !important; }
-  html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
+  html, body { background: white !important; margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
 }`;
 
 /**
