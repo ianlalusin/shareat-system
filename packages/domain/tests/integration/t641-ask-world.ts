@@ -80,7 +80,7 @@ export async function makeWorld(sql: Sql, tag: string): Promise<World> {
   };
 }
 
-// ---- the scripted provider (OpenAI Chat Completions shape; the model is gpt-4o-mini) ----------------------------------------------------------
+// ---- the scripted provider (OpenAI Chat Completions shape; the model is gpt-6-luna) ----------------------------------------------------------
 export interface Turn {
   /** Tool calls this reply makes. Omit for a plain answer. */
   calls?: { tool: string; args?: Record<string, unknown> }[];
@@ -119,9 +119,9 @@ export async function readyHub(w: World): Promise<void> {
   });
   const deps = { masterKey: MASTER, http: ok };
   await asOrg(w.orgId, (tx) => saveProviderKey(tx, w.sup, { provider: 'openai', key: KEY }, deps));
-  const r = await testAiModel(runnerFor(w.orgId), w.sup, { provider: 'openai', model: 'gpt-4o-mini' }, deps);
+  const r = await testAiModel(runnerFor(w.orgId), w.sup, { provider: 'openai', model: 'gpt-6-luna' }, deps);
   expect(r.ok, 'the setup test call').toBe(true);
-  await asOrg(w.orgId, (tx) => activateAiModel(tx, w.sup, { provider: 'openai', model: 'gpt-4o-mini' }));
+  await asOrg(w.orgId, (tx) => activateAiModel(tx, w.sup, { provider: 'openai', model: 'gpt-6-luna' }));
 }
 
 /** The real attempts of an org (the in-flight reservation rows are left out). */

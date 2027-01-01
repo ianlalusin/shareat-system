@@ -123,13 +123,13 @@ describe('T-640 who may use the hub (test 2: authorize first, for every function
       await denied(run((tx) => saveProviderKey(tx, who, { provider: 'bogus', key: '' }, MASTER)));
       await denied(run((tx) => saveProviderKey(tx, who, { provider: 'openai', key: KEY_A }, MASTER)));
       await denied(run((tx) => removeProviderKey(tx, who, { provider: 'openai' })));
-      await denied(run((tx) => activateAiModel(tx, who, { provider: 'openai', model: 'gpt-4o-mini' })));
-      await denied(run((tx) => deactivateAiModel(tx, who, { provider: 'openai', model: 'gpt-4o-mini' })));
-      await denied(run((tx) => moveAiModel(tx, who, { provider: 'openai', model: 'gpt-4o-mini', direction: 'up' })));
+      await denied(run((tx) => activateAiModel(tx, who, { provider: 'openai', model: 'gpt-6-luna' })));
+      await denied(run((tx) => deactivateAiModel(tx, who, { provider: 'openai', model: 'gpt-6-luna' })));
+      await denied(run((tx) => moveAiModel(tx, who, { provider: 'openai', model: 'gpt-6-luna', direction: 'up' })));
       await denied(run((tx) => setAiModelOrder(tx, who, { order: ['bogus'] }))); // bad list on purpose: the refusal is "you may not", never "the list changed"
       await denied(run((tx) => saveAiSettings(tx, who, { enabled: 'x', monthlyCapPesos: '', dailyLimitPerPerson: '', pesosPerUsd: '', warnAtPercent: '' })));
       await denied(run((tx) => setAiStoreSwitch(tx, who, { storeId: f.storeA, enabled: false })));
-      await denied(testAiModel(runnerFor(f.orgId), who, { provider: 'openai', model: 'gpt-4o-mini' }, MASTER));
+      await denied(testAiModel(runnerFor(f.orgId), who, { provider: 'openai', model: 'gpt-6-luna' }, MASTER));
     }
     // none of the refused attempts wrote anything
     const [n] = await sql<{ n: number }[]>`select (select count(*) from ai_provider_keys where org_id = ${f.orgId}) + (select count(*) from ai_settings where org_id = ${f.orgId}) + (select count(*) from ai_store_switches where org_id = ${f.orgId}) + (select count(*) from ai_calls where org_id = ${f.orgId}) as n`;
@@ -189,21 +189,21 @@ describe('T-640 keys (test 1: encrypted, never shown back, never logged)', () =>
     const f = await fixture('key-reset');
     await asOrg(f.orgId, (tx) => saveProviderKey(tx, f.sup, { provider: 'openai', key: KEY_A }, MASTER));
     await asOrg(f.orgId, (tx) => saveProviderKey(tx, f.sup, { provider: 'google', key: KEY_B }, MASTER));
-    for (const [provider, model] of [['openai', 'gpt-4o-mini'], ['google', 'gemini-helium'], ['openai', 'gpt-4.1-mini']] as const) {
+    for (const [provider, model] of [['openai', 'gpt-6-luna'], ['google', 'gemini-helium']] as const) {
       await asOrg(f.orgId, (tx) => aiHubRepo.recordTest(tx, { orgId: f.orgId, provider, model, ok: true, toolCalling: true, latencyMs: 5, note: 'ok' }));
       await asOrg(f.orgId, (tx) => activateAiModel(tx, f.sup, { provider, model }));
     }
     const r = await asOrg(f.orgId, (tx) => saveProviderKey(tx, f.sup, { provider: 'openai', key: KEY_B + 'x' }, MASTER));
-    expect(r).toEqual({ replaced: true, modelsReset: 2 });
+    expect(r).toEqual({ replaced: true, modelsReset: 1 });
     const view = await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, MASTER));
-    for (const m of view.models.filter((x) => x.provider === 'openai' && ['gpt-4o-mini', 'gpt-4.1-mini'].includes(x.model))) {
+    for (const m of view.models.filter((x) => x.provider === 'openai' && x.model === 'gpt-6-luna')) {
       expect(m, m.model).toMatchObject({ test: 'never', active: false, priority: null, toolCalling: null, testNote: null, canActivate: false });
     }
     expect(view.models.find((m) => m.model === 'gemini-helium')).toMatchObject({ test: 'passed', active: true, priority: 1 });
     expect(view.order.map((o) => `${o.priority}:${o.model}`)).toEqual(['1:gemini-helium']);
-    expect(await sentenceOf(asOrg(f.orgId, (tx) => activateAiModel(tx, f.sup, { provider: 'openai', model: 'gpt-4o-mini' })))).toMatch(/did not pass/);
+    expect(await sentenceOf(asOrg(f.orgId, (tx) => activateAiModel(tx, f.sup, { provider: 'openai', model: 'gpt-6-luna' })))).toMatch(/did not pass/);
     const [row] = await sql<{ after: { modelsReset: number } }[]>`select after from audit_log where org_id = ${f.orgId} and action = 'ai_key.saved' order by recorded_at desc, id desc limit 1`;
-    expect(row!.after.modelsReset).toBe(2);
+    expect(row!.after.modelsReset).toBe(1);
     // the first save of a key resets nothing
     const g = await fixture('key-reset-first');
     expect((await asOrg(g.orgId, (tx) => saveProviderKey(tx, g.sup, { provider: 'openai', key: KEY_A }, MASTER))).modelsReset).toBe(0);
@@ -242,12 +242,12 @@ describe('T-640 keys (test 1: encrypted, never shown back, never logged)', () =>
     const f = await fixture('key-remove');
     await asOrg(f.orgId, (tx) => saveProviderKey(tx, f.sup, { provider: 'openai', key: KEY_A }, MASTER));
     await asOrg(f.orgId, (tx) => saveProviderKey(tx, f.sup, { provider: 'google', key: KEY_B }, MASTER));
-    for (const [provider, model] of [['openai', 'gpt-4o-mini'], ['google', 'gemini-helium'], ['openai', 'gpt-4.1-mini']] as const) {
+    for (const [provider, model] of [['openai', 'gpt-6-luna'], ['google', 'gemini-helium']] as const) {
       await asOrg(f.orgId, (tx) => aiHubRepo.recordTest(tx, { orgId: f.orgId, provider, model, ok: true, toolCalling: true, latencyMs: 5, note: 'ok' }));
       await asOrg(f.orgId, (tx) => activateAiModel(tx, f.sup, { provider, model }));
     }
     const r = await asOrg(f.orgId, (tx) => removeProviderKey(tx, f.sup, { provider: 'openai' }));
-    expect(r.modelsRemoved).toBe(2);
+    expect(r.modelsRemoved).toBe(1);
     const left = await sql<{ provider: string; priority: number }[]>`select provider, priority from ai_models where org_id = ${f.orgId} order by priority`;
     expect(left).toEqual([{ provider: 'google', priority: 1 }]);
     expect((await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, MASTER))).providers.find((p) => p.provider === 'openai')).toMatchObject({ hasKey: false, last4: null });
@@ -260,100 +260,101 @@ describe('T-640 keys (test 1: encrypted, never shown back, never logged)', () =>
 
 // ---------------------------------------------------------------------------------------------------------------------
 describe('T-640 models (test 3: on only after a passing test; a failing test keeps the old model)', () => {
+  const providerFor = (m: string) => (m.startsWith('claude') ? 'anthropic' : m.startsWith('gemini') ? 'google' : 'openai');
   async function withKey(tag: string) {
     const f = await fixture(tag);
-    await asOrg(f.orgId, (tx) => saveProviderKey(tx, f.sup, { provider: 'openai', key: KEY_A }, MASTER));
+    for (const provider of ['openai', 'google', 'anthropic']) await asOrg(f.orgId, (tx) => saveProviderKey(tx, f.sup, { provider, key: KEY_A }, MASTER));
     return f;
   }
   const pass = (f: Fx, model: string, toolCalling = true) =>
-    asOrg(f.orgId, (tx) => aiHubRepo.recordTest(tx, { orgId: f.orgId, provider: 'openai', model, ok: true, toolCalling, latencyMs: 12, note: 'Passed in 12 ms.' }));
+    asOrg(f.orgId, (tx) => aiHubRepo.recordTest(tx, { orgId: f.orgId, provider: providerFor(model), model, ok: true, toolCalling, latencyMs: 12, note: 'Passed in 12 ms.' }));
   const fail = (f: Fx, model: string) =>
-    asOrg(f.orgId, (tx) => aiHubRepo.recordTest(tx, { orgId: f.orgId, provider: 'openai', model, ok: false, toolCalling: false, latencyMs: 3, note: 'The provider refused the key.' }));
-  const on = (f: Fx, model: string) => asOrg(f.orgId, (tx) => activateAiModel(tx, f.sup, { provider: 'openai', model }));
+    asOrg(f.orgId, (tx) => aiHubRepo.recordTest(tx, { orgId: f.orgId, provider: providerFor(model), model, ok: false, toolCalling: false, latencyMs: 3, note: 'The provider refused the key.' }));
+  const on = (f: Fx, model: string) => asOrg(f.orgId, (tx) => activateAiModel(tx, f.sup, { provider: providerFor(model), model }));
 
   it('an untested model, a model whose last test failed, and a model not on the list cannot be switched on; one whose test passed can [kills: activation without a passing test]', async () => {
     const f = await withKey('model-gate');
-    expect(await sentenceOf(on(f, 'gpt-4o-mini'))).toMatch(/Test/);
-    await fail(f, 'gpt-4o-mini');
-    expect(await sentenceOf(on(f, 'gpt-4o-mini'))).toMatch(/did not pass/);
+    expect(await sentenceOf(on(f, 'gpt-6-luna'))).toMatch(/Test/);
+    await fail(f, 'gpt-6-luna');
+    expect(await sentenceOf(on(f, 'gpt-6-luna'))).toMatch(/did not pass/);
     expect(await sentenceOf(on(f, 'gpt-made-up'))).toMatch(/not on the list/);
-    await pass(f, 'gpt-4o-mini', false);
-    await on(f, 'gpt-4o-mini');
+    await pass(f, 'gpt-6-luna', false);
+    await on(f, 'gpt-6-luna');
     const view = await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, MASTER));
-    expect(view.models.find((m) => m.model === 'gpt-4o-mini')).toMatchObject({ active: true, priority: 1, toolCalling: false, test: 'passed' });
-    expect(view.order.map((o) => o.model)).toEqual(['gpt-4o-mini']);
+    expect(view.models.find((m) => m.model === 'gpt-6-luna')).toMatchObject({ active: true, priority: 1, toolCalling: false, test: 'passed' });
+    expect(view.order.map((o) => o.model)).toEqual(['gpt-6-luna']);
   });
 
   it('a failed test leaves the active model active, records the note, and keeps the earlier pass [kills: a failed test that switches the model off or erases what it knew]', async () => {
     const f = await withKey('model-keep');
-    await pass(f, 'gpt-4.1-mini');
-    await on(f, 'gpt-4.1-mini');
-    await fail(f, 'gpt-4.1-mini');
+    await pass(f, 'gemini-helium');
+    await on(f, 'gemini-helium');
+    await fail(f, 'gemini-helium');
     const view = await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, MASTER));
-    const m = view.models.find((x) => x.model === 'gpt-4.1-mini')!;
+    const m = view.models.find((x) => x.model === 'gemini-helium')!;
     expect(m).toMatchObject({ active: true, priority: 1, test: 'failed', testNote: 'The provider refused the key.', toolCalling: true });
-    const [db] = await sql<{ passed_at: Date | null }[]>`select passed_at from ai_models where org_id = ${f.orgId} and model = 'gpt-4.1-mini'`;
+    const [db] = await sql<{ passed_at: Date | null }[]>`select passed_at from ai_models where org_id = ${f.orgId} and model = 'gemini-helium'`;
     expect(db!.passed_at).not.toBeNull();
   });
 
   it('the database itself refuses an active model with no passing test, an active one with no priority, and a priority on an inactive one [kills: a rule that lives only in TypeScript]', async () => {
     const f = await withKey('model-check');
-    await fail(f, 'gpt-4o-mini');
+    await fail(f, 'gpt-6-luna');
     const code = async (q: Promise<unknown>) => pgCode(await q.then(() => null, (e: unknown) => e));
-    expect(await code(sql`update ai_models set active = true, priority = 1 where org_id = ${f.orgId} and model = 'gpt-4o-mini'`)).toBe('23514');
-    await pass(f, 'gpt-4.1');
-    expect(await code(sql`update ai_models set active = true where org_id = ${f.orgId} and model = 'gpt-4.1'`)).toBe('23514');
-    expect(await code(sql`update ai_models set priority = 3 where org_id = ${f.orgId} and model = 'gpt-4.1'`)).toBe('23514');
+    expect(await code(sql`update ai_models set active = true, priority = 1 where org_id = ${f.orgId} and model = 'gpt-6-luna'`)).toBe('23514');
+    await pass(f, 'claude-haiku-5-5');
+    expect(await code(sql`update ai_models set active = true where org_id = ${f.orgId} and model = 'claude-haiku-5-5'`)).toBe('23514');
+    expect(await code(sql`update ai_models set priority = 3 where org_id = ${f.orgId} and model = 'claude-haiku-5-5'`)).toBe('23514');
   });
 
   it('the order: new models go last, Move changes it, off closes the gap [kills: an order that drifts or leaves a hole]', async () => {
     const f = await withKey('model-order');
-    for (const m of ['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-4.1']) {
+    for (const m of ['gpt-6-luna', 'gemini-helium', 'claude-haiku-5-5']) {
       await pass(f, m);
       await on(f, m);
     }
     const order = async () => (await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, MASTER))).order.map((o) => `${o.priority}:${o.model}`);
-    expect(await order()).toEqual(['1:gpt-4o-mini', '2:gpt-4.1-mini', '3:gpt-4.1']);
-    await asOrg(f.orgId, (tx) => moveAiModel(tx, f.sup, { provider: 'openai', model: 'gpt-4.1', direction: 'up' }));
-    expect(await order()).toEqual(['1:gpt-4o-mini', '2:gpt-4.1', '3:gpt-4.1-mini']);
-    await asOrg(f.orgId, (tx) => moveAiModel(tx, f.sup, { provider: 'openai', model: 'gpt-4o-mini', direction: 'up' })); // already first: nothing changes
-    expect(await order()).toEqual(['1:gpt-4o-mini', '2:gpt-4.1', '3:gpt-4.1-mini']);
-    await asOrg(f.orgId, (tx) => deactivateAiModel(tx, f.sup, { provider: 'openai', model: 'gpt-4o-mini' }));
-    expect(await order()).toEqual(['1:gpt-4.1', '2:gpt-4.1-mini']);
-    expect(await sentenceOf(asOrg(f.orgId, (tx) => moveAiModel(tx, f.sup, { provider: 'openai', model: 'gpt-4o-mini', direction: 'up' })))).toMatch(/switched on/);
-    expect(await sentenceOf(asOrg(f.orgId, (tx) => moveAiModel(tx, f.sup, { provider: 'openai', model: 'gpt-4.1', direction: 'sideways' })))).toMatch(/earlier or later/);
+    expect(await order()).toEqual(['1:gpt-6-luna', '2:gemini-helium', '3:claude-haiku-5-5']);
+    await asOrg(f.orgId, (tx) => moveAiModel(tx, f.sup, { provider: providerFor('claude-haiku-5-5'), model: 'claude-haiku-5-5', direction: 'up' }));
+    expect(await order()).toEqual(['1:gpt-6-luna', '2:claude-haiku-5-5', '3:gemini-helium']);
+    await asOrg(f.orgId, (tx) => moveAiModel(tx, f.sup, { provider: providerFor('gpt-6-luna'), model: 'gpt-6-luna', direction: 'up' })); // already first: nothing changes
+    expect(await order()).toEqual(['1:gpt-6-luna', '2:claude-haiku-5-5', '3:gemini-helium']);
+    await asOrg(f.orgId, (tx) => deactivateAiModel(tx, f.sup, { provider: providerFor('gpt-6-luna'), model: 'gpt-6-luna' }));
+    expect(await order()).toEqual(['1:claude-haiku-5-5', '2:gemini-helium']);
+    expect(await sentenceOf(asOrg(f.orgId, (tx) => moveAiModel(tx, f.sup, { provider: providerFor('gpt-6-luna'), model: 'gpt-6-luna', direction: 'up' })))).toMatch(/switched on/);
+    expect(await sentenceOf(asOrg(f.orgId, (tx) => moveAiModel(tx, f.sup, { provider: providerFor('claude-haiku-5-5'), model: 'claude-haiku-5-5', direction: 'sideways' })))).toMatch(/earlier or later/);
     const audit = await auditText(f.orgId);
     for (const a of ['ai_model.activated', 'ai_model.deactivated', 'ai_model.order_set']) expect(audit).toContain(a);
   });
 
   it('T-642 setAiModelOrder: saves the whole order in one go, refuses anything but exactly the active set, audits before and after, and writes nothing for the same order [kills: authorize removed, a list that drops or invents a place, a partial renumber, no audit row, an audit row for a no-op]', async () => {
     const f = await withKey('model-set-order');
-    for (const m of ['gpt-4o-mini', 'gpt-4.1-mini']) {
+    for (const m of ['gpt-6-luna', 'gemini-helium']) {
       await pass(f, m);
       await on(f, m);
     }
-    await pass(f, 'gpt-4.1'); // tested but left off: it is not part of the active set
+    await pass(f, 'claude-haiku-5-5'); // tested but left off: it is not part of the active set
     const order = async () => (await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, MASTER))).order.map((o) => `${o.priority}:${o.model}`);
-    const key = (m: string) => `openai/${m}`;
+    const key = (m: string) => `${providerFor(m)}/${m}`;
     const set = (who: Actor, list: string[]) => asOrg(f.orgId, (tx) => setAiModelOrder(tx, who, { order: list }));
     const audits = async () => sql<{ before: { order: string[] }; after: { order: string[] } }[]>`select before, after from audit_log where org_id = ${f.orgId} and action = 'ai_model.order_set'`;
 
     // the person-level refusal: only a super admin (or an owner) may; nothing moves
-    for (const who of [f.admin, f.manager, f.staff, f.strayManager]) await denied(set(who, [key('gpt-4.1-mini'), key('gpt-4o-mini')]));
-    expect(await order()).toEqual(['1:gpt-4o-mini', '2:gpt-4.1-mini']);
+    for (const who of [f.admin, f.manager, f.staff, f.strayManager]) await denied(set(who, [key('gemini-helium'), key('gpt-6-luna')]));
+    expect(await order()).toEqual(['1:gpt-6-luna', '2:gemini-helium']);
 
     // a list that is not exactly the active set is refused with a plain sentence and changes nothing: one missing, one extra (tested but off), a repeat, an unknown name, an empty list
-    const same = [key('gpt-4o-mini'), key('gpt-4.1-mini')];
-    for (const bad of [same.slice(1), [...same, key('gpt-4.1')], [same[0]!, same[0]!], [same[0]!, 'openai/not-a-model'], []]) {
+    const same = [key('gpt-6-luna'), key('gemini-helium')];
+    for (const bad of [same.slice(1), [...same, key('claude-haiku-5-5')], [same[0]!, same[0]!], [same[0]!, 'openai/not-a-model'], []]) {
       expect(await sentenceOf(set(f.sup, bad))).toMatch(/Reload the page/);
     }
-    expect(await order()).toEqual(['1:gpt-4o-mini', '2:gpt-4.1-mini']);
+    expect(await order()).toEqual(['1:gpt-6-luna', '2:gemini-helium']);
     expect(await audits()).toHaveLength(0);
 
     // the whole order is saved at once (a full reversal), numbered 1..n with no gap
     const reversed = [...same].reverse();
     expect((await set(f.sup, reversed)).changed).toBe(true);
-    expect(await order()).toEqual(['1:gpt-4.1-mini', '2:gpt-4o-mini']);
+    expect(await order()).toEqual(['1:gemini-helium', '2:gpt-6-luna']);
     const rows = await audits();
     expect(rows).toHaveLength(1);
     expect(rows[0]!.before.order).toEqual(same);
@@ -364,7 +365,7 @@ describe('T-640 models (test 3: on only after a passing test; a failing test kee
     expect(await audits()).toHaveLength(1);
     // an owner may
     expect((await set(f.owner, same)).changed).toBe(true);
-    expect(await order()).toEqual(['1:gpt-4o-mini', '2:gpt-4.1-mini']);
+    expect(await order()).toEqual(['1:gpt-6-luna', '2:gemini-helium']);
   });
 });
 
@@ -426,7 +427,7 @@ describe('T-640 caps and switches (test 5, the settings half)', () => {
 // ---------------------------------------------------------------------------------------------------------------------
 describe('T-640 the call log is append-only and holds no prompt (test 6, the table half)', () => {
   const sha = 'a'.repeat(64);
-  const base = (orgId: string, over: Record<string, unknown> = {}) => ({ orgId, feature: 'ask_erp', provider: 'openai', model: 'gpt-4o-mini', ok: true, sha, ...over });
+  const base = (orgId: string, over: Record<string, unknown> = {}) => ({ orgId, feature: 'ask_erp', provider: 'openai', model: 'gpt-6-luna', ok: true, sha, ...over });
   const insert = (o: ReturnType<typeof base>) =>
     asOrg(o.orgId, (tx) => tx.execute(dsql`insert into ai_calls (org_id, feature, provider, model, ok, error_code, prompt_sha256, group_ref) values (${o.orgId}, ${o.feature}, ${o.provider}, ${o.model}, ${o.ok}, ${(o as { errorCode?: string | null }).errorCode ?? null}, ${o.sha}, uuidv7())`));
 

@@ -135,7 +135,7 @@ async function logRow(f: Fx, over: { person?: Actor; cost?: number; ok?: boolean
   const ok = over.ok ?? true;
   const created = over.at === 'last_month' ? MONTH_BEFORE : over.at === 'yesterday' ? DAY_BEFORE : sql`now()`;
   await sql`insert into ai_calls (org_id, person_id, feature, provider, model, cost_micro_php, ok, error_code, prompt_sha256, group_ref, created_at)
-            values (${f.orgId}, ${person.personId}, ${over.feature ?? 'ask_erp'}, 'openai', 'gpt-4o-mini', ${over.cost ?? 0}, ${ok}, ${ok ? null : 'server_500'}, ${'b'.repeat(64)}, uuidv7(), ${created})`;
+            values (${f.orgId}, ${person.personId}, ${over.feature ?? 'ask_erp'}, 'openai', 'gpt-6-luna', ${over.cost ?? 0}, ${ok}, ${ok ? null : 'server_500'}, ${'b'.repeat(64)}, uuidv7(), ${created})`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -146,7 +146,7 @@ describe('T-640 the Test call (test 3, test 8)', () => {
     n.replies.openai = reply('openai', { tool: true, tokensIn: 1000, tokensOut: 200 });
     const d = deps(n);
     await asOrg(f.orgId, (tx) => saveProviderKey(tx, f.sup, { provider: 'openai', key: KEYS.openai }, d));
-    const r = await testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-4o-mini' }, d);
+    const r = await testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-6-luna' }, d);
     expect(r).toMatchObject({ ok: true, toolCalling: true });
     expect(r.note).toMatch(/Passed in \d+ ms\. It can call tools/);
     expect(n.seen).toHaveLength(1);
@@ -155,11 +155,11 @@ describe('T-640 the Test call (test 3, test 8)', () => {
     expect(n.seen[0]!.body).not.toContain(KEYS.openai);
     const log = await calls(f.orgId);
     expect(log).toHaveLength(1);
-    expect(log[0]).toMatchObject({ feature: 'hub.test', provider: 'openai', model: 'gpt-4o-mini', ok: true, error_code: null, tokens_in: 1000, tokens_out: 200, tool_calls: 1, cost_micro_php: '15660', person_id: f.sup.personId, store_id: null });
+    expect(log[0]).toMatchObject({ feature: 'hub.test', provider: 'openai', model: 'gpt-6-luna', ok: true, error_code: null, tokens_in: 1000, tokens_out: 200, tool_calls: 1, cost_micro_php: '11600', person_id: f.sup.personId, store_id: null });
     expect(log[0]!.prompt_sha256).toMatch(/^[0-9a-f]{64}$/);
-    await asOrg(f.orgId, (tx) => activateAiModel(tx, f.sup, { provider: 'openai', model: 'gpt-4o-mini' }));
+    await asOrg(f.orgId, (tx) => activateAiModel(tx, f.sup, { provider: 'openai', model: 'gpt-6-luna' }));
     const view = await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, d));
-    expect(view.models.find((m) => m.model === 'gpt-4o-mini')).toMatchObject({ test: 'passed', toolCalling: true, active: true, latencyMs: expect.any(Number) });
+    expect(view.models.find((m) => m.model === 'gpt-6-luna')).toMatchObject({ test: 'passed', toolCalling: true, active: true, latencyMs: expect.any(Number) });
   });
 
   it('a model that answers in words and does not call the tool passes with tool_calling false [kills: tool_calling copied from a table instead of the reply]', async () => {
@@ -177,15 +177,15 @@ describe('T-640 the Test call (test 3, test 8)', () => {
   it('a failing test says what to do without echoing the provider, logs a failed call, and leaves an ACTIVE model active [kills: a failed test that switches off the working model, a provider reply on screen]', async () => {
     const f = await fixture('test-fail');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini']]);
+    await ready(f, n, [['openai', 'gpt-6-luna']]);
     n.script.openai = () => ({ status: 401 });
-    const r = await testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-4o-mini' }, deps(n));
+    const r = await testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-6-luna' }, deps(n));
     expect(r.ok).toBe(false);
     expect(r.note).toMatch(/refused the key/);
     expect(r.note).not.toContain('Incorrect API key');
     expect(r.note).not.toContain(KEYS.openai.slice(0, 12));
     const view = await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, deps(n)));
-    expect(view.models.find((m) => m.model === 'gpt-4o-mini')).toMatchObject({ active: true, test: 'failed', testNote: r.note });
+    expect(view.models.find((m) => m.model === 'gpt-6-luna')).toMatchObject({ active: true, test: 'failed', testNote: r.note });
     const log = await calls(f.orgId);
     expect(log.at(-1)).toMatchObject({ feature: 'hub.test', ok: false, error_code: 'auth_401', tokens_in: 0, cost_micro_php: '0' });
   });
@@ -196,20 +196,20 @@ describe('T-640 the Test call (test 3, test 8)', () => {
     n.script.openai = () => ({ status: 500 });
     const d = deps(n);
     await asOrg(f.orgId, (tx) => saveProviderKey(tx, f.sup, { provider: 'openai', key: KEYS.openai }, d));
-    expect((await testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-4.1' }, d)).ok).toBe(false);
-    expect(await sentenceOf(asOrg(f.orgId, (tx) => activateAiModel(tx, f.sup, { provider: 'openai', model: 'gpt-4.1' })))).toMatch(/did not pass/);
+    expect((await testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-6-luna' }, d)).ok).toBe(false);
+    expect(await sentenceOf(asOrg(f.orgId, (tx) => activateAiModel(tx, f.sup, { provider: 'openai', model: 'gpt-6-luna' })))).toMatch(/did not pass/);
     n.script.openai = () => 'ok';
-    expect((await testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-4.1' }, d)).ok).toBe(true);
-    await asOrg(f.orgId, (tx) => activateAiModel(tx, f.sup, { provider: 'openai', model: 'gpt-4.1' }));
+    expect((await testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-6-luna' }, d)).ok).toBe(true);
+    await asOrg(f.orgId, (tx) => activateAiModel(tx, f.sup, { provider: 'openai', model: 'gpt-6-luna' }));
   });
 
   it('testing needs the key and a model from the list, and says so [kills: a Test of a typed model name, a Test with no key]', async () => {
     const f = await fixture('test-prereq');
     const n = net();
-    expect(await sentenceOf(testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-4o-mini' }, deps(n)))).toMatch(/Add this provider/);
+    expect(await sentenceOf(testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-6-luna' }, deps(n)))).toMatch(/Add this provider/);
     await asOrg(f.orgId, (tx) => saveProviderKey(tx, f.sup, { provider: 'openai', key: KEYS.openai }, deps(n)));
     expect(await sentenceOf(testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-9-turbo' }, deps(n)))).toMatch(/not on the list/);
-    expect(await sentenceOf(testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-4o-mini' }, { masterKey: null, http: n.http }))).toMatch(/AI_KEYS_MASTER_KEY/);
+    expect(await sentenceOf(testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-6-luna' }, { masterKey: null, http: n.http }))).toMatch(/AI_KEYS_MASTER_KEY/);
     expect(n.seen).toHaveLength(0);
   });
 
@@ -217,7 +217,7 @@ describe('T-640 the Test call (test 3, test 8)', () => {
     const f = await fixture('test-rotated');
     const n = net();
     await asOrg(f.orgId, (tx) => saveProviderKey(tx, f.sup, { provider: 'openai', key: KEYS.openai }, deps(n)));
-    const s = await sentenceOf(testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-4o-mini' }, { masterKey: Buffer.alloc(32, 9), http: n.http }));
+    const s = await sentenceOf(testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-6-luna' }, { masterKey: Buffer.alloc(32, 9), http: n.http }));
     expect(s).toMatch(/type it again/);
     expect(n.seen).toHaveLength(0);
   });
@@ -229,11 +229,11 @@ describe('T-640 priority and fallback (test 4)', () => {
     const f = await fixture('walk');
     const n = net();
     n.replies.google = reply('google', { text: 'from google', tokensIn: 50, tokensOut: 10 });
-    await ready(f, n, [['openai', 'gpt-4o-mini'], ['google', 'gemini-helium']]);
+    await ready(f, n, [['openai', 'gpt-6-luna'], ['google', 'gemini-helium']]);
     const base = n.seen.length;
 
     const first = await ask(f, n, f.manager);
-    expect(first).toMatchObject({ provider: 'openai', model: 'gpt-4o-mini', text: 'ok' });
+    expect(first).toMatchObject({ provider: 'openai', model: 'gpt-6-luna', text: 'ok' });
     expect(n.calls('google')).toBe(1); // only its Test call
 
     n.script.openai = () => ({ status: 500 });
@@ -252,7 +252,7 @@ describe('T-640 priority and fallback (test 4)', () => {
   it('a timeout, a rate limit and a refused key each move on; the order set on screen is the order tried [kills: a walk that stops on the first failure, a priority that is ignored]', async () => {
     const f = await fixture('walk-kinds');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini'], ['google', 'gemini-helium'], ['anthropic', 'claude-haiku-5-5']]);
+    await ready(f, n, [['openai', 'gpt-6-luna'], ['google', 'gemini-helium'], ['anthropic', 'claude-haiku-5-5']]);
     n.script.openai = () => 'timeout';
     n.script.google = () => ({ status: 429 });
     const r = await ask(f, n, f.manager);
@@ -272,7 +272,7 @@ describe('T-640 priority and fallback (test 4)', () => {
   it('a provider that refuses the request (no credit left is a 400 or 402, a retired model a 404) moves on to the next one [kills: a walk that stops on a refusal and never tries the other AI]', async () => {
     const f = await fixture('walk-refused');
     const n = net();
-    await ready(f, n, [['anthropic', 'claude-haiku-5-5'], ['openai', 'gpt-4o-mini']]);
+    await ready(f, n, [['anthropic', 'claude-haiku-5-5'], ['openai', 'gpt-6-luna']]);
     for (const status of [400, 402, 404]) {
       n.script.anthropic = () => ({ status });
       expect((await ask(f, n, f.manager)).provider, String(status)).toBe('openai');
@@ -286,7 +286,7 @@ describe('T-640 priority and fallback (test 4)', () => {
   it('when every model fails there is a plain sentence (refused everywhere: credit or key; otherwise: try again) and every attempt is logged [kills: a silent failure, one sentence for both]', async () => {
     const f = await fixture('walk-stop');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini'], ['google', 'gemini-helium']]);
+    await ready(f, n, [['openai', 'gpt-6-luna'], ['google', 'gemini-helium']]);
     n.script.openai = () => ({ status: 400 });
     n.script.google = () => ({ status: 401 });
     expect(await sentenceOf(ask(f, n, f.manager))).toMatch(/out of credit/);
@@ -302,7 +302,7 @@ describe('T-640 priority and fallback (test 4)', () => {
     const f = await fixture('switches');
     const n = net();
     expect(await sentenceOf(ask(f, n, f.manager))).toMatch(/No AI model is switched on/);
-    await ready(f, n, [['openai', 'gpt-4o-mini']]);
+    await ready(f, n, [['openai', 'gpt-6-luna']]);
     const seen0 = n.seen.length;
     const same = { monthlyCapPesos: '1000', dailyLimitPerPerson: '30', pesosPerUsd: '58', warnAtPercent: '80' };
     await asOrg(f.orgId, (tx) => saveAiSettings(tx, f.sup, { enabled: '0', ...same }));
@@ -326,7 +326,7 @@ describe('T-640 the monthly cap and the daily limit (test 5)', () => {
   it('at the cap every call is refused in a sentence, no provider is called, and the Test call is refused too; last month\'s spend does not count [kills: a cap that does not refuse, a cap that never resets]', async () => {
     const f = await fixture('cap');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini']]);
+    await ready(f, n, [['openai', 'gpt-6-luna']]);
     await asOrg(f.orgId, (tx) => saveAiSettings(tx, f.sup, { ...same, monthlyCapPesos: '1' }));
     await logRow(f, { cost: 5_000_000, at: 'last_month' });
     const seen0 = n.seen.length;
@@ -336,7 +336,7 @@ describe('T-640 the monthly cap and the daily limit (test 5)', () => {
     const s = await sentenceOf(ask(f, n, f.manager));
     expect(s).toMatch(/monthly AI spending cap \(₱1\) has been reached/);
     expect(s).toMatch(/1st of next month/);
-    expect(await sentenceOf(testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-4o-mini' }, deps(n)))).toMatch(/spending cap/);
+    expect(await sentenceOf(testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-6-luna' }, deps(n)))).toMatch(/spending cap/);
     expect(n.seen.length).toBe(seen0 + 1);
 
     await asOrg(f.orgId, (tx) => saveAiSettings(tx, f.sup, { ...same, monthlyCapPesos: '10' })); // raising the cap reopens it at once
@@ -348,7 +348,7 @@ describe('T-640 the monthly cap and the daily limit (test 5)', () => {
   it('at 80% an administrator is warned and a cashier is not; the screen shows the level [kills: a warning that nobody sees, a warning shown to everyone]', async () => {
     const f = await fixture('warn');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini']]);
+    await ready(f, n, [['openai', 'gpt-6-luna']]);
     await asOrg(f.orgId, (tx) => saveAiSettings(tx, f.sup, { ...same, monthlyCapPesos: '10' }));
     await logRow(f, { cost: 7_900_000 });
     expect((await ask(f, n, f.admin)).warning).toBeNull(); // 79% + a call of ~0.02: still under
@@ -368,7 +368,7 @@ describe('T-640 the monthly cap and the daily limit (test 5)', () => {
   it('a person gets their daily limit of answered questions; failed attempts, the hub\'s own tests and yesterday do not count; another person is not affected; an administrator is exempt; 0 refuses everyone but administrators [kills: a limit that counts the wrong rows, no admin exemption]', async () => {
     const f = await fixture('daily');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini']]);
+    await ready(f, n, [['openai', 'gpt-6-luna']]);
     await asOrg(f.orgId, (tx) => saveAiSettings(tx, f.sup, { ...same, monthlyCapPesos: '1000', dailyLimitPerPerson: '2' }));
     await logRow(f, { person: f.manager, ok: false });
     await logRow(f, { person: f.manager, feature: 'hub.test' });
@@ -391,17 +391,17 @@ describe('T-640 the monthly cap and the daily limit (test 5)', () => {
   it('the cost is worked out at the peso rate in force, from the provider\'s token counts and the price in code, and is stored as whole micro-pesos [kills: a hard-coded rate, a float cost]', async () => {
     const f = await fixture('cost');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini']]);
+    await ready(f, n, [['openai', 'gpt-6-luna']]);
     n.replies.openai = reply('openai', { tokensIn: 1000, tokensOut: 200 });
     const r1 = await ask(f, n, f.manager);
-    expect(r1.costMicroPhp).toBe(15_660); // 27,000 cent-tokens x 58.00 / 10,000
+    expect(r1.costMicroPhp).toBe(11_600); // 20,000 cent-tokens x 58.00 / 10,000
     await asOrg(f.orgId, (tx) => saveAiSettings(tx, f.sup, { enabled: '1', monthlyCapPesos: '1000', dailyLimitPerPerson: '30', pesosPerUsd: '60', warnAtPercent: '80' }));
     const r2 = await ask(f, n, f.manager);
-    expect(r2.costMicroPhp).toBe(16_200);
+    expect(r2.costMicroPhp).toBe(12_000);
     const log = (await calls(f.orgId)).filter((r) => r.feature === 'ask_erp');
-    expect(log.map((r) => r.cost_micro_php)).toEqual(['15660', '16200']);
+    expect(log.map((r) => r.cost_micro_php)).toEqual(['11600', '12000']);
     const view = await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, deps(n)));
-    expect(Number(view.usage.spentText)).toBeGreaterThanOrEqual(0.03); // 1,566 (the test) + 15,660 + 16,200 micro-pesos = 0.033
+    expect(Number(view.usage.spentText)).toBeGreaterThanOrEqual(0.02); // 1,160 (the test) + 11,600 + 12,000 micro-pesos = 0.025
   });
 });
 
@@ -412,7 +412,7 @@ describe('T-640 caps hold under concurrent calls (security audit)', () => {
   it('two calls at the edge of the cap, started together: one is answered, the other refused, the provider is called once [kills: a check-then-call race that lets both through]', async () => {
     const f = await fixture('race-cap');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini']]);
+    await ready(f, n, [['openai', 'gpt-6-luna']]);
     await asOrg(f.orgId, (tx) => saveAiSettings(tx, f.sup, { ...same, monthlyCapPesos: '1', dailyLimitPerPerson: '30' }));
     const [cur] = await sql<{ n: number }[]>`select coalesce(sum(cost_micro_php), 0)::int as n from ai_calls where org_id = ${f.orgId}`;
     await logRow(f, { cost: 999_999 - cur!.n, person: f.staff }); // one micro-peso under the cap
@@ -427,7 +427,7 @@ describe('T-640 caps hold under concurrent calls (security audit)', () => {
   it('a call in flight counts: its reservation (the worst-case cost) is in the month\'s spend until a real row of that call exists, then only the real cost counts [kills: a reservation that stays on the bill, or one that is never counted]', async () => {
     const f = await fixture('race-reserve');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini']]);
+    await ready(f, n, [['openai', 'gpt-6-luna']]);
     n.replies.openai = reply('openai', { tokensIn: 1000, tokensOut: 200 });
     const spendNow = () => asOrg(f.orgId, (tx) => aiHubRepo.spendThisMonthMicro(tx, f.orgId));
     const real = async () => Number((await sql<{ n: string }[]>`select coalesce(sum(cost_micro_php), 0)::text as n from ai_calls where org_id = ${f.orgId} and error_code is distinct from 'reserved'`)[0]!.n);
@@ -441,14 +441,14 @@ describe('T-640 caps hold under concurrent calls (security audit)', () => {
     expect(await spendNow()).toBe(await real());
     // a reservation with nothing after it is a call still running (or one that died): it counts in full
     const before = await spendNow();
-    await sql`insert into ai_calls (org_id, person_id, feature, provider, model, cost_micro_php, ok, error_code, prompt_sha256, group_ref) values (${f.orgId}, ${f.manager.personId}, 'ask_erp', 'openai', 'gpt-4o-mini', 5000000, false, 'reserved', ${'c'.repeat(64)}, uuidv7())`;
+    await sql`insert into ai_calls (org_id, person_id, feature, provider, model, cost_micro_php, ok, error_code, prompt_sha256, group_ref) values (${f.orgId}, ${f.manager.personId}, 'ask_erp', 'openai', 'gpt-6-luna', 5000000, false, 'reserved', ${'c'.repeat(64)}, uuidv7())`;
     expect(await spendNow()).toBe(before + 5_000_000);
   });
 
   it('two questions from one person at the daily limit, started together: one is answered, the other refused [kills: a daily limit that two requests can both pass]', async () => {
     const f = await fixture('race-daily');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini']]);
+    await ready(f, n, [['openai', 'gpt-6-luna']]);
     await asOrg(f.orgId, (tx) => saveAiSettings(tx, f.sup, { ...same, monthlyCapPesos: '1000', dailyLimitPerPerson: '1' }));
     const results = await Promise.allSettled([ask(f, n, f.staff), ask(f, n, f.staff)]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
@@ -461,7 +461,7 @@ describe('T-640 an answered call is never free (security audit)', () => {
   it('a 200 reply with no usage, or zero usage, is estimated from the text (about 4 characters a token), costed, and logged as estimated [kills: an answer that costs 0 and slips past the cap]', async () => {
     const f = await fixture('estimate');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini']]);
+    await ready(f, n, [['openai', 'gpt-6-luna']]);
     const answer = 'x'.repeat(400);
     n.replies.openai = { choices: [{ message: { content: answer } }] }; // no usage at all
     const r1 = await ask(f, n, f.manager, { messages: [{ role: 'user', content: 'y'.repeat(800) }] });
@@ -490,7 +490,7 @@ describe('T-640 the log holds a hash, never the prompt; the guard cleans what le
   it('ai_calls stores the SHA-256 of the prompt as sent and no text; the provider received the scrubbed text, not the TIN or the key [kills: a prompt in the log, an unscrubbed payload, a hash of the raw text]', async () => {
     const f = await fixture('hash');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini']]);
+    await ready(f, n, [['openai', 'gpt-6-luna']]);
     const seen0 = n.seen.length;
     const typed = 'What did Lipa sell? Owner TIN 123-456-789, key sk-ant-api03-ZZZZ0123456789abcdefgh, PIN: 4821.';
     const out = await ask(f, n, f.manager, { messages: [{ role: 'user', content: typed }], system: 'You help the owner.' });
@@ -509,7 +509,7 @@ describe('T-640 the log holds a hash, never the prompt; the guard cleans what le
   it('a picture in the payload is refused before anything is sent or logged [kills: a receipt image reaching a provider]', async () => {
     const f = await fixture('picture');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini']]);
+    await ready(f, n, [['openai', 'gpt-6-luna']]);
     const seen0 = n.seen.length;
     const logs0 = (await calls(f.orgId)).length;
     expect(await sentenceOf(ask(f, n, f.manager, { messages: [{ role: 'user', content: 'read this data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ' }] }))).toMatch(/picture/);
@@ -529,7 +529,7 @@ describe('T-640 the log holds a hash, never the prompt; the guard cleans what le
   it('the stored key never appears in the log, the screen model or any message across a whole session of calls and failures [kills: a key leaking anywhere]', async () => {
     const f = await fixture('noleak');
     const n = net();
-    await ready(f, n, [['openai', 'gpt-4o-mini'], ['google', 'gemini-helium']]);
+    await ready(f, n, [['openai', 'gpt-6-luna'], ['google', 'gemini-helium']]);
     n.script.openai = () => ({ status: 401 });
     const out = await ask(f, n, f.manager);
     const view = await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, deps(n)));

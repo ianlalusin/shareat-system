@@ -23,9 +23,7 @@ export const MODEL_CATALOGUE: readonly CatalogueModel[] = [
   { provider: 'google', model: 'gemini-helium', label: 'Gemini Helium (newest, fast)', centsPerMillionIn: 150, centsPerMillionOut: 750 },
   { provider: 'google', model: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (fast)', centsPerMillionIn: 150, centsPerMillionOut: 750 },
   { provider: 'google', model: 'gemini-4-neon', label: 'Gemini 4 Neon (stronger, paid Google account only)', centsPerMillionIn: 300, centsPerMillionOut: 1500 },
-  { provider: 'openai', model: 'gpt-4o-mini', label: 'GPT-4o mini (lowest cost)', centsPerMillionIn: 15, centsPerMillionOut: 60 },
-  { provider: 'openai', model: 'gpt-4.1-mini', label: 'GPT-4.1 mini (fast, low cost)', centsPerMillionIn: 40, centsPerMillionOut: 160 },
-  { provider: 'openai', model: 'gpt-4.1', label: 'GPT-4.1 (stronger)', centsPerMillionIn: 200, centsPerMillionOut: 800 },
+  { provider: 'openai', model: 'gpt-6-luna', label: 'GPT-6 Luna (lowest cost)', centsPerMillionIn: 10, centsPerMillionOut: 50 },
 ];
 
 export function catalogueModel(provider: string, model: string): CatalogueModel | undefined {
