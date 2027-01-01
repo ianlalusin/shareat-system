@@ -269,20 +269,33 @@ describe('T-640 priority and fallback (test 4)', () => {
     expect({ openai: n.calls('openai'), google: n.calls('google') }).toEqual(before);
   });
 
-  it('a request the provider calls malformed STOPS the walk (it would fail everywhere) and says so; when every model fails there is a plain sentence and every attempt is logged [kills: retrying a bad request on every provider]', async () => {
+  it('a provider that refuses the request (no credit left is a 400 or 402, a retired model a 404) moves on to the next one [kills: a walk that stops on a refusal and never tries the other AI]', async () => {
+    const f = await fixture('walk-refused');
+    const n = net();
+    await ready(f, n, [['anthropic', 'claude-haiku-5-5'], ['openai', 'gpt-4o-mini']]);
+    for (const status of [400, 402, 404]) {
+      n.script.anthropic = () => ({ status });
+      expect((await ask(f, n, f.manager)).provider, String(status)).toBe('openai');
+    }
+    const log = (await calls(f.orgId)).filter((r) => r.feature === 'ask_erp');
+    expect(log.map((r) => `${r.provider}:${r.ok ? 'ok' : r.error_code}`)).toEqual([
+      'anthropic:bad_request_400', 'openai:ok', 'anthropic:bad_request_402', 'openai:ok', 'anthropic:bad_request_404', 'openai:ok',
+    ]);
+  });
+
+  it('when every model fails there is a plain sentence (refused everywhere: credit or key; otherwise: try again) and every attempt is logged [kills: a silent failure, one sentence for both]', async () => {
     const f = await fixture('walk-stop');
     const n = net();
     await ready(f, n, [['openai', 'gpt-4o-mini'], ['google', 'gemini-2.5-flash']]);
     n.script.openai = () => ({ status: 400 });
-    const g0 = n.calls('google');
-    expect(await sentenceOf(ask(f, n, f.manager))).toMatch(/did not accept/);
-    expect(n.calls('google')).toBe(g0);
+    n.script.google = () => ({ status: 401 });
+    expect(await sentenceOf(ask(f, n, f.manager))).toMatch(/out of credit/);
 
-    n.script.openai = () => ({ status: 503 });
+    n.script.openai = () => ({ status: 400 });
     n.script.google = () => 'timeout';
     expect(await sentenceOf(ask(f, n, f.manager))).toMatch(/not answering/);
     const log = (await calls(f.orgId)).filter((r) => r.feature === 'ask_erp');
-    expect(log.map((r) => `${r.provider}:${r.error_code}`)).toEqual(['openai:bad_request_400', 'openai:server_503', 'google:timeout']);
+    expect(log.map((r) => `${r.provider}:${r.error_code}`)).toEqual(['openai:bad_request_400', 'google:auth_401', 'openai:bad_request_400', 'google:timeout']);
   });
 
   it('no active model, an organisation switch that is off, and a store switch that is off each refuse in a sentence and call nobody [kills: a call that ignores the switches]', async () => {

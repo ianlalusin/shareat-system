@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AiProviderError, errorFromStatus, triesNextProvider } from '../src/errors';
+import { AiProviderError } from '../src/errors';
 import { anthropicAdapter, googleAdapter, openaiAdapter } from '../src/adapters';
 import type { HttpClient, HttpRequest } from '../src/http';
 import { costMicroPesos } from '../src/pricing';
@@ -131,12 +131,6 @@ describe('T-640 failures, for all three', () => {
       };
       await expect(a.chat(REQ, KEY, http)).rejects.toMatchObject({ kind: 'timeout' });
     }
-  });
-
-  it('every kind except a bad request moves on to the next model [kills: a walk that stops on a timeout, or retries a request that can never work]', () => {
-    for (const k of ['timeout', 'network', 'rate_limit', 'server', 'auth', 'bad_response'] as const) expect(triesNextProvider(k), k).toBe(true);
-    expect(triesNextProvider('bad_request')).toBe(false);
-    expect(errorFromStatus(429).kind).toBe('rate_limit');
   });
 });
 
