@@ -10,7 +10,7 @@
  */
 import { dinerOrdersRepo, dinerServiceRepo, type Tx } from '@shareat/db';
 import { loadRuleBook } from '../business-rules/rules';
-import { chargeLabel } from '../pos/price';
+import { chargeLabel, voucherLabel } from '../pos/price';
 import { priceBill } from '../pos/sale';
 import { foldLiveLines, type PosDeps, type PosRules } from '../pos/shared';
 import { checkDinerParticipant } from './join';
@@ -32,6 +32,8 @@ export interface DinerBillView {
   readonly charges: readonly { readonly name: string; readonly qty: number; readonly amount: string }[];
   readonly subtotal: string;
   readonly discountTotal: string;
+  /** T-801: the percent or peso voucher on the table (taken off after the discounts, before the rewards; already inside `total`). Never its code. */
+  readonly voucher: { readonly label: string; readonly amount: string } | null;
   /** T-734: the loyalty rewards applied to the table (each a bill-level line, taken off AFTER the discounts above; already inside `total`). Empty when none. */
   readonly loyalty: readonly { readonly name: string; readonly amount: string }[];
   /** The goods after discounts (VAT included on a VAT store, as the till shows it). */
@@ -70,8 +72,9 @@ export async function loadDinerBill(tx: Tx, a: DinerAccess, deps?: PosDeps): Pro
   const discounts = await dinerServiceRepo.billDiscounts(tx, a.orgId, a.sessionId);
   const charges = (await dinerServiceRepo.billCharges(tx, a.orgId, a.sessionId)).filter((c) => c.status === 'active');
   const loyaltyRows = await dinerServiceRepo.billLoyalty(tx, a.orgId, a.sessionId);
+  const voucher = await dinerServiceRepo.billVoucher(tx, a.orgId, a.sessionId);
   const live = foldLiveLines(rows, discounts.map((d) => ({ ...d, sessionLineId: d.sessionLineId })));
-  const { priced } = await priceBill(tx, a.orgId, ctx.storeId, ctx.taxType, live, charges, deps ?? dinerBillDeps(ctx.lastZBusinessDate), undefined, loyaltyRows.map((r) => ({ redemptionId: r.id, kind: r.kind, value: r.value })));
+  const { priced } = await priceBill(tx, a.orgId, ctx.storeId, ctx.taxType, live, charges, deps ?? dinerBillDeps(ctx.lastZBusinessDate), undefined, loyaltyRows.map((r) => ({ redemptionId: r.id, kind: r.kind, value: r.value })), voucher);
   const byId = new Map(priced.lines.map((l) => [l.lineId, l]));
   const loyaltyById = new Map(priced.loyalty.map((l) => [l.redemptionId, l]));
   const chargeById = new Map(priced.charges.map((c) => [c.chargeId, c]));
@@ -83,6 +86,7 @@ export async function loadDinerBill(tx: Tx, a: DinerAccess, deps?: PosDeps): Pro
     charges: charges.map((c) => ({ name: chargeLabel(c.name, c.percent), qty: c.qty, amount: String(chargeById.get(c.id)?.amount ?? '0.00') })),
     subtotal: String(priced.subtotal),
     discountTotal: String(priced.discountTotal),
+    voucher: voucher ? { label: voucherLabel(voucher), amount: String(priced.voucherDiscount) } : null,
     loyalty: loyaltyRows.map((r) => ({ name: r.name, amount: String(loyaltyById.get(r.id)?.amount ?? '0.00') })),
     total: String(priced.total),
     vatAmount: String(priced.vat.vatAmount),

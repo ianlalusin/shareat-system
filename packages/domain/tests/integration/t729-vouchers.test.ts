@@ -51,9 +51,10 @@ async function stocked(o: { flag?: boolean } = {}) {
 }
 type S = Awaited<ReturnType<typeof stocked>>;
 
+const free = (menuItemId: string, qty = 1) => ({ gives: 'items' as const, items: [{ menuItemId, qty }] });
 const issue = (s: S, o: Partial<Parameters<typeof issueVoucherBatch>[2]> = {}) =>
   asOrg(s.f.orgId, (tx) =>
-    issueVoucherBatch(tx, s.owner, { reason: 'promo', name: 'Opening promo', menuItemId: s.f.menu.pork.itemId, storeIds: null, expiresAt: inDays(30), count: 3, ...o }),
+    issueVoucherBatch(tx, s.owner, { reason: 'promo', name: 'Opening promo', ...free(s.f.menu.pork.itemId), storeIds: null, expiresAt: inDays(30), count: 3, ...o }),
   );
 const codesOf = async (batchId: string) => (await sql<{ code: string }[]>`select code from vouchers where batch_id = ${batchId} order by created_at, code`).map((r) => r.code);
 const voucherRow = async (code: string) =>
@@ -100,8 +101,8 @@ describe('T-729 issue', () => {
 
   it('a package or a refill cannot be the free item; a past expiry, an empty name, 0 or 501 codes and an unknown store are refused in words [kills: no a-la-carte check, no count bound]', async () => {
     const s = await stocked();
-    expect(await sentenceOf(issue(s, { menuItemId: s.f.menu.unli.itemId }))).toMatch(/package/);
-    expect(await sentenceOf(issue(s, { menuItemId: s.f.menu.refillRice.itemId }))).toMatch(/refill/);
+    expect(await sentenceOf(issue(s, free(s.f.menu.unli.itemId)))).toMatch(/package/);
+    expect(await sentenceOf(issue(s, free(s.f.menu.refillRice.itemId)))).toMatch(/refill/);
     expect(await sentenceOf(issue(s, { expiresAt: inDays(-1) }))).toMatch(/future/);
     expect(await sentenceOf(issue(s, { name: '   ' }))).toMatch(/name/);
     expect(await sentenceOf(issue(s, { count: 0 }))).toMatch(/1 to 500/);
@@ -115,7 +116,8 @@ describe('T-729 issue', () => {
   it('the database itself refuses a package batch (the trigger) and a malformed code [kills: relying on the domain check alone]', async () => {
     const s = await stocked();
     await expect(
-      sql`insert into voucher_batches (org_id, reason, name, menu_item_id, expires_at, issued_by) values (${s.f.orgId}, 'promo', 'x', ${s.f.menu.unli.itemId}, now() + interval '1 day', ${s.owner.personId})`,
+      sql`with b as (insert into voucher_batches (org_id, reason, name, expires_at, issued_by) values (${s.f.orgId}, 'promo', 'x', now() + interval '1 day', ${s.owner.personId}) returning id)
+        insert into voucher_batch_items (org_id, batch_id, line_no, menu_item_id, qty) select ${s.f.orgId}, b.id, 1, ${s.f.menu.unli.itemId}, 1 from b`,
     ).rejects.toThrow(/a-la-carte/);
     const { batchId } = await issue(s, { count: 1 });
     await expect(sql`insert into vouchers (org_id, batch_id, code) values (${s.f.orgId}, ${batchId}, 'abc0O1Il')`).rejects.toThrow(/vouchers_code_check/);
@@ -127,7 +129,7 @@ describe('T-729 issue', () => {
     const [first] = await sql<{ id: string }[]>`select id from vouchers where batch_id = ${batchId}`;
     const voucherId = first!.id;
     for (const who of [s.f.admin, s.f.manager, s.f.counter]) {
-      await refused(asOrg(s.f.orgId, (tx) => issueVoucherBatch(tx, who, { reason: 'promo', name: 'x', menuItemId: s.f.menu.pork.itemId, storeIds: null, expiresAt: inDays(5), count: 1 })));
+      await refused(asOrg(s.f.orgId, (tx) => issueVoucherBatch(tx, who, { reason: 'promo', name: 'x', ...free(s.f.menu.pork.itemId), storeIds: null, expiresAt: inDays(5), count: 1 })));
       await refused(asOrg(s.f.orgId, (tx) => cancelVoucher(tx, who, { voucherId })));
       await refused(asOrg(s.f.orgId, (tx) => cancelVoucherBatch(tx, who, { batchId })));
       await refused(asOrg(s.f.orgId, (tx) => listVoucherBatches(tx, who)));
@@ -229,7 +231,7 @@ describe('T-729 giving the voucher back (ruling 5)', () => {
     const [code] = await codesOf(batchId);
     const sessionId = await openTable(s);
     const got = await redeem(s, sessionId, code!);
-    await asOrg(s.f.orgId, (tx) => cancelLine(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, lineId: got.lineId, reason: 'Guest changed their mind' }));
+    await asOrg(s.f.orgId, (tx) => cancelLine(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, lineId: got.lineId!, reason: 'Guest changed their mind' }));
     expect(await voucherRow(code!)).toMatchObject({ status: 'active', used_store_id: null, used_session_id: null, used_line_id: null, used_by: null, used_at: null });
     expect((await auditRows(s.f, 'voucher.freed'))[0]!.entity_id).toBe(got.voucherId);
     const other = await openTable(s);
@@ -341,14 +343,14 @@ describe('T-729 accounting (S2)', () => {
     await asOrg(s.f.orgId, (tx) => markSoldOut(tx, s.f.counter, { storeId: s.f.storeId, menuItemId: s.f.menu.pork.itemId }).then(() => undefined));
     const batches = await asOrg(s.f.orgId, (tx) => listVoucherBatches(tx, s.owner)).then((p) => p.rows);
     const a = batches.find((b) => b.id === promo.batchId)!;
-    expect(a).toMatchObject({ issued: 2, used: 1, active: 1, expired: 0, cancelled: 0, foodCost: '20.00', itemName: expect.any(String) });
+    expect(a).toMatchObject({ issued: 2, used: 1, active: 1, expired: 0, cancelled: 0, foodCost: '20.00', takenOff: '0', items: [{ name: expect.any(String), qty: 1 }] });
     expect(batches.find((b) => b.id === complaint.batchId)).toMatchObject({ issued: 1, used: 0, foodCost: '0' });
     const detail = await asOrg(s.f.orgId, (tx) => loadVoucherBatch(tx, s.owner, promo.batchId));
     expect(detail.codes.map((c) => c.status).sort()).toEqual(['active', 'used']);
     expect(detail.codes.find((c) => c.status === 'used')!.usedStoreName).toBe(s.f.storeName);
     const [sold] = await sql<{ m: string }[]>`select to_char(entry_date, 'YYYY-MM') m from journal_entries where org_id = ${s.f.orgId} and source_type = 'pos_voucher_usage'`;
     const month = await asOrg(s.f.orgId, (tx) => voucherMonthSummary(tx, s.owner, sold!.m));
-    expect(month).toEqual([{ reason: 'promo', storeId: s.f.storeId, storeName: s.f.storeName, used: 1, foodCost: '20.00' }]);
+    expect(month).toEqual([{ reason: 'promo', storeId: s.f.storeId, storeName: s.f.storeName, used: 1, foodCost: '20.00', takenOff: '0' }]);
     void cc;
   });
 
@@ -361,7 +363,7 @@ describe('T-729 accounting (S2)', () => {
     // The clock at the moment of use reads a later month than the business day.
     const [later] = await sql<{ m: string }[]>`update vouchers set used_at = used_at + interval '40 days' where batch_id = ${batchId} returning to_char(used_at at time zone 'Asia/Manila', 'YYYY-MM') m`;
     expect(later!.m).not.toBe(sold!.m);
-    const row = { reason: 'promo', storeId: s.f.storeId, storeName: s.f.storeName, used: 1, foodCost: '20.00' };
+    const row = { reason: 'promo', storeId: s.f.storeId, storeName: s.f.storeName, used: 1, foodCost: '20.00', takenOff: '0' };
     expect(await asOrg(s.f.orgId, (tx) => voucherMonthSummary(tx, s.owner, sold!.m))).toEqual([row]);
     expect(await asOrg(s.f.orgId, (tx) => voucherMonthSummary(tx, s.owner, later!.m))).toEqual([]);
   });

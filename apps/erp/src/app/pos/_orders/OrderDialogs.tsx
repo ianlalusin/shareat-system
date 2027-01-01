@@ -7,7 +7,8 @@
  */
 import { standLabel } from '@shareat/domain/pos/stand-label';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Dialog } from '@/components/ui';
+import { Dialog, SignalTip } from '@/components/ui';
+import { ActionIcon } from '@/components/ui/action-icons';
 import { ItemsSoFar, ItemsSoFarTotal } from './ItemsSoFar';
 import { MenuPicker } from './MenuPicker';
 import type { MenuLike } from './menu-filter';
@@ -462,61 +463,115 @@ export function UnlockHeadsDialog({ label, reasons, needsPin, onClose, onConfirm
 }
 
 /**
- * T-729 S4: the cashier types (or scans into the box) a one-time voucher code. One box, Enter submits, the box is focused on open. A refusal ("already used at ... on ...",
- * "expired", "not valid at this store") is shown here in the server's words and the dialog stays; success closes it and the free line shows on the bill at the next state read.
+ * T-729 S4, T-801: the cashier types (or scans into the box) a one-time voucher code. Check shows what it gives and its terms, then Use voucher puts it on the bill; Enter does the
+ * next of the two. A refusal is shown here in the server's words and the window stays. A percent or peso voucher already on the bill is shown with its amount and Remove.
  */
 export const VOUCHER_OFFLINE = 'Vouchers need the internet. Connect this tablet, then try again.';
-export function VoucherDialog({ label, onClose, onRedeem }: { label: string; onClose: () => void; onRedeem: (code: string) => Promise<string | null> }) {
+const VOUCHER_SEND = 'min-h-16 w-full inline-flex items-center justify-center gap-2 rounded-full border border-transparent bg-brand px-8 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
+const VOUCHER_REMOVE = 'min-h-12 inline-flex items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+export function VoucherDialog({ label, onBill, onClose, onCheck, onRedeem, onRemove }: {
+  label: string;
+  onBill: { label: string; amount: string | null } | null;
+  onClose: () => void;
+  onCheck: (code: string) => Promise<{ ok: true; words: string; terms: string | null } | { ok: false; error: string }>;
+  onRedeem: (code: string) => Promise<string | null>;
+  onRemove: () => Promise<string | null>;
+}) {
   const [code, setCode] = useState('');
+  const [checked, setChecked] = useState<{ words: string; terms: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ready = code.trim().length > 0;
-  const submit = async () => {
-    if (!ready || busy) return;
+  const run = async (work: () => Promise<void>) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
-    const message = await onRedeem(code.trim());
+    await work();
     setBusy(false);
-    if (message) setError(message);
-    else onClose();
   };
+  const submit = () => {
+    if (!ready) return;
+    void run(async () => {
+      if (checked) {
+        const message = await onRedeem(code.trim());
+        if (message) setError(message);
+        else onClose();
+        return;
+      }
+      const r = await onCheck(code.trim());
+      if (r.ok) setChecked(r);
+      else setError(r.error);
+    });
+  };
+  const remove = () =>
+    void run(async () => {
+      const message = await onRemove();
+      if (message) setError(message);
+    });
   return (
     <Dialog
       open
       onClose={onClose}
       title={`Voucher for ${label}`}
-      description="Type the code from the voucher. The free item is added to this bill at ₱0."
       size="sm"
       footer={
-        <div className="space-y-2">
+        <div className="w-full space-y-2">
           {error ? <p role="alert" className="text-sm font-semibold text-danger">{error}</p> : null}
-          <button type="button" data-erp-size="free" className={SEND} disabled={!ready || busy} aria-disabled={!ready || busy} onClick={submit}>
-            {busy ? 'Checking…' : 'Use voucher'}
+          <button type="button" data-erp-size="free" className={VOUCHER_SEND} disabled={!ready || busy} aria-disabled={!ready || busy} onClick={submit}>
+            <ActionIcon name={checked ? 'check' : 'search'} size={20} />
+            {busy ? 'Checking…' : checked ? 'Use voucher' : 'Check'}
           </button>
         </div>
       }
     >
-      <label className="block space-y-2 text-sm font-semibold text-muted">
-        <span className="block">Voucher code</span>
-        <input
-          type="text"
-          data-erp-size="free"
-          className={FIELD}
-          value={code}
-          autoFocus
-          autoCapitalize="characters"
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          onKeyDown={(e: ReactKeyboardEvent<HTMLInputElement>) => {
-            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              void submit();
-            }
-          }}
-        />
-      </label>
+      <div className="space-y-4">
+        {onBill ? (
+          <div aria-label="Voucher on this bill" className="flex flex-wrap items-center justify-between gap-2">
+            <p className="min-w-0 text-base font-semibold">
+              {onBill.label}
+              {onBill.amount === null ? null : <span className="ml-2 tabular-nums">-{onBill.amount}</span>}
+            </p>
+            <button type="button" data-erp-size="free" className={VOUCHER_REMOVE} disabled={busy} aria-disabled={busy} onClick={remove}>
+              <ActionIcon name="trash" size={20} />
+              Remove
+            </button>
+          </div>
+        ) : null}
+        <label className="block space-y-2 text-sm font-semibold text-muted">
+          <span className="block">
+            Voucher code
+            <SignalTip kind="note" label="Voucher code">Type the code from the voucher and check it. Free items are added at ₱0; a percent or peso voucher comes off the bill.</SignalTip>
+          </span>
+          <input
+            type="text"
+            data-erp-size="free"
+            className={FIELD}
+            value={code}
+            autoFocus
+            autoCapitalize="characters"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => {
+              setCode(e.target.value.toUpperCase());
+              setChecked(null);
+              setError(null);
+            }}
+            onKeyDown={(e: ReactKeyboardEvent<HTMLInputElement>) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+        </label>
+        {checked ? (
+          <div role="status" className="space-y-2">
+            <p className="text-lg font-semibold">{checked.words}</p>
+            {checked.terms ? <p className="whitespace-pre-line text-sm text-muted">{checked.terms}</p> : null}
+          </div>
+        ) : null}
+      </div>
     </Dialog>
   );
 }

@@ -9,6 +9,7 @@ import { authorize, can, type Actor } from '@shareat/auth';
 import { logger } from '@shareat/core/logger';
 import { loyaltyRepo, posV1Repo, posV2Repo, type Tx } from '@shareat/db';
 import { loyaltyOfReceipt, type LoyaltyReceipt } from '../loyalty/bill';
+import { moneyVoucherOfBill } from '../vouchers/bill';
 import { gone } from '../shared/refusal';
 import { chargeLabel, priceSession } from './price';
 import { standLabel } from './stand-label';
@@ -30,6 +31,8 @@ export interface ReceiptPaper {
   discountTotal: string;
   /** T-734: the loyalty rewards taken off after the line discounts ('0.00' when none); total = subtotal - discountTotal - loyaltyDiscount. */
   loyaltyDiscount: string;
+  /** T-801: the money voucher taken off after the line discounts, before the rewards; null when none. total = subtotal - discountTotal - voucher - loyaltyDiscount. */
+  voucher: { label: string; amount: string } | null;
   /** T-734: the member, the rewards used, the points earned and the balance after this sale; null when the sale had no card. */
   loyalty: (LoyaltyReceipt & { rewardAmounts: { name: string; amount: string }[] }) | null;
   total: string;
@@ -92,6 +95,7 @@ async function loadReceiptPaper(tx: Tx, actor: Actor, input: { storeId: string; 
   let vat: ReceiptPaper['vat'] = null;
   const spentRewards = await loyaltyRepo.redemptionsOfReceipt(tx, orgId, receipt.id); // T-734: the rewards as they were when the codes were made, to reprice the receipt exactly
   let rewardAmounts: { name: string; amount: string }[] = [];
+  const voucher = toCentavos(money(receipt.voucherDiscount)) > 0n ? await moneyVoucherOfBill(tx, orgId, receipt.tableSessionId) : undefined; // T-801: a paid bill keeps its voucher
   try {
     const sessionLines = new Map((session ? await posV2Repo.listSessionLines(tx, orgId, input.storeId, session.id) : []).map((l) => [l.id, l]));
     const { rules } = await businessDateAndRules(tx, orgId, input.storeId, deps, receipt.issuedAtDevice);
@@ -100,6 +104,7 @@ async function loadReceiptPaper(tx: Tx, actor: Actor, input: { storeId: string; 
       vatRegistered,
       vatPercentBasisPoints: rules.vatPercentBasisPoints,
       scPwdPercentBasisPoints: rules.scPwdPercentBasisPoints,
+      ...(voucher ? { voucher: voucher.price } : {}),
       ...(spentRewards.length > 0 ? { loyalty: spentRewards.map((r) => ({ redemptionId: r.id, kind: r.rewardKind, value: r.rewardValue })) } : {}),
       lines: lines.map((l) => ({
         lineId: l.id,
@@ -140,6 +145,7 @@ async function loadReceiptPaper(tx: Tx, actor: Actor, input: { storeId: string; 
     subtotal: receipt.subtotal,
     discountTotal: receipt.discountTotal,
     loyaltyDiscount: receipt.loyaltyDiscount,
+    voucher: toCentavos(money(receipt.voucherDiscount)) > 0n ? { label: voucher?.label ?? 'Voucher', amount: receipt.voucherDiscount } : null,
     loyalty: await loyaltyOfReceipt(tx, orgId, receipt.id).then((l) => (l ? { ...l, rewardAmounts } : null)),
     total: receipt.total,
     charges: charges.map((c) => ({ name: chargeLabel(c.name, c.percent), qty: c.qty, amount: c.amount })),

@@ -208,3 +208,29 @@ describe('T-627 the Payment screen', () => {
     expect(Object.keys((sendEvent.mock.calls[0]![0] as { payload: object }).payload)).not.toContain('presetId');
   });
 });
+
+describe('T-801 the totals on the Payment screen add up', () => {
+  it('a line discount, a voucher, a reward and a charge: voucher and reward sit under Discounts, and Subtotal - discounts + charges = Due', async () => {
+    const discounted: BillLineRow = { ...PORK[0]!, discounts: [{ id: id(21), kind: 'preset', valueType: 'percent', value: '10', qty: 1, dinerNo: null, presetId: id(22), pending: false, removable: true, label: 'Promo 10%' }] };
+    await render({
+      ...bill([charge(1, 'Corkage', '40.00')], [discounted]),
+      voucher: { label: 'Voucher: ₱100 off', codeTail: 'AB12', kind: 'fixed', value: '100.00', maxOff: null, minBill: null },
+      loyalty: [{ redemptionId: id(71), name: 'Free drink', kind: 'fixed', value: '30.00' }],
+    });
+    const group = (name: string) => host.querySelector(`[role="group"][aria-label="${name}"]`);
+    expect(group('Discounts')!.textContent).toContain('Voucher: ₱100 off-100.00');
+    expect(group('Discounts')!.textContent).toContain('Loyalty: Free drink-30.00');
+    expect(group('Charges')!.textContent).not.toContain('Voucher');
+    expect(group('Charges')!.textContent).not.toContain('Loyalty');
+    const totals = host.querySelector('[data-region="bill-totals"]')!.textContent!;
+    // 500.00 - (25.00 line + 100.00 voucher + 30.00 reward) + 40.00 = 385.00
+    expect(totals).toContain('Subtotal 500.00 · discounts−155.00');
+    expect(totals).toContain('Charges (after VAT)+40.00');
+    expect(totals).toContain('Due₱385.00');
+  });
+
+  it('no Discounts group without a voucher or a reward', async () => {
+    await render(bill([]));
+    expect(host.querySelector('[role="group"][aria-label="Discounts"]')).toBeNull();
+  });
+});

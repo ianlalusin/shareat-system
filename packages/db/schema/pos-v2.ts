@@ -637,8 +637,12 @@ export const posDayCloses = pgTable(
     closedAt: timestamp('closed_at', { withTimezone: true }).notNull().defaultNow(),
     /** T-734 (migration 0337): the loyalty rewards this Z's receipts took off (the sum of their loyalty_discount); the sales day's loyalty_discount. 0 on every earlier Z. Declared LAST: ALTER TABLE ADD COLUMN appends, and the POS export's header follows declaration order. */
     loyaltyDiscount: numeric('loyalty_discount', { precision: 14, scale: 2 }).notNull().default('0'),
+    /** T-801 (migration 0375): the money vouchers this Z's receipts took off. */
+    voucherDiscount: numeric('voucher_discount', { precision: 14, scale: 2 }).notNull().default('0'),
   },
   (t) => [
+    check('pos_day_closes_voucher_discount_check', sql`${t.voucherDiscount} >= 0`),
+    check('pos_day_closes_voucher_discount_finite_check', sql`${t.voucherDiscount} > '-Infinity'::numeric and ${t.voucherDiscount} < 'Infinity'::numeric`),
     check('pos_day_closes_loyalty_discount_check', sql`${t.loyaltyDiscount} >= 0`),
     check('pos_day_closes_loyalty_discount_finite_check', sql`${t.loyaltyDiscount} > '-Infinity'::numeric and ${t.loyaltyDiscount} < 'Infinity'::numeric`),
     check('pos_day_closes_gross_total_finite_check', sql`${t.grossTotal} > '-Infinity'::numeric and ${t.grossTotal} < 'Infinity'::numeric`),
@@ -718,8 +722,12 @@ export const posSalesReceipts = pgTable(
     customerName: text('customer_name'),
     customerTin: text('customer_tin'),
     customerAddress: text('customer_address'),
+    /** T-801 (migration 0375): the money voucher taken off after the line discounts, before the loyalty rewards (posts to 4920 through the sales day). total = subtotal - discount_total - voucher_discount - loyalty_discount. */
+    voucherDiscount: numeric('voucher_discount', { precision: 14, scale: 2 }).notNull().default('0'),
   },
   (t) => [
+    check('pos_sales_receipts_voucher_discount_check', sql`${t.voucherDiscount} >= 0`),
+    check('pos_sales_receipts_voucher_discount_finite_check', sql`${t.voucherDiscount} > '-Infinity'::numeric and ${t.voucherDiscount} < 'Infinity'::numeric`),
     // NOTE: pos_sales_receipts_customer_{name,tin,address}_check are hand-added in migration 0358.
     check('pos_sales_receipts_subtotal_finite_check', sql`${t.subtotal} > '-Infinity'::numeric and ${t.subtotal} < 'Infinity'::numeric`),
     check('pos_sales_receipts_discount_total_finite_check', sql`${t.discountTotal} > '-Infinity'::numeric and ${t.discountTotal} < 'Infinity'::numeric`),
@@ -747,7 +755,7 @@ export const posSalesReceipts = pgTable(
     check('pos_sales_receipts_receipt_seq_check', sql`${t.terminalSeq} > 0`),
     check('pos_sales_receipts_discount_total_check', sql`${t.discountTotal} >= 0`),
     check('pos_sales_receipts_total_check', sql`${t.total} >= 0`),
-    check('pos_sales_receipts_total_identity_check', sql`${t.total} = ${t.subtotal} - ${t.discountTotal} - ${t.loyaltyDiscount}`),
+    check('pos_sales_receipts_total_identity_check', sql`${t.total} = ${t.subtotal} - ${t.discountTotal} - ${t.voucherDiscount} - ${t.loyaltyDiscount}`),
     check('pos_sales_receipts_loyalty_discount_check', sql`${t.loyaltyDiscount} >= 0`),
     check('pos_sales_receipts_loyalty_discount_finite_check', sql`${t.loyaltyDiscount} > '-Infinity'::numeric and ${t.loyaltyDiscount} < 'Infinity'::numeric`),
     // NOTE: pos_sales_receipts_charge_total_check / _finite_check - hand-added in migration 0275 (T-627).

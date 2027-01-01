@@ -74,9 +74,9 @@ export function refundAmountsOfLine(line: LineRow, refundedQty: number, refunded
  * (largest remainder, earliest line first on a tie), so refunding EVERY unit of EVERY line gives back exactly `total` (= the sum of the nets less the reward) and a refund never hands
  * back the 4910 part. Frozen lines, so every call agrees. No reward: each line's own net, untouched.
  */
-export function effectiveNets(lines: readonly { id: string; net: string }[], loyaltyDiscount: string): Map<string, bigint> {
+export function effectiveNets(lines: readonly { id: string; net: string }[], loyaltyDiscount: string, voucherDiscount = '0'): Map<string, bigint> {
   const nets = lines.map((l) => toCentavos(money(l.net)));
-  const reward = toCentavos(money(loyaltyDiscount));
+  const reward = toCentavos(money(loyaltyDiscount)) + toCentavos(money(voucherDiscount)); // T-801: a money voucher is shared the same way
   const sum = nets.reduce((a, n) => a + n, 0n);
   const shares = nets.map(() => 0n);
   if (reward > 0n && sum > 0n) {
@@ -312,7 +312,7 @@ export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInpu
   const earlierLines = await posV2Repo.listRefundLinesOfReceipts(tx, orgId, [receiptId]);
   const refundedOf = (lineId: string): { qty: number; cents: bigint } =>
     earlierLines.filter((l) => l.receiptLineId === lineId).reduce((a, l) => ({ qty: a.qty + l.qty, cents: a.cents + toCentavos(money(l.amount)) }), { qty: 0, cents: 0n });
-  const paidNets = effectiveNets(receiptLines, receipt.loyaltyDiscount); // T-734: what the customer paid per line, after the bill-level reward
+  const paidNets = effectiveNets(receiptLines, receipt.loyaltyDiscount, receipt.voucherDiscount); // T-734/T-801: what the customer paid per line, after the voucher and the reward
   const refundLines: posV2Repo.NewRefundLine[] = [];
   let total = 0n;
   for (const w of wantLines) {

@@ -14,6 +14,8 @@ export interface ReadingJson {
   discountTotal: string;
   /** T-734: Σ of the loyalty rewards (not in `discountTotal`); absent from older callers. */
   loyaltyDiscount?: string;
+  /** T-801: Σ of the money vouchers; absent from older callers. */
+  voucherDiscount?: string;
   /** T-627: Σ of the store charges (inside `grossTotal`); absent from older callers. */
   chargeTotal?: string;
   discounts: { senior: string; pwd: string; other: string };
@@ -71,6 +73,7 @@ export function readingSlipView(reading: ReadingJson, ctx: SlipContext): Reading
     discounts: { senior: amountOf(reading.discounts.senior), pwd: amountOf(reading.discounts.pwd), other: amountOf(reading.discounts.other) },
     discountTotal: amountOf(reading.discountTotal),
     ...(reading.loyaltyDiscount ? { loyaltyDiscount: amountOf(reading.loyaltyDiscount) } : {}),
+    ...(reading.voucherDiscount ? { voucherDiscount: amountOf(reading.voucherDiscount) } : {}),
     ...(reading.chargeTotal ? { chargeTotal: amountOf(reading.chargeTotal) } : {}),
     grossTotal: amountOf(reading.grossTotal),
     unliSales: amountOf(reading.unliSales),

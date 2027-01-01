@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { Dialog } from '@/components/ui';
 import { claimOfferLabel, type ApprovedClaimView } from '../_lobby/claims';
 import { AmountPad } from './AmountPad';
-import { appendAmountKey, checkDiscount, freeUnits, type BillLine, type DiscountAdd } from './logic';
+import { appendAmountKey, checkDiscount, freeUnits, type BillCarries, type BillLine, type DiscountAdd } from './logic';
 import type { PresetLike } from './bill';
 import { LineApprovalField } from '../_shell/LineApprovalField';
 import type { LineApprovalMode } from '../_shell/line-approval';
@@ -25,9 +25,11 @@ type Choice = { type: 'preset'; presetId: string } | { type: 'custom' } | { type
 
 export type SheetTarget = { kind: 'line'; line: BillLine } | { kind: 'all' };
 
-export function DiscountSheet({ target, bill, heads, presets, approvalMode = 'none', lobbyClaims = [], onClose, onAdd, onApplyAll }: {
+export function DiscountSheet({ target, bill, carries, heads, presets, approvalMode = 'none', lobbyClaims = [], onClose, onAdd, onApplyAll }: {
   target: SheetTarget;
   bill: readonly BillLine[];
+  /** The money voucher and rewards on the bill: neither shares it with senior / PWD. */
+  carries?: BillCarries;
   heads: number;
   presets: readonly PresetLike[];
   /** T-576: the store asks for a manager PIN on a custom or preset discount (and on every-line), or flags it for review when offline. Senior/PWD are never asked. */
@@ -58,7 +60,7 @@ export function DiscountSheet({ target, bill, heads, presets, approvalMode = 'no
           : { lineId: line.lineId, kind: choice.type, qty, dinerNo }
       : null;
   // The sheet shows the refusal as soon as a choice breaks a rule; an unfinished custom amount is not a refusal yet.
-  const refusal = add ? checkDiscount(bill, heads, add) : null;
+  const refusal = add ? checkDiscount(bill, heads, add, carries) : null;
   const waitingForValue = choice?.type === 'custom' && value === '';
   // A senior/PWD discount is the statutory rate, never a cashier's choice, so it never asks for a PIN.
   const mode: LineApprovalMode = choice?.type === 'senior' || choice?.type === 'pwd' ? 'none' : approvalMode;

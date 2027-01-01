@@ -232,6 +232,20 @@ describe('the discount sheet shows the server\'s sentence before sending (R2)', 
     expect(checkDiscount([TEA], 4, { lineId: 'TEA', kind: 'custom', qty: 1, valueType: 'fixed', value: '0' })).toBe('A peso discount is more than 0 and at most the item price.');
   });
 
+  it('T-801: no senior or PWD on a bill with a money voucher or a loyalty reward, in the server\'s sentences; allowed without', async () => {
+    const { checkDiscount } = await logic();
+    const voucher = { label: 'Voucher: 10% off', kind: 'percent', value: '10', maxOff: null, minBill: null };
+    const loyalty = [{ redemptionId: 'R', name: 'Free drink', kind: 'fixed', value: '50' }];
+    for (const kind of ['senior', 'pwd'] as const) {
+      const add = { lineId: 'CORN', kind, qty: 1, dinerNo: 1 };
+      expect(checkDiscount([CORN()], 4, add, { voucher })).toBe("This bill has a voucher on it, and a voucher can't be used with a senior or PWD discount. Remove the voucher first.");
+      expect(checkDiscount([CORN()], 4, add, { loyalty })).toBe("This bill has a reward on it, and a reward can't be used with a senior or PWD discount. Remove the reward first.");
+      expect(checkDiscount([CORN()], 4, add, {})).toBeNull();
+      expect(checkDiscount([CORN()], 4, add, { loyalty: [] })).toBeNull();
+    }
+    expect(checkDiscount([CORN()], 4, { lineId: 'CORN', kind: 'preset', qty: 1 }, { voucher, loyalty })).toBeNull();
+  });
+
   it('freeUnits (the qty stepper\'s maximum): qty minus covered; a bundle line has its heads', async () => {
     const { freeUnits } = await logic();
     expect(freeUnits(PKG([sen(1)]))).toBe(3);

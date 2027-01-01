@@ -291,6 +291,8 @@ export const salesDays = pgTable(
     otherCharges: numeric('other_charges', { precision: 14, scale: 2 }).notNull().default('0'),
     /** DEF-1085 (migration 0368): refunded service charges from a POS day close (posts as Dr 2160, not Dr 4950). Only on source = 'pos_receipts'. */
     serviceChargeRefunded: numeric('service_charge_refunded', { precision: 14, scale: 2 }).notNull().default('0'),
+    /** T-801 (migration 0375): the money vouchers taken off the day's bills (the Z's sum); routeSalesDay debits 4920. Only on a source = 'pos_receipts' day. */
+    voucherDiscount: numeric('voucher_discount', { precision: 14, scale: 2 }).notNull().default('0'),
 
     // ── The tender side: where the money went ─────────────────────────────────────────
     /** -> 1110 Cash on hand — cashier. Selling cash always enters the till first, so the
@@ -377,6 +379,9 @@ export const salesDays = pgTable(
     check('sales_days_loyalty_discount_check', sql`${t.loyaltyDiscount} >= 0`),
     check('sales_days_loyalty_discount_finite_check', sql`${t.loyaltyDiscount} > '-Infinity'::numeric and ${t.loyaltyDiscount} < 'Infinity'::numeric`),
     check('sales_days_loyalty_only_on_pos_receipts_check', sql`${t.source} = 'pos_receipts' or ${t.loyaltyDiscount} = 0`),
+    check('sales_days_voucher_discount_check', sql`${t.voucherDiscount} >= 0`),
+    check('sales_days_voucher_discount_finite_check', sql`${t.voucherDiscount} > '-Infinity'::numeric and ${t.voucherDiscount} < 'Infinity'::numeric`),
+    check('sales_days_voucher_only_on_pos_receipts_check', sql`${t.source} = 'pos_receipts' or ${t.voucherDiscount} = 0`),
     check('sales_days_service_charge_refunded_check', sql`${t.serviceChargeRefunded} >= 0`),
     check('sales_days_service_charge_refunded_finite_check', sql`${t.serviceChargeRefunded} > '-Infinity'::numeric and ${t.serviceChargeRefunded} < 'Infinity'::numeric`),
     check('sales_days_sc_refunded_only_on_pos_receipts_check', sql`${t.source} = 'pos_receipts' or ${t.serviceChargeRefunded} = 0`),

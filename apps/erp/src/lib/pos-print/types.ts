@@ -86,6 +86,8 @@ export interface ReceiptView {
   lines: ReceiptLine[];
   subtotal: Money;
   discountTotal: Money;
+  /** T-801: the money voucher, printed under DISCOUNTS and before the rewards. Absent prints exactly as before. */
+  voucher?: { label: string; amount: Money };
   /** T-734: loyalty rewards taken off AFTER the line discounts (each prints as its own line under DISCOUNTS), and the card's points. `pointsEarned` / `balanceAfter` are on the till's own print (worked out from the card's balance the till was shown) and on a reprint of a saved receipt. Absent prints exactly as before. */
   loyalty?: { rewards: { name: string; amount: Money }[]; maskedPhone?: string; pointsEarned?: number | null; balanceAfter?: number | null };
   /** The goods, after discounts (the VAT block under it adds up to this). Store charges are NOT in it. */
@@ -180,6 +182,8 @@ export interface ReadingSlipView {
   discountTotal: Money;
   /** T-734: Σ of the loyalty rewards taken off AFTER the line discounts (not in `discountTotal`); printed only above zero so the paper adds up to the gross. */
   loyaltyDiscount?: Money;
+  /** T-801: Σ of the money vouchers (not in `discountTotal`); printed only above zero. */
+  voucherDiscount?: Money;
   /** T-627: Σ of the store charges; printed only above zero. `grossTotal` includes it. */
   chargeTotal?: Money;
   grossTotal: Money;

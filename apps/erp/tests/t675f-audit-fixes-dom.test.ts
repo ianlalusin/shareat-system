@@ -139,3 +139,11 @@ describe('remittance split', () => {
     expect(s).toContain('count={Math.max(variances.length, orgVarianceCount)}');
   });
 });
+
+describe('the header never covers the rows', () => {
+  it('the table is its own scroll box, so a header offset for the page bars would push it onto the first rows', () => {
+    const source = readFileSync(resolve(process.cwd(), 'apps/erp/src/components/ui/PagedTable.tsx'), 'utf8');
+    const header = /className=\{`(sticky [^`]*)`\}/.exec(source)![1]!;
+    expect(header.match(/(?:[a-z0-9]+:)?top-\S+/g)).toEqual(['top-0']);
+  });
+});

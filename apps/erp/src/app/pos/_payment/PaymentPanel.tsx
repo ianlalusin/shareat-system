@@ -10,9 +10,9 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { PAYMENT_CHANGED, type PendingCheck } from '../_orders/pending';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
-import { fromCentavos, money, toCentavos } from '@shareat/core/money';
+import { add, fromCentavos, money, toCentavos } from '@shareat/core/money';
 import { nativeAttrs, POS_STATUTORY_HOLDER_RULES, rulesOf } from '@shareat/domain/field-rules';
-import { chargeLabel, type PricedSession } from '@shareat/domain/pos/price';
+import { chargeLabel, payBelowMinimumSentence, type PricedSession } from '@shareat/domain/pos/price';
 import { Banner } from '@/components/ui';
 import { peso } from '@/lib/format';
 import { billAskedBanner } from '../_orders/bill-asked';
@@ -308,12 +308,12 @@ export function PaymentPanel(p: PaymentPanelProps) {
   const billLoyalty = useMemo(() => p.bill.loyalty ?? [], [p.bill.loyalty]); // T-734: nor rewards
   const priced = useMemo<PricedSession | null>(() => {
     try {
-      return priceBill({ lines: toPriceLines(p.bill.lines), charges: toPriceCharges(billCharges), loyalty: toPriceLoyalty(billLoyalty), rules: p.rules, vatRegistered: p.vatRegistered });
+      return priceBill({ lines: toPriceLines(p.bill.lines), charges: toPriceCharges(billCharges), loyalty: toPriceLoyalty(billLoyalty), voucher: p.bill.voucher, rules: p.rules, vatRegistered: p.vatRegistered });
     } catch (err) {
       console.error('[pos pay] could not price the bill', err);
       return null;
     }
-  }, [p.bill.lines, billCharges, billLoyalty, p.rules, p.vatRegistered]);
+  }, [p.bill.lines, billCharges, billLoyalty, p.bill.voucher, p.rules, p.vatRegistered]);
 
   const rewardExcess = useMemo(() => (priced ? rewardExcessCents(toPriceLoyalty(billLoyalty), priced) : 0n), [priced, billLoyalty]);
   const diners = useMemo(() => statutoryDiners(p.bill.lines), [p.bill.lines]);
@@ -330,7 +330,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
   const allRows = diner.row ? [diner.row, ...rows] : rows;
   const summary = paymentSummary({ total, rows: allRows, tenders: p.tenders });
   const notLoaded = p.loadFailed === true && p.bill.lines.length === 0;
-  const billProblem = notLoaded ? BILL_LOAD_FAILED : p.bill.problem ?? (priced === null ? 'This bill could not be priced. Check the lines and try again.' : p.bill.lines.length === 0 ? 'There is nothing on this table to pay for.' : null);
+  const billProblem = notLoaded ? BILL_LOAD_FAILED : p.bill.problem ?? (priced === null ? 'This bill could not be priced. Check the lines and try again.' : p.bill.lines.length === 0 ? 'There is nothing on this table to pay for.' : priced.voucherBelowMinimum ? payBelowMinimumSentence(p.bill.voucher!.minBill!) : null);
   const stop = billProblem ?? diner.problem;
   const detail = stop ? null : payBlockerDetail({ total, rows: allRows, tenders: p.tenders, diners, holders });
   const blocker = stop ?? detail?.message ?? null;
@@ -496,6 +496,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
         issuedAtLocal: formatBusinessDateTime(now, { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', ''),
         footerLines: [],
         lines: receiptLinesOf(p.bill.lines, priced),
+        ...(p.bill.voucher ? { voucherLabel: p.bill.voucher.label } : {}),
         scPwdDiscount,
         charges: billCharges.map((c, n) => ({ name: chargeLabel(c.name, c.percent), qty: c.qty, amount: priced.charges[n]!.amount })),
         ...(billLoyalty.length > 0 || p.bill.loyaltyCard
@@ -562,23 +563,34 @@ export function PaymentPanel(p: PaymentPanelProps) {
               ))}
             </ul>
           ) : null}
-          <div className="mt-3 border-t border-dashed border-surface-border pt-2" role="group" aria-label="Charges">
+          {p.bill.voucher || billLoyalty.length > 0 ? (
+            <div className="mt-4 border-t border-dashed border-surface-border pt-2" role="group" aria-label="Discounts">
+              <h3 className="text-base font-semibold">Discounts</h3>
+              {p.bill.voucher ? (
+                <p aria-label="Voucher on this bill" className="flex items-center justify-between gap-2 px-2 text-base">
+                  <span className="min-w-0 truncate">{p.bill.voucher.label}</span>
+                  <span className="font-semibold tabular-nums">-{printAmount(priced?.voucherDiscount ?? '0.00')}</span>
+                </p>
+              ) : null}
+              {billLoyalty.length > 0 ? (
+                <ul aria-label="Loyalty rewards on this bill">
+                  {billLoyalty.map((l, n) => (
+                    <li key={l.redemptionId} className="flex items-center justify-between gap-2 px-2 text-base">
+                      <span className="min-w-0 truncate" title={l.name}>Loyalty: {l.name}</span>
+                      <span className="font-semibold tabular-nums">-{printAmount(priced?.loyalty[n]?.amount ?? '0.00')}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="mt-4 border-t border-dashed border-surface-border pt-2" role="group" aria-label="Charges">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-base font-semibold">Charges</h3>
               <button type="button" data-erp-size="free" className={SECONDARY} disabled={p.bill.lines.length === 0 || billCharges.length >= CHARGE_MAX_PER_TABLE} title={billCharges.length >= CHARGE_MAX_PER_TABLE ? CHARGE_SENTENCES.tooMany : undefined} onClick={() => setChargeSheet(true)}>
                 + Add charge
               </button>
             </div>
-            {billLoyalty.length > 0 ? (
-              <ul aria-label="Loyalty rewards on this bill">
-                {billLoyalty.map((l, n) => (
-                  <li key={l.redemptionId} className="flex items-center justify-between gap-2 px-2 text-base">
-                    <span className="min-w-0 truncate" title={l.name}>Loyalty: {l.name}</span>
-                    <span className="font-semibold tabular-nums">-{printAmount(priced?.loyalty[n]?.amount ?? '0.00')}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
             <ul aria-label="Charges on this bill">
               {billCharges.map((c, n) => (
                 <li key={c.id} className="flex items-center justify-between gap-2 px-2 text-base">
@@ -623,7 +635,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
           <div data-region="bill-totals" className="shrink-0 border-t-2 border-ink px-4 py-3">
             <p className="flex justify-between gap-3 text-base font-semibold">
               <span>Subtotal {printAmount(priced.subtotal)} · discounts</span>
-              <span className="tabular-nums">−{printAmount(priced.discountTotal)}</span>
+              <span className="tabular-nums">−{printAmount(add(add(money(priced.discountTotal), money(priced.voucherDiscount)), money(priced.loyaltyDiscount)))}</span>
             </p>
             {priced.charges.length > 0 ? (
               <p className="flex justify-between gap-3 text-base font-semibold">
@@ -806,6 +818,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
         <DiscountSheet
           target={sheet}
           bill={p.bill.lines}
+          carries={p.bill}
           heads={p.heads}
           presets={p.presets}
           approvalMode={approvalMode}

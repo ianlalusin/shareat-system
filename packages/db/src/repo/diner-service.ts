@@ -189,6 +189,18 @@ export async function billLoyalty(tx: Tx, orgId: string, sessionId: string): Pro
   ).map((r) => ({ id: String(r.id), name: String(r.reward_name), pointsCost: Number(r.points_cost), kind: r.reward_kind as 'fixed' | 'percent', value: String(r.reward_value) }));
 }
 
+export interface BillVoucherRow {
+  readonly kind: 'percent' | 'fixed';
+  readonly value: string;
+  readonly maxOff: string | null;
+  readonly minBill: string | null;
+}
+/** T-801 (migration 0375): the percent or peso voucher on this phone's own table, without its code. */
+export async function billVoucher(tx: Tx, orgId: string, sessionId: string): Promise<BillVoucherRow | undefined> {
+  const [r] = rowsOf(await tx.execute(sql`select gives, value::text as value, max_off::text as max_off, min_bill::text as min_bill from diner_bill_voucher where org_id = ${orgId} and session_id = ${sessionId}`));
+  return r ? { kind: r.gives as 'percent' | 'fixed', value: String(r.value), maxOff: r.max_off === null ? null : String(r.max_off), minBill: r.min_bill === null ? null : String(r.min_bill) } : undefined;
+}
+
 /** Units asked and served of each of this phone's CONFIRMED order requests (a request with no written line has no entry). */
 export async function requestProgress(tx: Tx, orgId: string, participantId: string): Promise<Map<string, { unitsTotal: number; unitsServed: number }>> {
   const rows = rowsOf(await tx.execute(sql`select request_id, units_total, units_served from diner_request_progress where org_id = ${orgId} and participant_id = ${participantId}`));
