@@ -1,6 +1,6 @@
 /** T-729 - every voucher refusal in plain words. None of them carries the code text. */
 import { formatBusinessDateTime } from '@shareat/core/datetime';
-import { payBelowMinimumSentence } from '../pos/price';
+import { payBelowMinimumSentence, SENIOR_ON_VOUCHER_BILL_SENTENCE } from '../pos/price';
 
 const day = (d: Date): string => formatBusinessDateTime(d, { dateStyle: 'medium' });
 const when = (d: Date): string => formatBusinessDateTime(d, { dateStyle: 'medium', timeStyle: 'short' });
@@ -17,7 +17,7 @@ export const VOUCHER_SENTENCES = {
   NO_CODE: 'Type or scan the voucher code first.',
   NO_ITEMS: 'This voucher has no free item on it. Ask a manager to cancel it and issue a new one.',
   SENIOR_BILL: "A voucher can't be used on a senior or PWD bill.",
-  SENIOR_ON_VOUCHER_BILL: "This bill has a voucher on it, and a voucher can't be used with a senior or PWD discount. Remove the voucher first.",
+  SENIOR_ON_VOUCHER_BILL: SENIOR_ON_VOUCHER_BILL_SENTENCE,
   ONE_PER_BILL: 'This bill already has a voucher. Remove it first.',
   BELOW_MINIMUM: (minimum: string, amount: string) => `This voucher needs a bill of at least ${minimum}. This bill is ${amount}.`,
   PAY_BELOW_MINIMUM: payBelowMinimumSentence,

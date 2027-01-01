@@ -308,7 +308,9 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   const pays = input.payments;
   // Ian, 16 Dec (D2): a reward that covers the whole bill leaves exactly 0.00 to pay, and that bill closes with no payment (v1 left such a table unclosable). Only then; otherwise a payment is still needed.
   const coveredByReward = compare(money(priced.amountDue), money('0')) === 0 && compare(add(money(priced.loyaltyDiscount), money(priced.voucherDiscount)), money('0')) > 0;
-  if (!Array.isArray(pays) || pays.length < (depositReservation || coveredByReward ? 0 : 1) || pays.length > MAX_PAYMENTS) throw refuse('pos: payment count', `Take between 1 and ${MAX_PAYMENTS} payments.`);
+  // T-801: a queued sale whose voucher covered the whole bill on the tablet, before another tablet cut the bill below the minimum: recorded with its gap, never refused.
+  const coveredOnTablet = reallyQueued && priced.voucherBelowMinimum && toCentavos(deviceTotal) === 0n && toCentavos(deviceCharges) === 0n;
+  if (!Array.isArray(pays) || pays.length < (depositReservation || coveredByReward || coveredOnTablet ? 0 : 1) || pays.length > MAX_PAYMENTS) throw refuse('pos: payment count', `Take between 1 and ${MAX_PAYMENTS} payments.`);
   const tenders = new Map((await posV2Repo.listTenders(tx, actor.orgId, pays.map((p) => String(p.tenderId)))).map((t) => [t.id, t]));
   const rows = pays.map((p) => {
     const t = tenders.get(String(p.tenderId));

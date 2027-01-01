@@ -179,6 +179,10 @@ export function givesWords(v: VoucherGivesWords): string {
 /** Why Pay is off and why the server refuses, in the same words. */
 export const payBelowMinimumSentence = (minBill: string): string => `This bill is below the ${formatMoney(money(minBill))} minimum for its voucher. Add to the bill or remove the voucher.`;
 
+/** A senior/PWD discount refused on a bill with a reward or a money voucher: the tablet and the server say it in the same words. */
+export const SENIOR_ON_REWARD_BILL_SENTENCE = "This bill has a reward on it, and a reward can't be used with a senior or PWD discount. Remove the reward first.";
+export const SENIOR_ON_VOUCHER_BILL_SENTENCE = "This bill has a voucher on it, and a voucher can't be used with a senior or PWD discount. Remove the voucher first.";
+
 /** The bill's line for a money voucher: "Voucher: 10% off". The amount prints beside it. */
 export const voucherLabel = (v: Pick<PriceVoucherInput, 'kind' | 'value' | 'maxOff'>): string => `Voucher: ${givesWords({ gives: v.kind, value: v.value })}`;
 

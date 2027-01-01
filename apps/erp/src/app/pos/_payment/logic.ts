@@ -6,7 +6,7 @@
  */
 import { fromCentavos, money, toCentavos, type Money } from '@shareat/core/money';
 import { checkAll, POS_PAYMENT_REFERENCE_RULES } from '@shareat/domain/field-rules';
-import { priceSession, type PriceChargeInput, type PriceLineInput, type PriceLoyaltyInput, type PriceVoucherInput, type PricedSession } from '@shareat/domain/pos/price';
+import { priceSession, SENIOR_ON_REWARD_BILL_SENTENCE, SENIOR_ON_VOUCHER_BILL_SENTENCE, type PriceChargeInput, type PriceLineInput, type PriceLoyaltyInput, type PriceVoucherInput, type PricedSession } from '@shareat/domain/pos/price';
 import { saveFailureMessage, type NewPosEvent, type PosEvent } from '@/lib/pos-device';
 import type { ApprovalFields } from '../_shell/line-approval';
 import { printAmount } from '@/lib/pos-print/layout';
@@ -220,8 +220,14 @@ const freeSentence = (name: string, free: number): string =>
 
 const isZeroPrice = (unitPrice: string): boolean => amountCents(unitPrice) === 0n;
 
+/** What the bill carries beside its lines: a money voucher and loyalty rewards (`ProjectedBill` has both). */
+export interface BillCarries {
+  voucher?: unknown;
+  loyalty?: readonly unknown[];
+}
+
 /** null = the sheet may add it; otherwise the server's own sentence. `heads` is the table's billed heads. */
-export function checkDiscount(bill: readonly BillLine[], heads: number, add: DiscountAdd): string | null {
+export function checkDiscount(bill: readonly BillLine[], heads: number, add: DiscountAdd, carries: BillCarries = {}): string | null {
   const line = bill.find((l) => l.lineId === add.lineId);
   if (!line) return SENTENCES.lineGone;
   if (isZeroPrice(line.unitPrice)) return SENTENCES.freeItem;
@@ -232,6 +238,9 @@ export function checkDiscount(bill: readonly BillLine[], heads: number, add: Dis
   if (add.kind === 'senior' || add.kind === 'pwd') {
     const dinerNo = add.dinerNo;
     if (dinerNo === undefined || !Number.isInteger(dinerNo) || dinerNo < 1 || dinerNo > DINER_MAX) return SENTENCES.pickDiner;
+    // Said here too, or an offline tablet takes the discount, collects the lower total and the sale is refused when it is sent.
+    if (carries.loyalty?.length) return SENIOR_ON_REWARD_BILL_SENTENCE;
+    if (carries.voucher) return SENIOR_ON_VOUCHER_BILL_SENTENCE;
     const all = bill.flatMap((l) => l.discounts.map((d) => ({ ...d, lineKind: l.kind })));
     const statutory = all.filter((d) => d.kind === 'senior' || d.kind === 'pwd');
     const sameDiner = statutory.filter((d) => d.dinerNo === dinerNo);

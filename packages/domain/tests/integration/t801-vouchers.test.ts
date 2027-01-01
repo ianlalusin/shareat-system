@@ -21,7 +21,7 @@ import {
 import { issueDinerJoinCode, joinTableByCode, loadDinerBill } from '../../src/diner';
 import { receiptPaperOf, xReading } from '../../src/pos';
 import { fillTerms, listVoucherTermsTemplates, retireVoucherTermsTemplate, saveVoucherTermsTemplate, updateVoucherBatchTerms, verifySalesDay } from '../../src';
-import { actorOf, asOrg, close, closeAll, D1, iso, journalLines, manila, pinOf, RATES, salesDaysOf, sell, sql, uuid, world, type World } from './_fixtures/t531-day-close';
+import { actorOf, asOrg, close, closeAll, D1, D2, iso, journalLines, manila, pinOf, RATES, salesDaysOf, sell, sql, uuid, world, type World } from './_fixtures/t531-day-close';
 
 afterAll(closeAll);
 
@@ -155,7 +155,9 @@ describe('T-801 a percent or peso voucher on the bill', () => {
     expect(await sentenceOf(use(s, (await table(s)).sessionId, a.code))).toMatch(/already used/);
   });
 
-  it('two cashiers, one code; two vouchers, one bill; a senior discount and a voucher at once: one wins each time [kills: no lock]', async () => {
+  // What each case proves: one code at two tables is held by the voucher row lock and the status='active' guard of the update; two codes at one bill by the table lock and the
+  // one-money-voucher-per-bill unique index; only the senior + voucher race is held by the table lock alone.
+  it('two cashiers, one code; two vouchers, one bill; a senior discount and a voucher at once: one wins each time [third case kills: no table lock]', async () => {
     const s = await stocked();
     const a = await fixed(s, '50');
     const t1 = await table(s);
@@ -243,6 +245,53 @@ describe('T-801 paying a bill with a money voucher', () => {
     expect(await receiptOf(sessionId)).toMatchObject({ voucher_discount: '0.00', total: '250.00' });
     expect(await voucher(code)).toMatchObject({ status: 'active', used_session_id: null });
     expect((await audits(s.f, 'voucher.freed')).at(-1)!.after).toMatchObject({ why: 'below_minimum' });
+  });
+});
+
+describe('T-801 a covered bill that another tablet cut below the minimum', () => {
+  /** A fixed 900 voucher with a 400 minimum covers the 500.00 bill; then the bill drops to 250.00. The tablet, which saw 0.00, sends no payment. */
+  async function cut(s: S) {
+    const { code } = await fixed(s, '900', { minBill: '400' });
+    const { sessionId, lineId } = await table(s);
+    await use(s, sessionId, code);
+    await asOrg(s.f.orgId, (tx) => cancelLine(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, lineId, reason: 'Guest changed their mind' }));
+    await asOrg(s.f.orgId, (tx) => addLines(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId, lines: [{ lineId: uuid(), menuItemId: s.f.menu.pork.itemId, variantId: s.f.menu.pork.variantId, qty: 1, addedAtDevice: iso(new Date()) }] }));
+    return { code, sessionId };
+  }
+
+  it('really queued: recorded with no payment, the voucher given back and the gap recorded [kills: the payment count refusal]', async () => {
+    const s = await stocked();
+    const { code, sessionId } = await cut(s);
+    await pay(s, sessionId, { offline: true, minutesAgo: 10, device: { total: '0.00' }, pay: false });
+    expect(await receiptOf(sessionId)).toMatchObject({ voucher_discount: '0.00', total: '250.00', device_total: '0.00' });
+    expect(await voucher(code)).toMatchObject({ status: 'active', used_session_id: null });
+    expect((await audits(s.f, 'voucher.freed')).at(-1)!.after).toMatchObject({ why: 'below_minimum' });
+    const gaps = [...(await audits(s.f, 'pos.sale_payment_shortfall')), ...(await audits(s.f, 'pos.sale_payment_variance'))];
+    expect(gaps.map((g) => g.after.gap)).toEqual(['250.00']);
+  });
+
+  it('nothing else pays with no payment: not a sale that did not sit in the queue, nor a queued one whose tablet still had money to take', async () => {
+    const s = await stocked();
+    const { code, sessionId } = await cut(s);
+    const below = /below the ₱400\.00 minimum/;
+    expect(await sentenceOf(pay(s, sessionId, { device: { total: '0.00' }, pay: false }))).toMatch(below);
+    expect(await sentenceOf(pay(s, sessionId, { offline: true, minutesAgo: 0, device: { total: '0.00' }, pay: false }))).toMatch(below);
+    expect(await sentenceOf(pay(s, sessionId, { offline: true, minutesAgo: 10, device: { total: '250.00' }, pay: false }))).toMatch(/^Take between 1 and \d+ payments\.$/);
+    expect(await voucher(code)).toMatchObject({ status: 'used' });
+  });
+});
+
+describe('T-801 a website order', () => {
+  it('Check and Use are refused on its bill and write nothing', async () => {
+    const s = await stocked();
+    const { code } = await fixed(s, '50');
+    const sessionId = uuid();
+    await sql`insert into table_sessions (id, org_id, store_id, stand_id, mode, price_channel, heads_cashier, opened_by, opened_at_device, opened_on_pairing_id)
+              values (${sessionId}, ${s.f.orgId}, ${s.f.storeId}, ${null}, 'take_out', 'online', 0, ${s.f.counterId}, now(), ${s.f.pairingId})`;
+    const before = await snapshot(s.f);
+    expect(await sentenceOf(check(s, sessionId, code))).toBe('This item is not sold online.');
+    expect(await sentenceOf(use(s, sessionId, code))).toBe('This item is not sold online.');
+    expect(await snapshot(s.f)).toBe(before);
   });
 });
 
@@ -347,6 +396,17 @@ describe('T-801 a whole day with a percent voucher', () => {
     expect((await refund(1, '225.00')).total).toBe('225.00');
     expect((await refund(3, '675.00')).total).toBe('675.00');
     expect(await voucher(code)).toMatchObject({ status: 'used', used_session_id: sale.sessionId });
+
+    // The full refund is in the next Z: the entries balance and take nothing out of 4920, which keeps the sale's 100.00.
+    await close(s.f, manila(D2, '22:30'), await pinOf(s.f, s.f.managerId));
+    for (const d of await salesDaysOf(s.f)) if (d.id !== day!.id) await asOrg(s.f.orgId, (tx) => verifySalesDay(tx, s.f.manager, d.id));
+    const books = await sql<{ entry_id: string; code: string; debit: string; credit: string }[]>`
+      select jl.entry_id, a.code, jl.debit::text, jl.credit::text from journal_lines jl join journal_entries je on je.id = jl.entry_id join accounts a on a.id = jl.account_id
+       where je.org_id = ${s.f.orgId}`;
+    const net = (ls: readonly { debit: string; credit: string }[]) => ls.reduce((a, l) => a + BigInt(l.debit.replace('.', '')) - BigInt(l.credit.replace('.', '')), 0n);
+    for (const id of new Set(books.map((l) => l.entry_id))) expect(net(books.filter((l) => l.entry_id === id))).toBe(0n);
+    expect(books.filter((l) => l.code === '4920').map((l) => [l.debit, l.credit])).toEqual([['100.00', '0.00']]);
+    expect(net(books.filter((l) => l.code === '4950'))).toBe(90000n);
   });
 
   it('the diner sees the same figure as the till, with the voucher on its own line and never the code', async () => {

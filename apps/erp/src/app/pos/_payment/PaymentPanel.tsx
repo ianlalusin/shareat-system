@@ -813,6 +813,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
         <DiscountSheet
           target={sheet}
           bill={p.bill.lines}
+          carries={p.bill}
           heads={p.heads}
           presets={p.presets}
           approvalMode={approvalMode}
