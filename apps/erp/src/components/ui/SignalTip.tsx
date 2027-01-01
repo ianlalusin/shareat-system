@@ -77,7 +77,19 @@ export function SignalTip({ kind = 'help', children, label, quiet }: SignalTipPr
       >
         <SignalIcon kind={kind} size={20} />
       </button>
-      <span ref={pop} id={id} role="tooltip" aria-hidden={quiet ? true : undefined} className="erp-help-tip-pop" hidden={!shown}>
+      <span
+        ref={pop}
+        id={id}
+        role="tooltip"
+        aria-hidden={quiet ? true : undefined}
+        className="erp-help-tip-pop"
+        hidden={!shown}
+        // WO-36: inside a <summary> or a <label>, a click on the open text would fold the card or jump to the field. Stop that default;
+        // a link inside the text still works.
+        onClick={(e) => {
+          if (!(e.target as HTMLElement).closest('a')) e.preventDefault();
+        }}
+      >
         {children}
       </span>
     </span>

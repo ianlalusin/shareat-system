@@ -95,8 +95,8 @@ describe('T-385 S4 - the day page offers Verify & post only on a submitted day',
   it('P1: an OPEN day, as a manager: the Submit card with the "comes after" line, and NO Verify & post', async () => {
     const { f, dayId, storeId } = await setup('p1');
     const html = await render(f, f.manager, dayId, storeId);
-    expect(html, 'the Submit card is there').toContain('<h2 class="font-medium">Submit</h2>');
-    expect(html, 'the one explanatory line under the Submit text').toContain(COMES_AFTER);
+    expect(html, 'the Submit card is there').toContain('<h2 class="font-medium">Submit<');
+    expect(html, 'the line in the circle beside Submit (WO-36)').toContain(COMES_AFTER);
     // the line itself mentions "Verify & post", so strip it before asserting the heading and button are gone
     const withoutLine = html.replace(COMES_AFTER, '');
     expect(withoutLine, 'no Verify & post heading or button on an open day').not.toContain('Verify & post');

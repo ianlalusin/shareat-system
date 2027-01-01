@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'app');
-const SKIP = ['pos', 'staff', 'clock', 'tablet-setup', 'sign-in', 'settings/tablets', 'dev'].map((d) => join(appRoot, ...d.split('/')));
+const SKIP = ['pos', 'clock', 'tablet-setup', 'sign-in', 'settings/tablets', 'dev'].map((d) => join(appRoot, ...d.split('/')));
 
 // Swept: every page (S4 batches 1 and 2). What is left is kept on purpose, each with its reason (NEVER HIDES, board 4).
 const LONG: Readonly<Record<string, number>> = {
@@ -49,14 +49,14 @@ const LONG: Readonly<Record<string, number>> = {
   'admin/pos-tablets/DiscountsSection.tsx': 1,
   'admin/pos-tablets/TablesSection.tsx': 1,
   'admin/pos-tablets/TillsSection.tsx': 1,
-  'admin/stores/[id]/page.tsx': 4,
+  'admin/stores/[id]/page.tsx': 1,
   'admin/users/page.tsx': 1,
   'admin/users/[personId]/page.tsx': 5,
   'ap/invoices/[id]/page.tsx': 4,
   'attendance/lane/page.tsx': 2,
   'attendance/leave/page.tsx': 1,
   'attendance/terminals/page.tsx': 2,
-  'attendance/[dayId]/page.tsx': 7,
+  'attendance/[dayId]/page.tsx': 3,
   'budgets/page.tsx': 1,
   'cash-requests/[id]/page.tsx': 5,
   'channel-settlements/page.tsx': 2,
@@ -97,13 +97,17 @@ const LONG: Readonly<Record<string, number>> = {
   'remittance/page.tsx': 3,
   'reports/service-speed/page.tsx': 2,
   'sales-days/new/page.tsx': 1,
-  'sales-days/[id]/page.tsx': 8,
+  'sales-days/[id]/page.tsx': 5,
   'settings/attendance/page.tsx': 1,
   'settings/organization/page.tsx': 1,
-  'settings/pos-link/page.tsx': 6,
+  'settings/pos-link/page.tsx': 4,
   'settings/sales-channels/page.tsx': 4,
   'settings/wastage-monitor/page.tsx': 1,
   'setup/page.tsx': 2,
+  // WO-36 batch 2: `staff` removed from SKIP; remaining lines are consequences, statuses and prerequisites.
+  'staff/[employmentId]/credentials/page.tsx': 1,
+  'staff/[employmentId]/page.tsx': 3,
+  'staff/hire/page.tsx': 2,
   'till/page.tsx': 2,
   'trade/orders/NewOrderForm.tsx': 1,
   'trade/orders/[id]/page.tsx': 1,
@@ -184,7 +188,7 @@ describe('no long muted paragraph on a page (ratchet)', () => {
     expect(found).toEqual(LONG);
   });
   it('hard ceiling (lower it as pages are swept)', () => {
-    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(160);
+    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(154);
   });
   it('the scanner reads literal text only and counts a long muted <p>', () => {
     const long = 'x'.repeat(81);

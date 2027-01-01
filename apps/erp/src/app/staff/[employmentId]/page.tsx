@@ -32,7 +32,7 @@ import { actionsAllowed } from '@/lib/action-access';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { staffRoleTitle } from '../role-title';
 import { STAFF_END_RULES, STAFF_GOV_ID_RULES, STAFF_PIN_RULES, STAFF_RENAME_RULES, STAFF_SUSPEND_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, HelpTip, Input, SwitchField } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, HelpTip, Input, SignalTip, SwitchField } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { STAFF_POSITIONS, STAFF_RENAME } from '../typed-forms';
@@ -205,12 +205,15 @@ export default async function EmploymentDetailPage({
                 {livePin && (
                   <form action={reopenEmployeeIdPinsAction} className="space-y-1 border-t border-neutral-200 pt-3 dark:border-neutral-800">
                     <input type="hidden" name="employmentId" value={employmentId} />
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                      Too many wrong PINs typed for this Employee ID stops the clock and the till from checking it for the rest of the day. Clear that here once the person is sure of their PIN.
-                    </p>
-                    <SubmitButton variant="secondary" icon={null} title="Clear wrong-PIN stop" aria-label="Clear wrong-PIN stop">
-                      Clear
-                    </SubmitButton>
+                    <div className="flex items-center">
+                      <SubmitButton variant="secondary" icon={null} title="Clear wrong-PIN stop" aria-label="Clear wrong-PIN stop">
+                        Clear
+                      </SubmitButton>
+                      <SignalTip kind="note" label="Clear wrong-PIN stop">
+                        <span className="block">Too many wrong PINs typed for this Employee ID stops the clock and the till from checking it for the rest of the day.</span>
+                        <span className="block">Clear that here once the person is sure of their PIN.</span>
+                      </SignalTip>
+                    </div>
                   </form>
                 )}
               </div>
@@ -387,12 +390,17 @@ export default async function EmploymentDetailPage({
                 </FormGrid>
                 {/* T-636: switch each contribution on or off. Default on; off = that agency is not deducted (employee and employer share). */}
                 <fieldset className="mt-3 space-y-1">
-                  <legend className="text-sm font-medium">Deduct from this person&rsquo;s pay</legend>
+                  <legend className="text-sm font-medium">
+                    Deduct from this person&rsquo;s pay
+                    <SignalTip kind="note" label="Deduct from this person's pay">
+                      <span className="block">Switch off only for staff who are not covered, such as on-call staff.</span>
+                      <span className="block">Check with your accountant.</span>
+                    </SignalTip>
+                  </legend>
                   <input type="hidden" name="statutoryTicks" value="1" />
                   <SwitchField name="deductSss" defaultOn={govIds.deductSss} label="Deduct SSS" />
                   <SwitchField name="deductPhilhealth" defaultOn={govIds.deductPhilhealth} label="Deduct PhilHealth" />
                   <SwitchField name="deductPagibig" defaultOn={govIds.deductPagibig} label="Deduct Pag-IBIG" />
-                  <p className="text-xs text-muted">Switch off only for staff who are not covered, such as on-call staff. Check with your accountant.</p>
                 </fieldset>
               </EditableRecord>
             </section>

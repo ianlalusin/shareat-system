@@ -466,9 +466,9 @@ describe("W5 - how POS's payment methods land (R9)", () => {
     const f = await fixture('w5c');
     const card = cardOf(await render(f, {}, POS_METHODS), f.otherId);
     expect(rowsOf(card)).toHaveLength(4);
-    expect(plain(card)).toContain(
-      "POS's payment methods are listed here once Other is linked. Make each tender's POS name exactly what POS shows.",
-    );
+    expect(plain(card)).toContain("POS's payment methods are listed here once Other is linked.");
+    // WO-36: the how-to sits in the (!) circle beside the heading.
+    expect(plain(card)).toContain("Make each tender's POS name exactly what POS shows.");
   });
 
   it('W5d: the old amber "POS methods not mapped yet" box is gone (the status column replaces it)', async () => {

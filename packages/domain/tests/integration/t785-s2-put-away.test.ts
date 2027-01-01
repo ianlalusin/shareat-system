@@ -308,6 +308,7 @@ describe('the recorded number is never told', () => {
     await keep(count(f, '5'));
     const audit = await sql<{ after: unknown }[]>`select after from audit_log where org_id = ${f.orgId} and action = 'stock.put_away'`;
     expect(audit.length).toBeGreaterThan(0);
-    expect(JSON.stringify([said, audit])).not.toMatch(/8765|8764/);
+    // The number standing alone: the clock and random ids in made-up names can hold the same four digits.
+    expect(JSON.stringify([said, audit])).not.toMatch(/(?<![0-9a-f])8,?76[45](?![0-9a-f-])/);
   });
 });
