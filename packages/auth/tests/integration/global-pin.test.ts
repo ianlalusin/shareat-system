@@ -380,9 +380,13 @@ describe('constant-cost failure — the oracle T-302 creates and closes', () => 
      */
     const o = await mkOrg('cost');
     await verifyPin('123456', DUMMY_SCRYPT_HASH); // warm-up, not measured
-    const kdfStart = performance.now();
-    await verifyPin('123456', DUMMY_SCRYPT_HASH);
-    const kdfMs = performance.now() - kdfStart;
+    const kdfSamples: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const kdfStart = performance.now();
+      await verifyPin('123456', DUMMY_SCRYPT_HASH);
+      kdfSamples.push(performance.now() - kdfStart);
+    }
+    const kdfMs = kdfSamples.sort((a, b) => a - b)[1]!;
 
     const samples: number[] = [];
     for (let i = 0; i < 3; i++) {

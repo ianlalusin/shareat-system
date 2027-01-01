@@ -350,6 +350,9 @@ traced; "grep only" = not traced further than the pattern match.
 | `.filter((f)=>Number(f.outstanding)>0)` | apps/erp/src/lib/money-lines/load.ts | OUT | display/selection filter over a ledger-read position, a deliberate v1-derived business rule — read the block |
 | `__reactFiber$` | apps/erp/src/components/ui/phone-table-cards.ts | OUT | not money — React-internal key prefix matched by the `key.startsWith(prefix)` shape (T-448 / DEF-740 hydration check) |
 | `count: Number(checked.count)` | apps/erp/src/app/vouchers/actions.ts | OUT | not money - how many voucher codes (1 to 500), already checked by the field rules and judged again as a whole number in range by the domain |
+| `strs(fd, 'itemName')` | apps/erp/src/app/vouchers/actions.ts | OUT | not money - the free items' names, each matched to one menu item by the action |
+| `strs(fd, 'itemQty')` | apps/erp/src/app/vouchers/actions.ts | OUT | not money - the quantity of each free item (a select of 1 to 10), judged as a whole number in range by the domain |
+| `strs(fd, 'storeId')` | apps/erp/src/app/vouchers/actions.ts | OUT | not money - the ids of the stores that honour the voucher, checked against the organisation by the domain |
 | `billingDay: Number(str(fd, 'billingDay'))` | apps/erp/src/app/licensees/actions.ts | OUT | not money - a day of the month (1 to 28) from a select; the domain judges it as a whole number in range (T-693) |
 | `billingDay: Number(str(fd, 'billingDay'))` | apps/erp/src/app/partners/setup/actions.ts | OUT | not money - a day of the month (1 to 28) from a select, with a default of 5; the domain judges it (T-694) |
 | `creditTermsDays: Number(str(fd, 'creditTermsDays'))` | apps/erp/src/app/partners/setup/actions.ts | OUT | not money - whole days to pay; the franchise onboarding path judges it as a whole number (T-694) |

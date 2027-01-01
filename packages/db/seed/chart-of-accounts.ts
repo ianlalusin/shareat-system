@@ -314,10 +314,7 @@ export const CHART_OF_ACCOUNTS: readonly ChartOfAccountsSeedAccount[] = [
   // Contra-revenue exceptions — Contract §3.
   leaf('4900', 'Sales discounts', 'income', 'debit', '4000'), // 🆕 — senior/PWD, currently hardcoded to zero
   leaf('4910', 'Loyalty points redeemed', 'income', 'debit', '4000', { legacyCode: 'others__points' }),
-  leaf('4920', 'Vouchers redeemed', 'income', 'debit', '4000', {
-    legacyCode: 'others__voucher',
-    status: 'reserved',
-  }),
+  leaf('4920', 'Vouchers redeemed', 'income', 'debit', '4000', { legacyCode: 'others__voucher' }),
   leaf('4950', 'Sales returns and voids', 'income', 'debit', '4000'), // 🆕
 
   // ---------------------------------------------------------------------------------

@@ -6,7 +6,7 @@
  */
 import { fromCentavos, money, toCentavos, type Money } from '@shareat/core/money';
 import { checkAll, POS_PAYMENT_REFERENCE_RULES } from '@shareat/domain/field-rules';
-import { priceSession, type PriceChargeInput, type PriceLineInput, type PriceLoyaltyInput, type PricedSession } from '@shareat/domain/pos/price';
+import { priceSession, SENIOR_ON_REWARD_BILL_SENTENCE, SENIOR_ON_VOUCHER_BILL_SENTENCE, type PriceChargeInput, type PriceLineInput, type PriceLoyaltyInput, type PriceVoucherInput, type PricedSession } from '@shareat/domain/pos/price';
 import { saveFailureMessage, type NewPosEvent, type PosEvent } from '@/lib/pos-device';
 import type { ApprovalFields } from '../_shell/line-approval';
 import { printAmount } from '@/lib/pos-print/layout';
@@ -220,8 +220,14 @@ const freeSentence = (name: string, free: number): string =>
 
 const isZeroPrice = (unitPrice: string): boolean => amountCents(unitPrice) === 0n;
 
+/** What the bill carries beside its lines: a money voucher and loyalty rewards (`ProjectedBill` has both). */
+export interface BillCarries {
+  voucher?: unknown;
+  loyalty?: readonly unknown[];
+}
+
 /** null = the sheet may add it; otherwise the server's own sentence. `heads` is the table's billed heads. */
-export function checkDiscount(bill: readonly BillLine[], heads: number, add: DiscountAdd): string | null {
+export function checkDiscount(bill: readonly BillLine[], heads: number, add: DiscountAdd, carries: BillCarries = {}): string | null {
   const line = bill.find((l) => l.lineId === add.lineId);
   if (!line) return SENTENCES.lineGone;
   if (isZeroPrice(line.unitPrice)) return SENTENCES.freeItem;
@@ -232,6 +238,9 @@ export function checkDiscount(bill: readonly BillLine[], heads: number, add: Dis
   if (add.kind === 'senior' || add.kind === 'pwd') {
     const dinerNo = add.dinerNo;
     if (dinerNo === undefined || !Number.isInteger(dinerNo) || dinerNo < 1 || dinerNo > DINER_MAX) return SENTENCES.pickDiner;
+    // Said here too, or an offline tablet takes the discount, collects the lower total and the sale is refused when it is sent.
+    if (carries.loyalty?.length) return SENIOR_ON_REWARD_BILL_SENTENCE;
+    if (carries.voucher) return SENIOR_ON_VOUCHER_BILL_SENTENCE;
     const all = bill.flatMap((l) => l.discounts.map((d) => ({ ...d, lineKind: l.kind })));
     const statutory = all.filter((d) => d.kind === 'senior' || d.kind === 'pwd');
     const sameDiner = statutory.filter((d) => d.dinerNo === dinerNo);
@@ -258,7 +267,7 @@ export function checkDiscount(bill: readonly BillLine[], heads: number, add: Dis
 // ---------------------------------------------------------------------------------------------------------------------
 // Pricing: the SAME function the server uses
 // ---------------------------------------------------------------------------------------------------------------------
-export function priceBill(i: { lines: PriceLineInput[]; charges?: PriceChargeInput[]; loyalty?: PriceLoyaltyInput[]; rules: { vatPercentBasisPoints: number; scPwdPercentBasisPoints: number }; vatRegistered: boolean }): PricedSession {
+export function priceBill(i: { lines: PriceLineInput[]; charges?: PriceChargeInput[]; loyalty?: PriceLoyaltyInput[]; voucher?: PriceVoucherInput | undefined; rules: { vatPercentBasisPoints: number; scPwdPercentBasisPoints: number }; vatRegistered: boolean }): PricedSession {
   return priceSession({
     vatRegistered: i.vatRegistered,
     vatPercentBasisPoints: BigInt(i.rules.vatPercentBasisPoints),
@@ -266,6 +275,7 @@ export function priceBill(i: { lines: PriceLineInput[]; charges?: PriceChargeInp
     lines: i.lines,
     charges: i.charges ?? [],
     ...(i.loyalty && i.loyalty.length > 0 ? { loyalty: i.loyalty } : {}),
+    ...(i.voucher ? { voucher: i.voucher } : {}),
   });
 }
 
@@ -429,7 +439,7 @@ export interface PayInput {
   copies: number;
   /** T-671 S3: print at payment (the register's setting, default off like v1). Off: nothing prints now and the receipt screen offers Print receipt. */
   autoPrint: boolean;
-  receipt: { header: ReceiptHeader; /** T-775 */ customer?: ReceiptView['customer']; tableLabel: string | null; heads: number | null; cashierName: string; issuedAtLocal: string; footerLines: string[]; lines: ReceiptLine[]; scPwdDiscount: Money; /** T-734: the loyalty rewards on the bill (the name each prints under) and the card's masked phone; the amounts come from the pricing function. */ loyalty?: { rewards: { redemptionId: string; name: string }[]; maskedPhone?: string; /** The linked card's points now, the earn rate and what the rewards spend: the till prints the points earned and the balance after from them. */ points?: { balance: number; pesosPerPoint: number; earning: boolean; spends: number } }; /** T-627: the bill's store charges, as the receipt prints them. */ charges?: ReceiptCharge[] };
+  receipt: { /** T-801: the words of the money voucher on the bill; the amount comes from the pricing function. */ voucherLabel?: string; header: ReceiptHeader; /** T-775 */ customer?: ReceiptView['customer']; tableLabel: string | null; heads: number | null; cashierName: string; issuedAtLocal: string; footerLines: string[]; lines: ReceiptLine[]; scPwdDiscount: Money; /** T-734: the loyalty rewards on the bill (the name each prints under) and the card's masked phone; the amounts come from the pricing function. */ loyalty?: { rewards: { redemptionId: string; name: string }[]; maskedPhone?: string; /** The linked card's points now, the earn rate and what the rewards spend: the till prints the points earned and the balance after from them. */ points?: { balance: number; pesosPerPoint: number; earning: boolean; spends: number } }; /** T-627: the bill's store charges, as the receipt prints them. */ charges?: ReceiptCharge[] };
 }
 export type PayResult = { ok: true; receiptNo: string; /** 'skipped' = the register prints only on the Print receipt button (T-671 S3). */ print: PrintOutcome | 'skipped'; lines: string[]; notice: string | null; view: ReceiptView } | { ok: false; message: string };
 
@@ -465,6 +475,7 @@ export function receiptViewOf(i: PayInput, receiptNo: string): ReceiptView {
     lines: i.receipt.lines,
     subtotal: i.priced.subtotal,
     discountTotal: i.priced.discountTotal,
+    ...(i.receipt.voucherLabel && toCentavos(money(i.priced.voucherDiscount)) > 0n ? { voucher: { label: i.receipt.voucherLabel, amount: i.priced.voucherDiscount } } : {}),
     ...(i.receipt.loyalty && (i.priced.loyalty.length > 0 || i.receipt.loyalty.points) ? { loyalty: loyaltyOfView(i.receipt.loyalty, i.priced) } : {}),
     total: i.priced.total,
     ...(i.receipt.charges && i.receipt.charges.length > 0 ? { charges: i.receipt.charges, amountDue: i.priced.amountDue } : {}),

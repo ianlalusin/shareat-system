@@ -104,8 +104,9 @@ describe('G1 (c) - the derivation flag is written in one place', () => {
   // T-531: 0247 amends the same two functions, so it names the flag too (its own CREATE OR REPLACE of the 0185 bodies).
   // T-734 S4: 0337 re-creates the figure-lock function again with loyalty_discount in its frozen list (body names the flag).
   // DEF-1085: 0368 re-creates the figure-lock function again with service_charge_refunded in its frozen list (body names the flag).
-  it('app.sales_day_derivation appears only in the repo file, the 0185, 0187, 0247, 0276, 0337 and 0368 migrations and test files', () => {
-    const allowed = (f: string) => f === REPO_FILE || /^packages\/db\/migrations\/(018[57]|0247|0276|0337|0368)_[^/]*\.sql$/.test(f) || isTest(f);
+  // T-801: 0375 re-creates it again with voucher_discount in its frozen list.
+  it('app.sales_day_derivation appears only in the repo file, the 0185, 0187, 0247, 0276, 0337, 0368 and 0375 migrations and test files', () => {
+    const allowed = (f: string) => f === REPO_FILE || /^packages\/db\/migrations\/(018[57]|0247|0276|0337|0368|0375)_[^/]*\.sql$/.test(f) || isTest(f);
     const offenders = ALL.filter((f) => !allowed(f) && setsDerivationFlag(read(f))).sort();
     expect(offenders).toEqual([]);
   });

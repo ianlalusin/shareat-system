@@ -23,7 +23,7 @@ export function ReceiptScreen({ printed = true, lines, receiptNo, notice, onRepr
       description="The sale is saved. This is what the customer's paper says."
       size="receipt"
       footer={
-        <div className="space-y-2">
+        <div className="w-full space-y-2">
           {notice ? <p role="alert" className="text-base font-semibold text-danger">{notice}</p> : null}
           <div className="flex gap-2">
             <button type="button" data-erp-size="free" className={SECONDARY} onClick={onReprint}>

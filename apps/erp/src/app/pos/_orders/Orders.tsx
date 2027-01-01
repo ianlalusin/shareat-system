@@ -20,6 +20,7 @@ import { lineApprovalMode, resolveApproval } from '../_shell/line-approval';
 import { extraHeadsId } from '../_payment/uuidv5';
 import { printSettingsOf, SENTENCES } from '../_payment/logic';
 import { PaymentPanel } from '../_payment/PaymentPanel';
+import { voucherOnBill } from '../_payment/voucher-on-bill';
 import { ReceiptScreen } from '../_payment/ReceiptScreen';
 import { usePos } from '../_shell/pos-context';
 import { OutageBanner } from '../_kitchen/outage-jobs';
@@ -30,7 +31,7 @@ import type { MenuLike } from './menu-filter';
 import { onlineMenu } from './online-menu';
 import { OrdersView } from './OrdersView';
 import { TableCodeDialog, TABLE_CODE_OFFLINE } from './TableCodeDialog';
-import { redeemVoucherAction } from '../vouchers/actions';
+import { checkVoucherAction, redeemVoucherAction, removeVoucherAction } from '../vouchers/actions';
 import { applyLoyaltyCodeAction, findLoyaltyMembersAction, issueCardCodeAction, linkLoyaltyCardAction, readLoyaltyBillAction, removeLoyaltyCardAction, removeLoyaltyRewardAction } from '../loyalty/actions';
 import { ApprovalQueue, type ChangeRequestRow } from './ApprovalQueue';
 import { PhoneRequests } from './PhoneRequests';
@@ -172,6 +173,19 @@ export function Orders() {
     const t = setInterval(() => setNow(Date.now()), CLOCK_MS);
     return () => clearInterval(t);
   }, []);
+
+  // T-801: after a voucher is used the table is read before the window closes, so Pay never opens on the old bill. A failed read keeps the last body, as the poll's does.
+  const readTable = async (id: string) => {
+    if (!storeId) return;
+    try {
+      const res = await fetch(`/api/pos/session/${id}?storeId=${encodeURIComponent(storeId)}`, { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const body = (await res.json()) as SessionBody;
+      setBodies((b) => ({ ...b, [id]: body }));
+    } catch (err) {
+      console.error('[pos orders] could not read table', id, err);
+    }
+  };
 
   // A table that left the open list takes its last-seen lines with it.
   useEffect(() => {
@@ -337,6 +351,15 @@ export function Orders() {
     const result: PrintResult = await printLines(formatReceipt({ ...receipt.view, reprint: receipt.printed }, receipt.layout), { copies: payment?.store.receiptCopies ?? 1 });
     setReceipt((r) => (r ? { ...r, notice: result === 'failed' ? printFailedNotice(SENTENCES.printFailed) : null, printed: result === 'failed' ? r.printed : true } : r));
   };
+  // T-801: the voucher already on the bill the window is open for, priced as the Pay screen prices it.
+  const onBill =
+    voucher && payment
+      ? voucherOnBill(
+          projectBill({ sessionId: voucher.sessionId, view: view.sessions[voucher.sessionId], body: bodies[voucher.sessionId], pending: applied, menu, presets: payment.discountPresets, chargePresets: payment.chargePresets, extraIds }),
+          payment.rules,
+          payment.store.vatRegistered,
+        )
+      : null;
   if (paying && payingTile) {
     const session = view.sessions[paying];
     return (
@@ -469,13 +492,35 @@ export function Orders() {
       {voucher && pos.storeId ? (
         <VoucherDialog
           label={voucher.label}
+          onBill={onBill}
           onClose={() => setVoucher(null)}
+          onCheck={async (code) => {
+            try {
+              const r = await checkVoucherAction({ storeId: storeId ?? '', sessionId: voucher.sessionId, code });
+              return isNavigating(r) ? { ok: false as const, error: '' } : r;
+            } catch (err) {
+              return { ok: false as const, error: actionFailureSentence(err, pos.online) };
+            }
+          }}
           onRedeem={async (code) => {
-            // T-729 S4: online only, judged by the server (record_sale and every voucher rule); the free line shows on the next state read.
+            // T-729 S4: online only, judged by the server (record_sale and every voucher rule); the table is read again before the window closes.
             try {
               const r = await redeemVoucherAction({ storeId: storeId ?? '', sessionId: voucher.sessionId, code });
               if (isNavigating(r)) return null;
-              return r.ok ? null : r.error;
+              if (!r.ok) return r.error;
+              await readTable(voucher.sessionId);
+              return null;
+            } catch (err) {
+              return actionFailureSentence(err, pos.online);
+            }
+          }}
+          onRemove={async () => {
+            try {
+              const r = await removeVoucherAction({ storeId: storeId ?? '', sessionId: voucher.sessionId });
+              if (isNavigating(r)) return null;
+              if (!r.ok) return r.error;
+              await readTable(voucher.sessionId);
+              return null;
             } catch (err) {
               return actionFailureSentence(err, pos.online);
             }

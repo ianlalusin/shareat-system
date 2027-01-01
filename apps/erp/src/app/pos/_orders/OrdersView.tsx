@@ -262,32 +262,39 @@ function Panel({ tile, session, readOnly, nowMs, onDetails, onAddItems, onlinePr
       ) : null}
       {readOnly ? null : (
         <div className="mt-4 flex flex-col gap-3">
-          <button type="button" data-erp-size="free" className={`${SECONDARY} disabled:cursor-not-allowed disabled:opacity-60`} disabled={noAdding} aria-disabled={noAdding} onClick={onAddItems}>
-            Add items
-          </button>
-          {noAdding ? <p className="text-xs text-muted">Needs internet.</p> : null}
-          {onDetails && tile.paid !== true ? (
-            <button type="button" data-erp-size="free" className={SECONDARY} onClick={onDetails}>
-              Details
-            </button>
-          ) : null}
-          {/* T-778: the server takes no voucher on a website order. */}
-          {onVoucher && tile.paid !== true && !tile.online ? (
-            <div className="space-y-2">
-              <button type="button" data-erp-size="free" className={SECONDARY} disabled={!!voucherNote} aria-disabled={!!voucherNote} onClick={onVoucher}>
-                Voucher
+          {/* Two to a row; a button that is not shown leaves no hole (a last odd one takes the row). */}
+          <div className="grid grid-cols-2 items-start gap-2 [&>*:last-child:nth-child(odd)]:col-span-2">
+            <div className="flex flex-col gap-2">
+              <button type="button" data-erp-size="free" className={`${SECONDARY} w-full disabled:cursor-not-allowed disabled:opacity-60`} disabled={noAdding} aria-disabled={noAdding} onClick={onAddItems}>
+                Add items
               </button>
-              {voucherNote ? <p className="text-xs text-muted">{voucherNote}</p> : null}
+              {noAdding ? <p className="text-xs text-muted">Needs internet.</p> : null}
             </div>
-          ) : null}
-          {onLoyalty && tile.paid !== true ? (
-            <div className="space-y-2">
-              <button type="button" data-erp-size="free" className={SECONDARY} disabled={!!loyaltyNote} aria-disabled={!!loyaltyNote} onClick={onLoyalty}>
-                Loyalty
-              </button>
-              {loyaltyNote ? <p className="text-xs text-muted">{loyaltyNote}</p> : null}
-            </div>
-          ) : null}
+            {onDetails && tile.paid !== true ? (
+              <div className="flex flex-col gap-2">
+                <button type="button" data-erp-size="free" className={`${SECONDARY} w-full`} onClick={onDetails}>
+                  Details
+                </button>
+              </div>
+            ) : null}
+            {/* T-778: the server takes no voucher on a website order. */}
+            {onVoucher && tile.paid !== true && !tile.online ? (
+              <div className="flex flex-col gap-2">
+                <button type="button" data-erp-size="free" className={`${SECONDARY} w-full`} disabled={!!voucherNote} aria-disabled={!!voucherNote} onClick={onVoucher}>
+                  Voucher
+                </button>
+                {voucherNote ? <p className="text-xs text-muted">{voucherNote}</p> : null}
+              </div>
+            ) : null}
+            {onLoyalty && tile.paid !== true ? (
+              <div className="flex flex-col gap-2">
+                <button type="button" data-erp-size="free" className={`${SECONDARY} w-full`} disabled={!!loyaltyNote} aria-disabled={!!loyaltyNote} onClick={onLoyalty}>
+                  Loyalty
+                </button>
+                {loyaltyNote ? <p className="text-xs text-muted">{loyaltyNote}</p> : null}
+              </div>
+            ) : null}
+          </div>
           <button type="button" data-erp-size="free" className={PAY} disabled={!canPay} aria-disabled={!canPay} onClick={onPay}>
             {tile.paid ? 'Paid, sending' : 'Pay'}
           </button>

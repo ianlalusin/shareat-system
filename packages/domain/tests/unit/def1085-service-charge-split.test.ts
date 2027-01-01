@@ -96,6 +96,7 @@ describe('DEF-1085 service charge routing (unit)', () => {
         refunds: '1000.00',
         serviceChargeRefunded: '100.00',
         depositsApplied: '0.00',
+        voucherDiscount: '0.00',
         loyaltyDiscount: '0.00',
         totalSales: '2000.00',
         unliSales: '2000.00',

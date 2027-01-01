@@ -1469,6 +1469,14 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'T-729: the codes of an org’s own vouchers and where each was used; org-scoped. A cashier redeems one by its code under record_sale; the code itself is the authority.',
   },
+  voucher_batch_items: {
+    scope: 'org_column',
+    reason: 'T-801: the free items of an org’s own voucher batches; org-scoped like the batch.',
+  },
+  voucher_terms_templates: {
+    scope: 'org_column',
+    reason: 'T-801: an org’s own voucher terms texts; org-scoped. Only manage_vouchers holders read or write them.',
+  },
   loyalty_members: {
     scope: 'org_column',
     reason: 'T-734: the loyalty members of an org (profile, consent, status); org-scoped. Staff read them through /loyalty/members under view_loyalty_members; the diner role (S3) reads only its own row.',

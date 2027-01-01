@@ -57,6 +57,8 @@ export function routeInputForDay(day: DayRow, channels: ChannelRow[], tenders: T
     depositsApplied: money(day.depositsApplied),
     // T-734: loyalty rewards the Z took off the bills (posts to 4910; a POS-derived day only).
     loyaltyDiscount: money(day.loyaltyDiscount),
+    // T-801: money vouchers (posts to 4920; a POS-derived day only).
+    voucherDiscount: money(day.voucherDiscount),
     allowShortPayment: day.source === 'pos_receipts',
     tenders: tenders.map((t) => ({ moneyAccountId: t.moneyAccountId, amount: money(t.amount) })),
     channels: [

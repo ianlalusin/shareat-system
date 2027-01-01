@@ -201,6 +201,13 @@ describe('T-734 audit - the loyalty rewards line makes the paper add up', () => 
   });
 });
 
+describe('T-801 - the vouchers line', () => {
+  it('prints VOUCHERS only above zero', () => {
+    expect(formatter('formatXSlip')({ ...base(), voucherDiscount: money('30.00') }, L48).find((l) => l.startsWith('VOUCHERS'))).toMatch(/-30\.00$/);
+    expect(formatter('formatXSlip')({ ...base(), voucherDiscount: money('0.00') }, L48).join(chr(10))).not.toContain('VOUCHERS');
+  });
+});
+
 describe('Z-reading (R6): the closed window', () => {
   it('32 columns: the exact lines (Z-0001, spans two dates, printed by and approved by)', () => {
     expect(formatter('formatZSlip')(zView(), L32)).toEqual(Z_32);

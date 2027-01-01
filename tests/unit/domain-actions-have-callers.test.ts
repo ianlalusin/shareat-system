@@ -89,6 +89,10 @@ function actionShapedExports(): Map<string, string> {
  * off the same day** by T-226, and the stale-exemption rule below is what forced their rows out.
  */
 const EXEMPT: Record<string, string> = {
+  auditFreed:
+    'INTERNAL — T-801: free.ts, bill.ts and redeem.ts write the voucher.freed row with it inside their own transaction; not in the domain barrel.',
+  settleVoucherForSale:
+    'INTERNAL — T-801: completeSale (packages/domain/src/pos/sale.ts) calls it inside the sale transaction; not in the domain barrel and not a screen action of its own.',
   linkRequester:
     'JOB — T-777 S6: the script scripts/replay-requesters.ts calls it (Ian runs it once before the January replay of cash requests); no screen on purpose (7 askers, once)',
   v1FundingAccount:

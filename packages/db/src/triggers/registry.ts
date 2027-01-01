@@ -1564,11 +1564,11 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     reason:
       'A table session moves only open -> paid | voided (23514); paid and voided are final; how it was opened (id, org, store, stand, mode, opened_*, seating_counts) never changes, and a closed session keeps its note and customer (0238, T-523 R4; 0358, T-775). Decides only from OLD/NEW.',
   },
-  voucher_batches_item_check: {
-    table: 'voucher_batches',
+  voucher_batch_items_item_check: {
+    table: 'voucher_batch_items',
     mode: 'origin',
     kind: 'validator',
-    reason: 'A voucher batch may only give away an a-la-carte menu item of its own organisation: a package or a refill is refused (23514). Reads the menu item\'s type, not this row alone (0327, T-729).',
+    reason: 'A voucher batch may only give away a-la-carte menu items of its own organisation: a package or a refill is refused (23514). Reads the menu item\'s type, not this row alone (0327 T-729, moved to the items table by 0375 T-801).',
   },
   diner_order_requests_bump_state_trg: {
     table: 'diner_order_requests',

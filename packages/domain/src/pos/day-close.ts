@@ -103,6 +103,8 @@ export interface Reading {
   discounts: { senior: Money; pwd: Money; other: Money };
   /** T-734: Σ of the receipts' bill-level loyalty rewards (taken off AFTER the line discounts, so NOT in `discountTotal` or `discounts`). It becomes the sales day's `loyalty_discount` (Dr 4910). */
   loyaltyDiscount: Money;
+  /** T-801: Σ of the receipts' money vouchers (before the rewards; not in `discountTotal`). It becomes the sales day's `voucher_discount` (Dr 4920). */
+  voucherDiscount: Money;
   seniorPwdDiners: number;
   /** Σ gross of package lines, and Σ gross of every other line: STATED from the receipt lines, never a residual. They add up to the subtotal (asserted). */
   unliSales: Money;
@@ -216,6 +218,7 @@ async function figuresOf(
   const subtotal = sumCentavos(receipts.map((r) => r.subtotal));
   const discountTotal = sumCentavos(receipts.map((r) => r.discountTotal));
   const loyaltyDiscount = sumCentavos(receipts.map((r) => r.loyaltyDiscount));
+  const voucherDiscount = sumCentavos(receipts.map((r) => r.voucherDiscount));
   const chargeTotal = sumCentavos(receipts.map((r) => r.chargeTotal));
   // DEF-1085: split store charges using the snapshot flag frozen onto each receipt charge row.
   const receiptCharges = await posV2Repo.listReceiptCharges(tx, orgId, receipts.map((r) => r.id));
@@ -280,6 +283,7 @@ async function figuresOf(
     discountTotal: fromCentavos(discountTotal),
     discounts: { senior: fromCentavos(senior), pwd: fromCentavos(pwd), other: fromCentavos(other) },
     loyaltyDiscount: fromCentavos(loyaltyDiscount),
+    voucherDiscount: fromCentavos(voucherDiscount),
     seniorPwdDiners: f.statutoryDiners,
     unliSales: fromCentavos(unli),
     alaCarteSales: fromCentavos(ala),
@@ -324,7 +328,8 @@ async function readingOfClose(tx: Tx, orgId: string, close: posV2Repo.PosDayClos
   const reading = await figuresOf(tx, orgId, close.storeId, close.terminalId, receipts, { start: close.windowStart, end: close.windowEnd }, hour, deps, await posV2Repo.listPaymentConversionsOfClose(tx, orgId, close.storeId, close.id), await posV2Repo.listRefundsOfClose(tx, orgId, close.storeId, close.id), await posV2Repo.listDepositsOfClose(tx, orgId, close.storeId, close.id));
   // T-734: the Z's own loyalty figure (written at the close) is what the sales day carries; it must equal what its frozen receipts say, or a receipt or the Z was changed after the close.
   if (toCentavos(money(close.loyaltyDiscount)) !== toCentavos(reading.loyaltyDiscount)) throw internalFault(`day close ${close.id}: Z loyalty ${close.loyaltyDiscount} != receipts' ${reading.loyaltyDiscount}`);
-  return { ...reading, loyaltyDiscount: money(close.loyaltyDiscount) };
+  if (toCentavos(money(close.voucherDiscount)) !== toCentavos(reading.voucherDiscount)) throw internalFault(`day close ${close.id}: Z vouchers ${close.voucherDiscount} != receipts' ${reading.voucherDiscount}`);
+  return { ...reading, loyaltyDiscount: money(close.loyaltyDiscount), voucherDiscount: money(close.voucherDiscount) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -396,7 +401,7 @@ async function writeZ(
   try {
     await posV2Repo.insertDayClose(tx, {
       id: z.closeId, orgId, storeId: c.storeId, terminalId: c.terminalId, zNo: z.zNo, businessDate: z.businessDate, windowStart: z.windowStart, windowEnd: z.windowEnd,
-      receiptCount: z.reading.receiptCount, grossTotal: z.reading.grossTotal, loyaltyDiscount: z.reading.loyaltyDiscount, closedBy: actor.personId, approvedBy: c.approverId,
+      receiptCount: z.reading.receiptCount, grossTotal: z.reading.grossTotal, loyaltyDiscount: z.reading.loyaltyDiscount, voucherDiscount: z.reading.voucherDiscount, closedBy: actor.personId, approvedBy: c.approverId,
     });
   } catch (err) {
     if (isUniqueViolation(err, 'pos_day_closes_terminal_z_no_unique') || isUniqueViolation(err, 'pos_day_closes_store_date_terminal_unique')) throw refuse('pos: close race on the Z row', CLOSE_RACE);
@@ -760,7 +765,7 @@ export async function deriveSalesDayFromZ(
   // Both balance identities of sale.mixed (POSTING-PATTERNS "Sale"), through the router verify will use: nothing is written if the day could never post.
   const routed = routeSalesDay({
     totalSales: reading.subtotal, unliSales: reading.unliSales, alaCarteSales: reading.alaCarteSales,
-    seniorDiscount: reading.discounts.senior, pwdDiscount: reading.discounts.pwd, otherDiscount: reading.discounts.other, loyaltyDiscount: reading.loyaltyDiscount,
+    seniorDiscount: reading.discounts.senior, pwdDiscount: reading.discounts.pwd, otherDiscount: reading.discounts.other, loyaltyDiscount: reading.loyaltyDiscount, voucherDiscount: reading.voucherDiscount,
     comps: ZERO, serviceCharge: reading.serviceCharge, otherCharges: reading.otherCharges, cashCollected: cash, onlineCollected: online, creditSales: ZERO, refunds: dayRefunds, serviceChargeRefunded: dayServiceChargeRefund, depositsApplied: reading.deposits.applied,
     allowShortPayment: true, channels: [], tenders: [...wallets.entries()].map(([moneyAccountId, amount]) => ({ moneyAccountId, amount })),
   });
@@ -770,7 +775,7 @@ export async function deriveSalesDayFromZ(
     const { id } = await salesDaysRepo.insertPosReceiptsDay(tx, {
       orgId, storeId, businessDate: close.businessDate, posDayCloseId: close.id, createdBy: actor.personId, posSourcedAt: input.at,
       totalSales: reading.subtotal, unliSales: reading.unliSales, alaCarteSales: reading.alaCarteSales,
-      seniorDiscount: reading.discounts.senior, pwdDiscount: reading.discounts.pwd, otherDiscount: reading.discounts.other, loyaltyDiscount: reading.loyaltyDiscount,
+      seniorDiscount: reading.discounts.senior, pwdDiscount: reading.discounts.pwd, otherDiscount: reading.discounts.other, loyaltyDiscount: reading.loyaltyDiscount, voucherDiscount: reading.voucherDiscount,
       cashCollected: cash, onlineCollected: online, refunds: dayRefunds, serviceChargeRefunded: dayServiceChargeRefund, serviceCharge: reading.serviceCharge, otherCharges: reading.otherCharges, depositsApplied: reading.deposits.applied,
     });
     await salesDaysRepo.replaceTenders(tx, id, [...wallets.entries()].map(([moneyAccountId, amount]) => ({ moneyAccountId, amount })));
@@ -780,7 +785,7 @@ export async function deriveSalesDayFromZ(
   await salesDaysRepo.markSubmitted(tx, orgId, salesDayId, actor.personId);
   await audit(tx, actor, 'sales_day.derived_from_z', {
     storeId, entityId: salesDayId, pairingId: input.pairingId, at: input.at, before: null,
-    after: { businessDate: close.businessDate, posDayCloseId: close.id, totalSales: reading.subtotal, serviceCharge: reading.serviceCharge, otherCharges: reading.otherCharges, serviceChargeRefunded: dayServiceChargeRefund, depositsApplied: reading.deposits.applied, loyaltyDiscount: reading.loyaltyDiscount, cashCollected: cash, onlineCollected: online, refunds: dayRefunds },
+    after: { businessDate: close.businessDate, posDayCloseId: close.id, totalSales: reading.subtotal, serviceCharge: reading.serviceCharge, otherCharges: reading.otherCharges, serviceChargeRefunded: dayServiceChargeRefund, depositsApplied: reading.deposits.applied, loyaltyDiscount: reading.loyaltyDiscount, voucherDiscount: reading.voucherDiscount, cashCollected: cash, onlineCollected: online, refunds: dayRefunds },
   });
   await audit(tx, actor, 'sales_day.submitted', { storeId, entityId: salesDayId, pairingId: input.pairingId, at: input.at, before: { status: 'open' }, after: { status: 'submitted' } });
   return salesDayId;
@@ -828,8 +833,8 @@ async function bridgePayloadFor(tx: Tx, orgId: string, storeId: string, business
       grossTotal: fromCentavos(toCentavos(money(d.close.grossTotal)) - refundsOfZ),
       chargesTotal: fromCentavos(sumCentavos(receipts.map((r) => r.chargeTotal))),
       varianceTotal: fromCentavos((await shortPaid(tx, orgId, receipts)).reduce((a, x) => a + x.gap, 0n)),
-      // audit LOW: v1's discounts figure is every peso taken off the bill, and a loyalty reward is one (it is not in `discountTotal`, which is the line discounts)
-      discountTotal: fromCentavos(sumCentavos(receipts.map((r) => r.discountTotal)) + sumCentavos(receipts.map((r) => r.loyaltyDiscount))),
+      // audit LOW: v1's discounts figure is every peso taken off the bill, and a loyalty reward or voucher is one (it is not in `discountTotal`, which is the line discounts)
+      discountTotal: fromCentavos(sumCentavos(receipts.map((r) => r.discountTotal)) + sumCentavos(receipts.map((r) => r.loyaltyDiscount)) + sumCentavos(receipts.map((r) => r.voucherDiscount))),
       unliSales: fromCentavos(sumCentavos([f.packageGross])),
       heads: f.heads,
       packageSessions: f.packageSessions,

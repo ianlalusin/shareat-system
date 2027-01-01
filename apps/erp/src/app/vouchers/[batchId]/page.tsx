@@ -1,4 +1,4 @@
-import { loadVoucherBatch } from '@shareat/domain';
+import { fillTerms, loadVoucherBatch } from '@shareat/domain';
 import type { vouchersRepo } from '@shareat/db';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { requirePageAccess } from '@/lib/page-access';
@@ -9,6 +9,8 @@ import { Badge, Button, ConfirmDestructive, DataTable, FlashBanner, type DataCol
 import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../../expenses/lib';
 import { cancelBatchAction, cancelVoucherAction } from '../actions';
+import { batchGives } from '../words';
+import { TermsEditor } from './TermsEditor';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,6 +30,7 @@ export default async function VoucherBatchPage({ params, searchParams }: { param
   if (refusal) return refusal;
   const { batch, codes, storeNames } = await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadVoucherBatch(tx, actor, batchId));
   const openCount = codes.filter((c) => c.status === 'active').length;
+  const terms = fillTerms(batch.terms, { expiresAt: new Date(batch.expiresAt), minBill: batch.minBill });
 
   const columns: DataColumn<vouchersRepo.VoucherListRow>[] = [
     { key: 'code', header: 'Code', cell: (c) => <span className="font-mono tabular-nums">{c.code}</span>, sortValue: (c) => c.code },
@@ -66,12 +69,21 @@ export default async function VoucherBatchPage({ params, searchParams }: { param
         </a>
         <h1 className="text-2xl font-semibold">{batch.name}</h1>
         <p className="text-sm text-muted">
-          {REASON[batch.reason]} · free {batch.itemName} · last day {toBusinessDate(new Date(batch.expiresAt))} · {storeNames === null ? 'all stores' : storeNames.join(', ')} · {batch.issued} issued, {batch.used} used,{' '}
-          {batch.expired} expired, {batch.cancelled} cancelled · food cost {peso(batch.foodCost)}
+          {REASON[batch.reason]} · {batchGives(batch)}
+          {batch.minBill ? ` · minimum bill ${peso(batch.minBill)}` : ''} · last day {toBusinessDate(new Date(batch.expiresAt))} · {storeNames === null ? 'all stores' : storeNames.join(', ')} · {batch.issued} issued, {batch.used} used,{' '}
+          {batch.expired} expired, {batch.cancelled} cancelled · food cost {peso(batch.foodCost)} · taken off {peso(batch.takenOff)}
         </p>
       </div>
 
       <FlashBanner flash={sp} />
+
+      <section className="space-y-2" data-voucher-terms>
+        <div className="flex flex-wrap items-center gap-4">
+          <h2 className="text-lg font-medium">Terms</h2>
+          <TermsEditor key={batch.terms ?? ''} batchId={batch.id} terms={batch.terms ?? ''} />
+        </div>
+        {terms ? <p className="whitespace-pre-line text-sm">{terms}</p> : <p className="text-sm text-muted">No terms.</p>}
+      </section>
 
       <div className="flex flex-wrap items-center gap-2">
         <a className={NAV_LINK} href={`/vouchers/${batch.id}/print`}>

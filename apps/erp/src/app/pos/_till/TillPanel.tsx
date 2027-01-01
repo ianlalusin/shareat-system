@@ -205,6 +205,7 @@ export function TillPanel({ reading, history, online, canResend, canCloseBacklog
           <Row label="Senior discount" value={amount(reading.discounts.senior)} />
           <Row label="PWD discount" value={amount(reading.discounts.pwd)} />
           <Row label="Other discount" value={amount(reading.discounts.other)} />
+          {reading.voucherDiscount && reading.voucherDiscount !== '0.00' ? <Row label="Vouchers" value={`-${amount(reading.voucherDiscount)}`} /> : null}
           {reading.byTender.map((t) => (
             <Row key={t.name} label={t.name} value={amount(t.amount)} />
           ))}

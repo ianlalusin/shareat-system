@@ -17,12 +17,14 @@ import { parseMoneyInput } from '../shared/money-input';
 import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES, POS_STATUTORY_HOLDER_RULES } from '../field-rules/pos';
 import { availableByPayment, keptOf, tenderNetsAfterCorrections } from './tender-correction';
 import { effectiveNets, refundRoutes, refundAmountsOfLine, refundNoOf } from './refund';
-import { chargeLabel, priceSession, type PriceLoyaltyInput, type PricedSession } from './price';
+import { chargeLabel, priceSession, type PriceLoyaltyInput, type PriceVoucherInput, type PricedSession } from './price';
 import { isUniqueViolation, lockOpenSession, readPendingOrders, RECENTLY_SERVED_HOURS, serveLeftoverLines } from './order';
 import { earlierUsesOfCard } from './senior-repeat';
 import { standLabel } from './stand-label';
 import { lowerStockForSale } from './sale-usage';
 import { freeVouchersOfSession } from '../vouchers/free';
+import { moneyVoucherOfBill, settleVoucherForSale } from '../vouchers/bill';
+import { VOUCHER_SENTENCES } from '../vouchers/refusal';
 import { closeBillRequestsOfSession } from '../diner/service-staff';
 import { finalizeLoyaltyForSale, releaseLoyaltyForVoidedSession } from '../loyalty/settle';
 import { loyaltyBillOf } from '../loyalty/bill';
@@ -147,9 +149,9 @@ export async function loadLiveLoyalty(tx: Tx, orgId: string, sessionId: string):
   return (await loyaltyRepo.appliedOfSession(tx, orgId, sessionId)).map((r) => ({ redemptionId: r.id, kind: r.rewardKind, value: r.rewardValue }));
 }
 
-async function priceFromDb(tx: Tx, actor: Actor, storeId: string, lines: LoadedLine[], charges: LoadedCharge[], deps: PosDeps | undefined, at?: Date, loyalty: readonly PriceLoyaltyInput[] = []): Promise<{ priced: PricedSession; rules: Awaited<ReturnType<typeof businessDateAndRules>> | undefined }> {
+async function priceFromDb(tx: Tx, actor: Actor, storeId: string, lines: LoadedLine[], charges: LoadedCharge[], deps: PosDeps | undefined, at?: Date, loyalty: readonly PriceLoyaltyInput[] = [], voucher?: PriceVoucherInput): Promise<{ priced: PricedSession; rules: Awaited<ReturnType<typeof businessDateAndRules>> | undefined }> {
   const taxType = await posV2Repo.getOrgTaxType(tx, actor.orgId);
-  return priceBill(tx, actor.orgId, storeId, taxType, lines, charges, deps, at, loyalty);
+  return priceBill(tx, actor.orgId, storeId, taxType, lines, charges, deps, at, loyalty, voucher);
 }
 
 /**
@@ -167,9 +169,10 @@ export async function priceBill(
   deps: PosDeps | undefined,
   at?: Date,
   loyalty: readonly PriceLoyaltyInput[] = [],
+  voucher?: PriceVoucherInput,
 ): Promise<{ priced: PricedSession; rules: Awaited<ReturnType<typeof businessDateAndRules>> }> {
   const resolved = await businessDateAndRules(tx, orgId, storeId, deps, at);
-  return { priced: priceSession(snapshotOf(lines, taxType === 'vat', resolved.rules, charges, loyalty)), rules: resolved };
+  return { priced: priceSession(snapshotOf(lines, taxType === 'vat', resolved.rules, charges, loyalty, voucher)), rules: resolved };
 }
 
 const sameCentavos = (a: string, b: Money) => {
@@ -258,7 +261,10 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   // 2. Recompute from the database; the server's figures are the receipt's.
   const charges = await loadLiveCharges(tx, actor.orgId, storeId, sessionId); // T-627
   const loyalty = await loadLiveLoyalty(tx, actor.orgId, sessionId); // T-734
-  const { priced, rules } = await priceFromDb(tx, actor, storeId, lines, charges, deps, issuedAt, loyalty); // the day is the sale's own (its device time), not the replay's
+  const voucher = await moneyVoucherOfBill(tx, actor.orgId, sessionId); // T-801
+  const { priced, rules } = await priceFromDb(tx, actor, storeId, lines, charges, deps, issuedAt, loyalty, voucher?.price); // the day is the sale's own (its device time), not the replay's
+  // T-801: as with the heads lock, a sale that really sat in the offline queue is recorded; the voucher took 0.00 and is given back below.
+  if (priced.voucherBelowMinimum && !reallyQueued) throw refuse('pos: below the voucher minimum', VOUCHER_SENTENCES.PAY_BELOW_MINIMUM(voucher!.price.minBill!));
   const dev = input.device;
   const devLines = new Map((dev?.lines ?? []).map((l) => [l.lineId, l]));
   const matches =
@@ -301,8 +307,10 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   // 3. Payments (row 438).
   const pays = input.payments;
   // Ian, 16 Dec (D2): a reward that covers the whole bill leaves exactly 0.00 to pay, and that bill closes with no payment (v1 left such a table unclosable). Only then; otherwise a payment is still needed.
-  const coveredByReward = compare(money(priced.amountDue), money('0')) === 0 && compare(money(priced.loyaltyDiscount), money('0')) > 0;
-  if (!Array.isArray(pays) || pays.length < (depositReservation || coveredByReward ? 0 : 1) || pays.length > MAX_PAYMENTS) throw refuse('pos: payment count', `Take between 1 and ${MAX_PAYMENTS} payments.`);
+  const coveredByReward = compare(money(priced.amountDue), money('0')) === 0 && compare(add(money(priced.loyaltyDiscount), money(priced.voucherDiscount)), money('0')) > 0;
+  // T-801: a queued sale whose voucher covered the whole bill on the tablet, before another tablet cut the bill below the minimum: recorded with its gap, never refused.
+  const coveredOnTablet = reallyQueued && priced.voucherBelowMinimum && toCentavos(deviceTotal) === 0n && toCentavos(deviceCharges) === 0n;
+  if (!Array.isArray(pays) || pays.length < (depositReservation || coveredByReward || coveredOnTablet ? 0 : 1) || pays.length > MAX_PAYMENTS) throw refuse('pos: payment count', `Take between 1 and ${MAX_PAYMENTS} payments.`);
   const tenders = new Map((await posV2Repo.listTenders(tx, actor.orgId, pays.map((p) => String(p.tenderId)))).map((t) => [t.id, t]));
   const rows = pays.map((p) => {
     const t = tenders.get(String(p.tenderId));
@@ -389,7 +397,7 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   try {
     await posV2Repo.insertReceipt(tx, {
       id: receiptId, orgId: actor.orgId, storeId, terminalId: terminal.id, terminalSeq, tableSessionId: sessionId, cashierId: actor.personId, issuedAtDevice: issuedAt,
-      subtotal: priced.subtotal, discountTotal: priced.discountTotal, total: priced.total, deviceTotal, offline, chargeTotal: priced.chargeTotal, depositApplied, loyaltyDiscount: priced.loyaltyDiscount,
+      subtotal: priced.subtotal, discountTotal: priced.discountTotal, total: priced.total, deviceTotal, offline, chargeTotal: priced.chargeTotal, depositApplied, loyaltyDiscount: priced.loyaltyDiscount, voucherDiscount: priced.voucherDiscount,
       customerName: session.customerName, customerTin: session.customerTin, customerAddress: session.customerAddress,
     });
   } catch (err) {
@@ -431,6 +439,7 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
     rows.map((r, i) => ({ orgId: actor.orgId, receiptId, tenderId: r.tenderId, amount: r.amount, changeGiven: i === changeRow ? change : money('0'), referenceNo: r.referenceNo, toCheck: r.toCheck })),
   );
   await posV2Repo.markSessionPaid(tx, actor.orgId, storeId, sessionId);
+  await settleVoucherForSale(tx, actor, { storeId, sessionId, priced: voucher, belowMinimum: priced.voucherBelowMinimum, pairingId, at: issuedAt }); // T-801
   // T-734: spend the applied loyalty code(s) and earn on what the customer paid (the amount due), in THIS transaction - so a tablet's outbox sale earns on arrival. Does nothing without a
   // linked card or an applied code; earning needs loyalty on at the store. Earning posts nothing; the reward is the bill's 4910 discount (priced.loyaltyDiscount).
   await finalizeLoyaltyForSale(tx, actor, { storeId, sessionId, receiptId, totalCentavos: Number(toCentavos(money(priced.amountDue))), pricedRedemptionIds: loyalty.map((l) => l.redemptionId) });
@@ -473,7 +482,7 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
       storeId, entityId: receiptId, pairingId, at: issuedAt,
       before: { subtotal: dev.subtotal, discountTotal: dev.discountTotal, total: dev.total, chargeTotal: dev.chargeTotal ?? '0.00', lines: (dev.lines ?? []).slice(0, MISMATCH_LINE_CAP).map((l) => ({ lineId: l.lineId, net: l.net })), truncated: (dev.lines ?? []).length > MISMATCH_LINE_CAP },
       after: {
-        subtotal: priced.subtotal, discountTotal: priced.discountTotal, total: priced.total, chargeTotal: priced.chargeTotal,
+        subtotal: priced.subtotal, discountTotal: priced.discountTotal, total: priced.total, chargeTotal: priced.chargeTotal, voucherDiscount: priced.voucherDiscount,
         lines: priced.lines.slice(0, MISMATCH_LINE_CAP).map((l, i) => ({ lineId: l.lineId, qty: lines[i]!.qty, unitPrice: lines[i]!.unitPrice, net: l.net })),
         truncated: priced.lines.length > MISMATCH_LINE_CAP,
       },
@@ -496,7 +505,7 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   if (repeatedCard) await audit(tx, actor, 'pos.senior_id_repeat', { storeId, entityId: receiptId, pairingId, at: issuedAt, after: { receiptId, earlierReceiptIds: [...earlierReceipts].slice(0, 50) } });
   await audit(tx, actor, 'pos.sale_completed', {
     storeId, entityId: receiptId, pairingId, at: issuedAt,
-    after: { sessionId, receiptNo: printed, offline, subtotal: priced.subtotal, discountTotal: priced.discountTotal, total: priced.total, chargeTotal: priced.chargeTotal, loyaltyDiscount: priced.loyaltyDiscount, depositApplied: String(depositApplied), payments: rows.length, statutoryDiners: holders.length },
+    after: { sessionId, receiptNo: printed, offline, subtotal: priced.subtotal, discountTotal: priced.discountTotal, total: priced.total, chargeTotal: priced.chargeTotal, loyaltyDiscount: priced.loyaltyDiscount, voucherDiscount: priced.voucherDiscount, depositApplied: String(depositApplied), payments: rows.length, statutoryDiners: holders.length },
   });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, storeId);
   return { wrote: true, receiptId };
@@ -521,7 +530,8 @@ export async function getSessionBill(tx: Tx, actor: Actor, input: { storeId: str
   const lines = await loadLiveLines(tx, actor.orgId, input.storeId, session.id);
   const charges = await loadLiveCharges(tx, actor.orgId, input.storeId, session.id);
   const loyalty = await loadLiveLoyalty(tx, actor.orgId, session.id);
-  const { priced } = await priceFromDb(tx, actor, input.storeId, lines, charges, deps, undefined, loyalty);
+  const voucher = await moneyVoucherOfBill(tx, actor.orgId, session.id);
+  const { priced } = await priceFromDb(tx, actor, input.storeId, lines, charges, deps, undefined, loyalty, voucher?.price);
   const store = await posV2Repo.getPosStore(tx, actor.orgId, input.storeId);
   const online = session.priceChannel === 'online' ? await onlineOrderOfTable(tx, actor.orgId, input.storeId, session.id) : undefined;
   return {
@@ -537,6 +547,8 @@ export async function getSessionBill(tx: Tx, actor: Actor, input: { storeId: str
     charges: charges.map((c) => ({ id: c.id, presetId: c.presetId, name: c.name, unitAmount: money(c.unitAmount), qty: c.qty, ...(c.percent === null ? {} : { percent: c.percent }) })),
     // T-734: the loyalty rewards on the bill (a bill-level line each) and the card linked to the table; an older tablet body has neither.
     loyalty: await loyaltyBillOf(tx, actor.orgId, session.id, priced, input.storeId),
+    // T-801: the money voucher on the bill (an older tablet body has none).
+    ...(voucher ? { voucher: { label: voucher.label, codeTail: voucher.codeTail, ...voucher.price } } : {}),
     pricing: priced,
   };
 }
@@ -728,7 +740,7 @@ async function receiptsView(tx: Tx, actor: Actor, storeId: string, rows: Awaited
         refundedTotal: String(fromCentavos(refunds.filter((x) => x.parentReceiptId === r.receiptId).reduce((a, x) => a + toCentavos(money(x.total)), 0n))),
         /** The items, with how many can still be refunded and what each extra unit gives back (`amounts[q-1]` for q units), worked out here, never by the tablet. */
         lines: ((mineLines) => {
-          const paid = effectiveNets(mineLines, r.loyaltyDiscount); // T-734: after the bill-level reward
+          const paid = effectiveNets(mineLines, r.loyaltyDiscount, r.voucherDiscount); // T-734/T-801: after the voucher and the reward
           return mineLines.map((l) => {
             const done = refundLines.filter((x) => x.receiptLineId === l.id);
             const doneQty = done.reduce((a, x) => a + x.qty, 0);

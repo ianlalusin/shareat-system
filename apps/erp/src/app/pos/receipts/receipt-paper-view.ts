@@ -23,6 +23,7 @@ export function receiptViewFromPaper(p: ReceiptPaper, ctx: RefundSlipContext): R
     lines: p.lines.map((l) => ({ name: l.name, qty: l.qty, unitPrice: money(l.unitPrice), gross: money(l.gross), discounts: l.discounts.map((d) => ({ label: d.label, qty: d.qty, amount: money(d.amount) })), net: money(l.net) })),
     subtotal: money(p.subtotal),
     discountTotal: money(p.discountTotal),
+    ...(p.voucher ? { voucher: { label: p.voucher.label, amount: money(p.voucher.amount) } } : {}),
     ...(p.loyalty
       ? {
           loyalty: {

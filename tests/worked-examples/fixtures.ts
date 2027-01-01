@@ -535,6 +535,23 @@ export const WORKED_EXAMPLES: readonly WorkedExample[] = [
     trap: 'The reward is not 4900, 4950 or 6650 and never touches COGS; earning posts nothing. Putting it on 4900 would leak into the franchise discount line.',
   },
 
+  {
+    id: 'sale.voucher-discount',
+    sourceType: 'sale',
+    title: 'A bill paid partly with a percent or peso voucher (T-801)',
+    narrative:
+      'v2-only, POS Z. A ₱1,000.00 à la carte bill; a 10% off voucher takes ₱100.00 and ₱900.00 is paid in cash. The voucher is a contra-revenue debit to 4920, not 4900, 4910, 4950 or 6650. ' +
+      'Issuing a voucher posts nothing.',
+    input: { businessDate: '2026-01-17', gross: '1000.00', cashTendered: '900.00', voucherDiscount: '100.00' },
+    expect: [
+      D('1110', '900.00', null, { lineMemo: 'cash tender' }),
+      D('4920', '100.00', null, { lineMemo: 'vouchers redeemed (POS)' }),
+      C('4150', '1000.00', null, { lineMemo: 'à la carte (incl. take-out)' }),
+    ],
+    entryDate: '2026-01-17',
+    trap: 'The voucher is not 4900, 4910, 4950 or 6650; issuing posts nothing. Putting it on 4900 would leak into the franchise discount line.',
+  },
+
   // =========================================================================================
   // salary_advance — 1,488 legs. leg-mapping.ts FINDING: disbursement and repayment (the
   // common cases) are PURE balance sheet, never P&L — only the rarer "charge" txType touches

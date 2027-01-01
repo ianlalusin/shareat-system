@@ -33,6 +33,7 @@ const PAPER = {
   lines: [{ name: 'Pork belly', qty: 2, unitPrice: '250.00', gross: '500.00', net: '500.00', discounts: [] }],
   subtotal: '500.00',
   discountTotal: '0.00',
+  voucher: null,
   loyaltyDiscount: '0.00',
   loyalty: null,
   total: '500.00',
