@@ -14,7 +14,7 @@ import {
 } from './lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Select, SwitchField, statusLabel, EmptyNote } from '@/components/ui';
+import { ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Select, SignalTip, SwitchField, statusLabel, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_FIRST_LINK_RULES, COMMISSARY_LINK_RULES, COMMISSARY_MAP_RULES, COMMISSARY_OFFERING_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { FilterRow } from '@/components/FilterRow';
@@ -149,7 +149,13 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
       {/* ---- Links ---------------------------------------------------------------------- */}
       <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="font-medium">Stores linked to this commissary</h2>
+          <h2 className="font-medium">
+            Stores linked to this commissary
+            <SignalTip kind="note" label="Stores linked to this commissary">
+              <span className="block">A store may only order from a commissary it is linked to.</span>
+              <span className="block">Linking also sets the store up as an internal customer for its orders.</span>
+            </SignalTip>
+          </h2>
           <ActionGate allowed={may.manageLinks}>
           <FormModal trigger="+ Link store" title="Link a store to this commissary" size="md">
 <CheckedForm
@@ -186,9 +192,6 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
           </FormModal>
           </ActionGate>
         </div>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          A store may only order from a commissary it is linked to. Linking also sets the store up as an internal customer for its orders.
-        </p>
         {links.length === 0 ? (
           <EmptyNote>No store is linked yet.</EmptyNote>
         ) : (
@@ -226,7 +229,14 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
       {/* ---- Offerings ------------------------------------------------------------------ */}
       <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="font-medium">What this commissary offers</h2>
+          <h2 className="font-medium">
+            What this commissary offers
+            <SignalTip kind="note" label="What this commissary offers">
+              <span className="block">Only an active, purchasable item can be offered.</span>
+              <span className="block">The manual cost is the last-resort price, used only when the item has no store-price rule and no purchase history.</span>
+              <span className="block">The price to stores is read-only here: set it on the item&rsquo;s own page.</span>
+            </SignalTip>
+          </h2>
           <ActionGate allowed={may.manageOfferings}>
           <FormModal trigger="+ Offer item" title="Offer an item from this commissary" size="md">
 <CheckedForm
@@ -259,11 +269,6 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
           </FormModal>
           </ActionGate>
         </div>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          Only an active, purchasable item can be offered. The manual cost is the last-resort
-          price, used only when the item has no store-price rule and no purchase history. The price to
-          stores is read-only here: set it on the item&rsquo;s own page.
-        </p>
         <SearchCount q={q} shown={offeringsShown.length} total={offerings.length} />
         {offerings.length === 0 ? (
           <EmptyNote>No offerings yet.</EmptyNote>
@@ -325,7 +330,13 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
       {/* ---- Item map --------------------------------------------------------------------- */}
       <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="font-medium">Item map</h2>
+          <h2 className="font-medium">
+            Item map
+            <SignalTip kind="note" label="Item map">
+              <span className="block">Which of the store&rsquo;s own items a commissary line becomes.</span>
+              <span className="block">The two must use the same unit; nothing is converted for you.</span>
+            </SignalTip>
+          </h2>
           <ActionGate allowed={Boolean(branchStoreId && mapSection) && may.manageMap}>
           {branchStoreId && mapSection && (
           <FormModal trigger="+ Map item" title="Map a commissary item to a store item" size="md">
@@ -393,9 +404,6 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
           )}
           </ActionGate>
         </div>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          Which of the store&rsquo;s own items a commissary line becomes. The two must use the same unit; nothing is converted for you.
-        </p>
 
         <FilterRow>
           <input type="hidden" name="commissary" value={commissaryStoreId} />

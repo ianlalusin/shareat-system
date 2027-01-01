@@ -16,7 +16,7 @@ import {
 import { foldActiveGrants, grantSummaryLine, userDetail, withOrgPrincipal } from '../lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Badge, ConfirmDestructive, Field, FlashBanner, Input, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, Field, FlashBanner, Input, Select, SignalTip, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import {
   ADMIN_ASSIGN_ROLE_RULES,
@@ -137,7 +137,13 @@ export default async function UserAccessPage({
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <section className={SECTION}>
-            <h2 className="font-medium">Role</h2>
+            <h2 className="font-medium">
+              Role
+              <SignalTip kind="note" label="Role">
+                <span className="block">Appointing an admin needs the Super admin role, and gives them access to every active store at that moment.</span>
+                <span className="block">A role change keeps the old role on record, so you can still see what their role was in March.</span>
+              </SignalTip>
+            </h2>
             {isSelf ? (
               <p className="text-sm text-warning-ink">
                 This is you. You cannot change your own role — that is what stops one mis-click locking
@@ -163,21 +169,18 @@ export default async function UserAccessPage({
                     {person.role ? 'Change role' : 'Assign role'}
                   </SubmitButton>
                 </CheckedForm>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                  Appointing an <strong>admin</strong> needs the Super admin role, and gives them access to every
-                  active store at that moment. A role change keeps the old role on record, so you can
-                  still see what their role was in March.
-                </p>
               </>
             )}
           </section>
 
           <section className={SECTION}>
-            <h2 className="font-medium">Store access</h2>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              To act at a store, a person needs both the permission and access to that store. Even an
-              admin only has the stores listed here.
-            </p>
+            <h2 className="font-medium">
+              Store access
+              <SignalTip kind="note" label="Store access">
+                <span className="block">To act at a store, a person needs both the permission and access to that store.</span>
+                <span className="block">Even an admin only has the stores listed here.</span>
+              </SignalTip>
+            </h2>
             {stores.length === 0 ? (
               <p className="text-sm text-neutral-500 dark:text-neutral-400">This organisation has no stores yet.</p>
             ) : (
@@ -241,11 +244,13 @@ export default async function UserAccessPage({
           */}
         <section className={SECTION}>
           <div>
-            <h2 className="font-medium">Sign-in accounts</h2>
-            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-              How this person gets in. Unlinking signs them out everywhere, including terminals, and
-              the account can be linked again later.
-            </p>
+            <h2 className="font-medium">
+              Sign-in accounts
+              <SignalTip kind="note" label="Sign-in accounts">
+                <span className="block">How this person gets in.</span>
+                <span className="block">Unlinking signs them out everywhere, including terminals, and the account can be linked again later.</span>
+              </SignalTip>
+            </h2>
           </div>
 
           {pinResetPending && (
@@ -326,17 +331,23 @@ export default async function UserAccessPage({
             <div className="space-y-2">
               <CheckedForm rules={ADMIN_LINK_FIREBASE_RULES} action={linkFirebaseAction} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="personId" value={personId} />
-                <Field label="Link an email account" rule={ADMIN_LINK_FIREBASE_RULES.uid} className="flex-1">
+                <Field
+                  label="Link an email account"
+                  rule={ADMIN_LINK_FIREBASE_RULES.uid}
+                  className="flex-1"
+                  note={
+                    <>
+                      <span className="block">Paste the account ID from the sign-in system. It is not an email address.</span>
+                      <span className="block">The person signs in with their own email and password; this only says which person that account belongs to.</span>
+                    </>
+                  }
+                >
                   <Input {...nativeAttrs(ADMIN_LINK_FIREBASE_RULES.uid)} placeholder="Account ID" className="w-full font-mono" />
                 </Field>
                 <SubmitButton variant="secondary">
                   Link
                 </SubmitButton>
               </CheckedForm>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                Paste the account ID from the sign-in system. It is not an email address. The person signs in
-                with their own email and password; this only says which person that account belongs to.
-              </p>
             </div>
           </details>
         </section>

@@ -22,7 +22,7 @@
     },
     "daily": {
       "off": 0,
-      "hairline": 118
+      "hairline": 117
     },
     "people": {
       "off": 0,
@@ -30,7 +30,7 @@
     },
     "inventory": {
       "off": 0,
-      "hairline": 102
+      "hairline": 100
     },
     "money": {
       "off": 0,
@@ -42,7 +42,7 @@
     },
     "setup": {
       "off": 0,
-      "hairline": 123
+      "hairline": 122
     },
     "shared": {
       "off": 0,

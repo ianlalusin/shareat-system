@@ -37,7 +37,7 @@ import { CASH_POLICY_EDIT, HANDOVER_COVERS } from './typed-forms';
 import { coverChoices, isNegativeOwedDay, splitDays } from './split-days';
 import { CheckedForm, EditableRecord, FieldCheck, RecordSummary } from '@/components/forms';
 import { CASH_POLICY_RULES, REMITTANCE_RECORD_RULES, REMITTANCE_REVERSE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
-import { AttentionDisclosure, Badge, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Field as GridField, Input, Select, FormModal, DialogActions, type DataColumn, EmptyNote } from '@/components/ui';
+import { AttentionDisclosure, Badge, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Field as GridField, Input, Select, FormModal, DialogActions, SignalTip, type DataColumn, EmptyNote } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export const metadata = { title: 'Remittance — Shareat System' };
@@ -610,12 +610,14 @@ export default async function RemittancePage({
       {policy && (
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
-            <h2 className="text-sm font-medium">Cash policy for {policy.name}</h2>
-            <p className="max-w-2xl text-xs text-neutral-500 dark:text-neutral-500">
-              How often the money is carried to the office, and how much may pile up before that
-              becomes urgent. The till is still <strong>counted and handed over daily</strong>{' '}
-              whatever this says.
-            </p>
+            <h2 className="text-sm font-medium">
+              Cash policy for {policy.name}
+              <SignalTip kind="note" label={`Cash policy for ${policy.name}`}>
+                <span className="block">How often the money is carried to the office, and how much may pile up before that becomes urgent.</span>
+                <span className="block">The till is still counted and handed over daily whatever this says.</span>
+                <span className="block">Going over the ceiling never blocks a sale or a handover. It shows a warning at the top of this page.</span>
+              </SignalTip>
+            </h2>
           </div>
           {/* The summary is read-only information any viewer of the page may see; only the edit control needs set_cash_policy. */}
           {!canSetCashPolicy && <RecordSummary rows={cashPolicySummary(policy)} />}
@@ -654,10 +656,6 @@ export default async function RemittancePage({
 </FormGrid>
           </EditableRecord>
           </ActionGate>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Going over the ceiling never blocks a sale or a handover. It shows a warning at the top
-            of this page.
-          </p>
         </section>
       )}
       {/* T-675: the remitted days sit at the bottom so the days still owed are always the first thing seen. */}
