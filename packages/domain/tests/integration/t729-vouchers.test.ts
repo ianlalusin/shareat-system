@@ -343,14 +343,14 @@ describe('T-729 accounting (S2)', () => {
     await asOrg(s.f.orgId, (tx) => markSoldOut(tx, s.f.counter, { storeId: s.f.storeId, menuItemId: s.f.menu.pork.itemId }).then(() => undefined));
     const batches = await asOrg(s.f.orgId, (tx) => listVoucherBatches(tx, s.owner)).then((p) => p.rows);
     const a = batches.find((b) => b.id === promo.batchId)!;
-    expect(a).toMatchObject({ issued: 2, used: 1, active: 1, expired: 0, cancelled: 0, foodCost: '20.00', itemName: expect.any(String) });
+    expect(a).toMatchObject({ issued: 2, used: 1, active: 1, expired: 0, cancelled: 0, foodCost: '20.00', takenOff: '0', items: [{ name: expect.any(String), qty: 1 }] });
     expect(batches.find((b) => b.id === complaint.batchId)).toMatchObject({ issued: 1, used: 0, foodCost: '0' });
     const detail = await asOrg(s.f.orgId, (tx) => loadVoucherBatch(tx, s.owner, promo.batchId));
     expect(detail.codes.map((c) => c.status).sort()).toEqual(['active', 'used']);
     expect(detail.codes.find((c) => c.status === 'used')!.usedStoreName).toBe(s.f.storeName);
     const [sold] = await sql<{ m: string }[]>`select to_char(entry_date, 'YYYY-MM') m from journal_entries where org_id = ${s.f.orgId} and source_type = 'pos_voucher_usage'`;
     const month = await asOrg(s.f.orgId, (tx) => voucherMonthSummary(tx, s.owner, sold!.m));
-    expect(month).toEqual([{ reason: 'promo', storeId: s.f.storeId, storeName: s.f.storeName, used: 1, foodCost: '20.00' }]);
+    expect(month).toEqual([{ reason: 'promo', storeId: s.f.storeId, storeName: s.f.storeName, used: 1, foodCost: '20.00', takenOff: '0' }]);
     void cc;
   });
 
@@ -363,7 +363,7 @@ describe('T-729 accounting (S2)', () => {
     // The clock at the moment of use reads a later month than the business day.
     const [later] = await sql<{ m: string }[]>`update vouchers set used_at = used_at + interval '40 days' where batch_id = ${batchId} returning to_char(used_at at time zone 'Asia/Manila', 'YYYY-MM') m`;
     expect(later!.m).not.toBe(sold!.m);
-    const row = { reason: 'promo', storeId: s.f.storeId, storeName: s.f.storeName, used: 1, foodCost: '20.00' };
+    const row = { reason: 'promo', storeId: s.f.storeId, storeName: s.f.storeName, used: 1, foodCost: '20.00', takenOff: '0' };
     expect(await asOrg(s.f.orgId, (tx) => voucherMonthSummary(tx, s.owner, sold!.m))).toEqual([row]);
     expect(await asOrg(s.f.orgId, (tx) => voucherMonthSummary(tx, s.owner, later!.m))).toEqual([]);
   });

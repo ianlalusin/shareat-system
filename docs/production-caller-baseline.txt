@@ -22,7 +22,6 @@ cancelScheduledDepletionRule
 capitalizeFromExpense
 catalogueProblems
 checkValuesMatch
-checkVoucher
 childLogger
 closeAsLateReceipt
 closeYear
@@ -68,7 +67,6 @@ listPayRates
 listPunchesForDay
 listReviewDays
 listRoster
-listVoucherTermsTemplates
 listWriteOffsForCharge
 loadPosTablets
 lobbyPartiesAhead
@@ -104,7 +102,6 @@ remainingFor
 remainingOf
 removeStoreOpeningFigure
 removeUsageLine
-removeVoucher
 resetLobbyReadLimiterForTests
 resetMemberLimitersForTests
 resetSignUpLimiterForTests
@@ -114,7 +111,6 @@ resolveFingerprintMatchToken
 resolvePosTerminalLink
 retireMenuItem
 retireMenuVariant
-retireVoucherTermsTemplate
 returnableQuantity
 reverseOwnerEntry
 revokeRoleById
@@ -126,7 +122,6 @@ runLoad
 sampleCandidates
 saveKitchenRoutingAction
 saveStoreChannelSettlement
-saveVoucherTermsTemplate
 seedCanonicalPositions
 setCostBasisItem
 setKitchenCategoryAction
@@ -148,7 +143,6 @@ undoWriteOff
 unmappedStatuses
 updateMoneyAccount
 updateOwner
-updateVoucherBatchTerms
 upsertCategoryLife
 validateFingerprintTemplates
 valueStoreOpeningStock

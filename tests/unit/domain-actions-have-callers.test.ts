@@ -89,18 +89,6 @@ function actionShapedExports(): Map<string, string> {
  * off the same day** by T-226, and the stale-exemption rule below is what forced their rows out.
  */
 const EXEMPT: Record<string, string> = {
-  checkVoucher:
-    'UNWIRED — T-801 Part A: written, gated and tested; its screen is T-801 Part B (docs/tasks/801-voucher-kinds-and-terms.md section 6).',
-  removeVoucher:
-    'UNWIRED — T-801 Part A: written, gated and tested; its screen is T-801 Part B (docs/tasks/801-voucher-kinds-and-terms.md section 6).',
-  listVoucherTermsTemplates:
-    'UNWIRED — T-801 Part A: written, gated and tested; its screen is T-801 Part B (docs/tasks/801-voucher-kinds-and-terms.md section 6).',
-  saveVoucherTermsTemplate:
-    'UNWIRED — T-801 Part A: written, gated and tested; its screen is T-801 Part B (docs/tasks/801-voucher-kinds-and-terms.md section 6).',
-  retireVoucherTermsTemplate:
-    'UNWIRED — T-801 Part A: written, gated and tested; its screen is T-801 Part B (docs/tasks/801-voucher-kinds-and-terms.md section 6).',
-  updateVoucherBatchTerms:
-    'UNWIRED — T-801 Part A: written, gated and tested; its screen is T-801 Part B (docs/tasks/801-voucher-kinds-and-terms.md section 6).',
   auditFreed:
     'INTERNAL — T-801: free.ts, bill.ts and redeem.ts write the voucher.freed row with it inside their own transaction; not in the domain barrel.',
   settleVoucherForSale:

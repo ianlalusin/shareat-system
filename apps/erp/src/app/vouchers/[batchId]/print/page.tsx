@@ -1,11 +1,13 @@
 import qrcode from 'qrcode-generator';
-import { loadVoucherBatch } from '@shareat/domain';
+import { fillTerms, loadVoucherBatch } from '@shareat/domain';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { requirePageAccess } from '@/lib/page-access';
 import { Page } from '@/components/shell/Page';
 import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../../../expenses/lib';
 import { PrintButton } from '@/components/PrintButton';
+import { peso } from '@/lib/format';
+import { batchGives } from '../../words';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +21,8 @@ export default async function VoucherPrintPage({ params }: { params: Promise<{ b
   if (refusal) return refusal;
   const { batch, codes } = await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadVoucherBatch(tx, actor, batchId));
   const cards = codes.filter((c) => c.status === 'active' && !c.expired);
+  const gives = batchGives(batch);
+  const terms = fillTerms(batch.terms, { expiresAt: new Date(batch.expiresAt), minBill: batch.minBill });
   const qrOf = (code: string): { size: number; path: string } => {
     const qr = qrcode(0, 'M');
     qr.addData(code);
@@ -48,7 +52,7 @@ export default async function VoucherPrintPage({ params }: { params: Promise<{ b
           return (
             <div key={c.id} className="break-inside-avoid space-y-2 rounded-lg border border-neutral-400 p-4 text-center">
               <p className="text-sm font-medium">Shareat voucher</p>
-              <p className="text-sm">One free {batch.itemName}</p>
+              <p className="text-sm font-semibold">{batch.gives === 'items' ? `Free: ${gives}` : gives}</p>
               <svg
                 viewBox={`0 0 ${qr.size} ${qr.size}`}
                 className="mx-auto size-28 bg-white"
@@ -60,7 +64,9 @@ export default async function VoucherPrintPage({ params }: { params: Promise<{ b
                 <path d={qr.path} fill="black" />
               </svg>
               <p className="font-mono text-xl font-semibold tracking-widest">{c.code}</p>
-              <p className="text-xs">Use once, until {toBusinessDate(new Date(batch.expiresAt))}</p>
+              <p className="text-xs">Last day {toBusinessDate(new Date(batch.expiresAt))}</p>
+              {batch.minBill ? <p className="text-xs">Minimum bill {peso(batch.minBill)}</p> : null}
+              {terms ? <p className="whitespace-pre-line text-left text-xs leading-snug">{terms}</p> : null}
             </div>
           );
         })}

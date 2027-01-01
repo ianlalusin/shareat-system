@@ -287,8 +287,6 @@ export async function cancelUnusedOfBatch(tx: Tx, orgId: string, batchId: string
 
 export interface BatchSummary extends VoucherBatchRow {
   readonly items: { name: string; qty: number }[];
-  /** The free items as the lists show them; empty on a percent or peso batch. */
-  readonly itemName: string;
   readonly issued: number;
   readonly used: number;
   readonly expired: number;
@@ -296,6 +294,8 @@ export interface BatchSummary extends VoucherBatchRow {
   readonly active: number;
   /** Food cost booked for the batch: the sum of its `pos_voucher_usage` postings to 6650, as a decimal string. */
   readonly foodCost: string;
+  /** What the batch's vouchers took off paid receipts. */
+  readonly takenOff: string;
 }
 
 export interface BatchesFilter {
@@ -340,7 +340,12 @@ export async function listBatches(tx: Tx, orgId: string, f: BatchesFilter = {}):
                  join accounts a on a.id = jl.account_id
                 where je.org_id = b.org_id and je.source_type = 'pos_voucher_usage' and je.status <> 'draft' and a.code = '6650'
                   and split_part(je.source_id, ':', 1)::uuid in (select v2.id from vouchers v2 where v2.org_id = b.org_id and v2.batch_id = b.id)
-             ), 0)::text as food_cost
+             ), 0)::text as food_cost,
+             coalesce((
+               select sum(r.voucher_discount) from vouchers v3
+                 join pos_sales_receipts r on r.org_id = v3.org_id and r.table_session_id = v3.used_session_id
+                where v3.org_id = b.org_id and v3.batch_id = b.id and v3.status = 'used' and v3.used_line_id is null
+             ), 0)::text as taken_off
         from voucher_batches b
         left join vouchers v on v.org_id = b.org_id and v.batch_id = b.id
        where ${where}
@@ -351,13 +356,13 @@ export async function listBatches(tx: Tx, orgId: string, f: BatchesFilter = {}):
   const mapped = rows.map((r) => ({
     ...batchOf(r),
     items: r.items as { name: string; qty: number }[],
-    itemName: (r.items as { name: string; qty: number }[]).map((i, _n, all) => (all.length === 1 && i.qty === 1 ? i.name : `${i.qty} x ${i.name}`)).join(', '),
     issued: Number(r.issued),
     used: Number(r.used),
     expired: Number(r.expired),
     cancelled: Number(r.cancelled),
     active: Number(r.active),
     foodCost: String(r.food_cost),
+    takenOff: String(r.taken_off),
   }));
   return { rows: mapped, total, page, pageSize: LIST_PAGE_SIZE };
 }
@@ -403,11 +408,13 @@ export interface MonthSummaryRow {
   readonly storeName: string;
   readonly used: number;
   readonly foodCost: string;
+  readonly takenOff: string;
 }
 
 /** One month (business dates `from` .. `to` inclusive): vouchers used, and the food cost booked on entries dated in it, by reason and store.
- *  DEF-1120: a use counts on the business day its cost was booked (a sale at 01:00 belongs to the day before), else on the day it was used. */
-export async function monthSummary(tx: Tx, orgId: string, from: string, to: string): Promise<MonthSummaryRow[]> {
+ *  DEF-1120: a use counts on the business day its cost was booked (a sale at 01:00 belongs to the day before), else on the day it was used.
+ *  What was taken off counts on the receipt's business date: its Z's, else the day-start rule at `startHour`. */
+export async function monthSummary(tx: Tx, orgId: string, from: string, to: string, startHour: number): Promise<MonthSummaryRow[]> {
   const rows = rowsOf(
     await tx.execute(sql`
       with booked as (
@@ -432,14 +439,27 @@ export async function monthSummary(tx: Tx, orgId: string, from: string, to: stri
          where je.org_id = ${orgId} and je.source_type = 'pos_voucher_usage' and je.status <> 'draft' and a.code = '6650'
            and je.entry_date between ${from}::date and ${to}::date
          group by b.reason, jl.store_id
+      ), off as (
+        select b.reason, r.store_id, sum(r.voucher_discount) as amount
+          from vouchers v
+          join voucher_batches b on b.org_id = v.org_id and b.id = v.batch_id
+          join pos_sales_receipts r on r.org_id = v.org_id and r.table_session_id = v.used_session_id
+          left join pos_day_closes d on d.store_id = r.store_id and d.id = r.day_close_id
+         where v.org_id = ${orgId} and v.status = 'used' and v.used_line_id is null and r.voucher_discount > 0
+           and coalesce(d.business_date, ((r.received_at - ${startHour}::int * interval '1 hour') at time zone 'Asia/Manila')::date) between ${from}::date and ${to}::date
+         group by b.reason, r.store_id
+      ), keys as (
+        select reason, store_id from used union select reason, store_id from cost union select reason, store_id from off
       )
-      select coalesce(u.reason, c.reason) as reason, coalesce(u.store_id, c.store_id) as store_id, s.name as store_name,
-             coalesce(u.n, 0)::int as used, coalesce(c.amount, 0)::text as food_cost
-        from used u full join cost c on c.reason = u.reason and c.store_id = u.store_id
-        join stores s on s.id = coalesce(u.store_id, c.store_id)
+      select k.reason, k.store_id, s.name as store_name, coalesce(u.n, 0)::int as used, coalesce(c.amount, 0)::text as food_cost, coalesce(o.amount, 0)::text as taken_off
+        from keys k
+        left join used u on u.reason = k.reason and u.store_id = k.store_id
+        left join cost c on c.reason = k.reason and c.store_id = k.store_id
+        left join off o on o.reason = k.reason and o.store_id = k.store_id
+        join stores s on s.id = k.store_id
        order by 1, s.name`),
   );
-  return rows.map((r) => ({ reason: r.reason as VoucherReason, storeId: String(r.store_id), storeName: String(r.store_name), used: Number(r.used), foodCost: String(r.food_cost) }));
+  return rows.map((r) => ({ reason: r.reason as VoucherReason, storeId: String(r.store_id), storeName: String(r.store_name), used: Number(r.used), foodCost: String(r.food_cost), takenOff: String(r.taken_off) }));
 }
 
 /** The stores of the organisation that exist, from a list of ids (to refuse a batch that names a store of another organisation). */
