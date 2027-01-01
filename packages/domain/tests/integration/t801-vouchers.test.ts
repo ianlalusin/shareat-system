@@ -20,7 +20,7 @@ import {
 } from '../../src';
 import { issueDinerJoinCode, joinTableByCode, loadDinerBill } from '../../src/diner';
 import { receiptPaperOf, xReading } from '../../src/pos';
-import { verifySalesDay } from '../../src';
+import { fillTerms, listVoucherTermsTemplates, retireVoucherTermsTemplate, saveVoucherTermsTemplate, updateVoucherBatchTerms, verifySalesDay } from '../../src';
 import { actorOf, asOrg, close, closeAll, D1, iso, journalLines, manila, pinOf, RATES, salesDaysOf, sell, sql, uuid, world, type World } from './_fixtures/t531-day-close';
 
 afterAll(closeAll);
@@ -365,5 +365,55 @@ describe('T-801 a whole day with a percent voucher', () => {
     expect(got.voucher).toEqual({ label: 'Voucher: 10% off', amount: '33.00' });
     expect([got.total, got.amountDue]).toEqual([till.pricing.total, till.pricing.amountDue]);
     expect(JSON.stringify(got).includes(code)).toBe(false);
+  });
+});
+
+describe('T-801 terms and templates', () => {
+  it('fill-ins are filled when shown and a minimum line is left out without a minimum', () => {
+    const terms = 'Until {last day}.\nMinimum bill: {minimum}.\nNo cash.';
+    const at = new Date('2030-05-04T12:00:00+08:00');
+    expect(fillTerms(terms, { expiresAt: at, minBill: null })).toMatch(/^Until [^\n]*2030\.\nNo cash\.$/);
+    expect(fillTerms(terms, { expiresAt: at, minBill: '500' })).toContain('Minimum bill: ₱500.00.');
+  });
+
+  it('add, save over the same name, rename, retire; a template edit after issue leaves the batch alone; terms of a batch can be changed and are audited', async () => {
+    const s = await stocked();
+    const run = <T>(fn: (tx: Parameters<Parameters<typeof asOrg>[1]>[0]) => Promise<T>) => asOrg(s.f.orgId, fn);
+    const first = await run((tx) => saveVoucherTermsTemplate(tx, s.owner, { name: 'Promo', body: 'One per bill.' }));
+    expect(first.updated).toBe(false);
+    const { batchId } = await fixed(s, '50', { terms: 'One per bill.' });
+    expect(await run((tx) => saveVoucherTermsTemplate(tx, s.owner, { name: ' promo ', body: 'Changed.' }))).toEqual({ id: first.id, updated: true });
+    const [kept] = await sql<{ terms: string }[]>`select terms from voucher_batches where id = ${batchId}`;
+    expect(kept!.terms).toBe('One per bill.');
+    const second = await run((tx) => saveVoucherTermsTemplate(tx, s.owner, { name: 'Other', body: 'x' }));
+    expect(await sentenceOf(run((tx) => saveVoucherTermsTemplate(tx, s.owner, { id: second.id, name: 'PROMO', body: 'x' })))).toMatch(/already a template/);
+    expect(await sentenceOf(run((tx) => saveVoucherTermsTemplate(tx, s.owner, { name: 'Bad', body: '{price}' })))).toMatch(/\{price\}/);
+    await run((tx) => retireVoucherTermsTemplate(tx, s.owner, { id: first.id }));
+    expect((await run((tx) => listVoucherTermsTemplates(tx, s.owner))).map((t) => t.name)).toEqual(['Other']);
+    await run((tx) => saveVoucherTermsTemplate(tx, s.owner, { name: 'Promo', body: 'Again.' }));
+
+    await run((tx) => updateVoucherBatchTerms(tx, s.owner, { batchId, terms: 'New words. Until {last day}.' }));
+    expect(await sentenceOf(run((tx) => updateVoucherBatchTerms(tx, s.owner, { batchId, terms: '{what}' })))).toMatch(/\{what\}/);
+    const [a] = await audits(s.f, 'voucher.terms_changed');
+    expect(a!.after).toEqual({ terms: 'New words. Until {last day}.' });
+  });
+
+  it('CAPABILITY and RLS: without manage_vouchers every new call is refused; another organisation sees no template', async () => {
+    const s = await stocked();
+    const other = await stocked();
+    const { batchId } = await fixed(s, '50');
+    const { id } = await asOrg(s.f.orgId, (tx) => saveVoucherTermsTemplate(tx, s.owner, { name: 'Mine', body: 'x' }));
+    for (const who of [s.f.admin, s.f.manager, s.f.counter]) {
+      for (const call of [
+        () => asOrg(s.f.orgId, (tx) => listVoucherTermsTemplates(tx, who)),
+        () => asOrg(s.f.orgId, (tx) => saveVoucherTermsTemplate(tx, who, { name: 'x', body: 'x' })),
+        () => asOrg(s.f.orgId, (tx) => retireVoucherTermsTemplate(tx, who, { id })),
+        () => asOrg(s.f.orgId, (tx) => updateVoucherBatchTerms(tx, who, { batchId, terms: 'x' })),
+      ]) {
+        await expect(call()).rejects.toBeInstanceOf(AuthorizationError);
+      }
+    }
+    expect(await asOrg(other.f.orgId, (tx) => listVoucherTermsTemplates(tx, other.owner))).toEqual([]);
+    expect(await sentenceOf(asOrg(other.f.orgId, (tx) => retireVoucherTermsTemplate(tx, other.owner, { id })))).toMatch(/does not exist/);
   });
 });

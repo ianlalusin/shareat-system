@@ -8,7 +8,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { LIST_PAGE_SIZE, clampPage, searchCondition, type Paged } from './list-search';
-import { voucherBatchItems, voucherBatches, vouchers, type VoucherGives, type VoucherReason } from '../../schema/vouchers';
+import { voucherBatchItems, voucherBatches, voucherTermsTemplates, vouchers, type VoucherGives, type VoucherReason } from '../../schema/vouchers';
 
 type Row = Record<string, unknown>;
 const rowsOf = (r: unknown): Row[] => r as Row[];
@@ -463,4 +463,42 @@ export async function getItem(tx: Tx, orgId: string, itemId: string): Promise<Ba
 export async function listALaCarteItems(tx: Tx, orgId: string): Promise<BatchItem[]> {
   const rows = rowsOf(await tx.execute(sql`select id, name, item_type from menu_items where org_id = ${orgId} and item_type = 'a_la_carte' order by name`));
   return rows.map((r) => ({ id: String(r.id), name: String(r.name), itemType: String(r.item_type) }));
+}
+
+export interface TermsTemplateRow {
+  readonly id: string;
+  readonly name: string;
+  readonly body: string;
+}
+
+/** The organisation's active templates, by name. */
+export async function listTemplates(tx: Tx, orgId: string): Promise<TermsTemplateRow[]> {
+  return tx
+    .select({ id: voucherTermsTemplates.id, name: voucherTermsTemplates.name, body: voucherTermsTemplates.body })
+    .from(voucherTermsTemplates)
+    .where(and(eq(voucherTermsTemplates.orgId, orgId), eq(voucherTermsTemplates.active, true)))
+    .orderBy(voucherTermsTemplates.name);
+}
+
+/** null when an active template already has the name. */
+export async function insertTemplate(tx: Tx, orgId: string, o: { name: string; body: string }): Promise<string | null> {
+  const [row] = await tx.insert(voucherTermsTemplates).values({ orgId, name: o.name, body: o.body }).onConflictDoNothing().returning({ id: voucherTermsTemplates.id });
+  return row?.id ?? null;
+}
+
+export async function updateTemplate(tx: Tx, orgId: string, id: string, o: { name: string; body: string }): Promise<void> {
+  await tx.update(voucherTermsTemplates).set({ name: o.name, body: o.body, updatedAt: sql`now()` }).where(and(eq(voucherTermsTemplates.orgId, orgId), eq(voucherTermsTemplates.id, id)));
+}
+
+export async function retireTemplate(tx: Tx, orgId: string, id: string): Promise<boolean> {
+  const done = await tx
+    .update(voucherTermsTemplates)
+    .set({ active: false, updatedAt: sql`now()` })
+    .where(and(eq(voucherTermsTemplates.orgId, orgId), eq(voucherTermsTemplates.id, id), eq(voucherTermsTemplates.active, true)))
+    .returning({ id: voucherTermsTemplates.id });
+  return done.length === 1;
+}
+
+export async function setBatchTerms(tx: Tx, orgId: string, batchId: string, terms: string | null): Promise<void> {
+  await tx.update(voucherBatches).set({ terms }).where(and(eq(voucherBatches.orgId, orgId), eq(voucherBatches.id, batchId)));
 }

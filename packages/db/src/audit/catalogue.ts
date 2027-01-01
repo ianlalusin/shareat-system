@@ -349,6 +349,9 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('voucher.cancelled', 'order', 'normal', 'org', 'vouchers', 'T-729'),
   def('voucher.redeemed', 'order', 'normal', 'store', 'vouchers', 'T-729'),
   def('voucher.freed', 'order', 'normal', 'store', 'vouchers', 'T-729'),
+  def('voucher.terms_changed', 'order', 'normal', 'org', 'voucher_batches', 'T-801'),
+  def('voucher.terms_template_saved', 'order', 'normal', 'org', 'voucher_terms_templates', 'T-801'),
+  def('voucher.terms_template_retired', 'order', 'normal', 'org', 'voucher_terms_templates', 'T-801'),
   // T-734: loyalty. Payloads carry ids, counts and points - NEVER a phone, a code, a name or a password. (The reserved loyalty.points_* entries below are the T-402 placeholders and stay reserved.)
   def('loyalty.reward_saved', 'settings', 'normal', 'org', 'loyalty_rewards', 'T-734'),
   def('loyalty.store_switched', 'settings', 'normal', 'store', 'loyalty_store_switches', 'T-734'),

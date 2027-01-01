@@ -11,3 +11,5 @@ export { freeVouchersForLines, freeVouchersOfSession } from './free';
 export type { RedeemVoucherInput, RedeemedVoucher, CheckedVoucher } from './redeem';
 export { listVoucherBatches, loadVoucherBatch, voucherMonthSummary, voucherIssueOptions } from './reports';
 export type { VoucherBatchDetail } from './reports';
+export { listVoucherTermsTemplates, saveVoucherTermsTemplate, retireVoucherTermsTemplate, updateVoucherBatchTerms } from './templates';
+export type { VoucherTermsTemplate } from './templates';
