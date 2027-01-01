@@ -6,6 +6,7 @@
  * expiry is derived here (`expired` in the row), never stored. A code is looked up by its text only to redeem; no function logs it.
  */
 import { and, eq, sql } from 'drizzle-orm';
+import type { Decimal } from '@shareat/core/money';
 import type { Tx } from '../client';
 import { LIST_PAGE_SIZE, clampPage, searchCondition, type Paged } from './list-search';
 import { voucherBatchItems, voucherBatches, voucherTermsTemplates, vouchers, type VoucherGives, type VoucherReason } from '../../schema/vouchers';
@@ -110,7 +111,7 @@ export async function insertBatch(
   tx: Tx,
   o: {
     orgId: string; reason: VoucherReason; name: string; storeIds: string[] | null; expiresAt: Date; issuedBy: string;
-    gives: VoucherGives; value: string | null; maxOff: string | null; minBill: string | null; terms: string | null;
+    gives: VoucherGives; value: Decimal<'14,2'> | null; maxOff: Decimal<'14,2'> | null; minBill: Decimal<'14,2'> | null; terms: string | null;
     items: readonly { menuItemId: string; qty: number }[];
   },
 ): Promise<{ id: string }> {

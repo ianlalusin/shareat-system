@@ -48,6 +48,9 @@ export const voucherBatches = pgTable(
   },
   (t) => [
     check('voucher_batches_gives_check', sql`${t.gives} in ('items','percent','fixed')`),
+    check('voucher_batches_value_finite_check', sql`${t.value} > '-Infinity'::numeric and ${t.value} < 'Infinity'::numeric`),
+    check('voucher_batches_max_off_finite_check', sql`${t.maxOff} > '-Infinity'::numeric and ${t.maxOff} < 'Infinity'::numeric`),
+    check('voucher_batches_min_bill_finite_check', sql`${t.minBill} > '-Infinity'::numeric and ${t.minBill} < 'Infinity'::numeric`),
     // NOTE: voucher_batches_gives_shape_check and voucher_batches_terms_check are hand-added in migration 0375.
     unique('voucher_batches_org_id_id_unique').on(t.orgId, t.id),
     index('voucher_batches_org_idx').on(t.orgId, t.createdAt),

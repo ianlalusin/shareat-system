@@ -38,6 +38,12 @@ ALTER TABLE "voucher_batches" ADD CONSTRAINT "voucher_batches_gives_shape_check"
 	AND ("min_bill" IS NULL OR ("min_bill" > 0 AND "min_bill" < 'Infinity'::numeric))
 );
 --> statement-breakpoint
+ALTER TABLE "voucher_batches" ADD CONSTRAINT "voucher_batches_value_finite_check" CHECK ("value" > '-Infinity'::numeric AND "value" < 'Infinity'::numeric);
+--> statement-breakpoint
+ALTER TABLE "voucher_batches" ADD CONSTRAINT "voucher_batches_max_off_finite_check" CHECK ("max_off" > '-Infinity'::numeric AND "max_off" < 'Infinity'::numeric);
+--> statement-breakpoint
+ALTER TABLE "voucher_batches" ADD CONSTRAINT "voucher_batches_min_bill_finite_check" CHECK ("min_bill" > '-Infinity'::numeric AND "min_bill" < 'Infinity'::numeric);
+--> statement-breakpoint
 ALTER TABLE "voucher_batches" ADD CONSTRAINT "voucher_batches_terms_check" CHECK ("terms" IS NULL OR length("terms") BETWEEN 1 AND 2000);
 --> statement-breakpoint
 GRANT UPDATE ("terms") ON "voucher_batches" TO "shareat_app";

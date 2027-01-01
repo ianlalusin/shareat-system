@@ -1,7 +1,7 @@
 /** T-801 section 2: the one arithmetic function prices a money voucher. Each case names what it kills. */
 import { describe, expect, it } from 'vitest';
-import { priceSession, voucherLabel, givesWords, type PriceSnapshot, type PriceVoucherInput } from '../../src/pos/price';
-import { priceBill } from '../../../../apps/erp/src/app/pos/_payment/logic';
+import { priceSession, voucherLabel, givesWords, type PriceSnapshot, type PriceVoucherInput } from '@shareat/domain/pos/price';
+import { priceBill } from '../src/app/pos/_payment/logic';
 
 const line = (lineId: string, qty: number, unitPrice: string, discounts: PriceSnapshot['lines'][number]['discounts'] = []) => ({ lineId, qty, unitPrice, bundleHeads: null, discounts });
 const snap = (o: Partial<PriceSnapshot> & { lines: PriceSnapshot['lines'] }): PriceSnapshot => ({ vatRegistered: true, vatPercentBasisPoints: 1200n, scPwdPercentBasisPoints: 2000n, ...o });

@@ -7,7 +7,7 @@ import { authorize, type Actor } from '@shareat/auth';
 import { auditLogRepo, vouchersRepo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { uuidInput, wholeNumber } from '../pos/shared';
-import { money, toCentavos } from '@shareat/core/money';
+import { money, toCentavos, type Decimal } from '@shareat/core/money';
 import { parseDecimalInput } from '../shared/money-input';
 import { newVoucherCode, VOUCHER_BATCH_MAX } from './codes';
 import { checkTerms } from './terms-text';
@@ -39,7 +39,7 @@ const ITEM_QTY_MAX = 10;
 
 const given = (v: unknown): boolean => v !== undefined && v !== null && v !== '';
 
-function positive(raw: unknown, what: string): string {
+function positive(raw: unknown, what: string): Decimal<'14,2'> {
   const v = parseDecimalInput(String(raw ?? ''), '14,2', `voucher: ${what}`, what);
   if (toCentavos(money(v)) <= 0n) throw refuse(`voucher: ${what} not above zero`, `${what} must be more than zero.`);
   return v;

@@ -12,10 +12,6 @@ export type VoucherTermsTemplate = vouchersRepo.TermsTemplateRow;
 
 const NAME_MAX = 60;
 
-async function record(tx: Tx, actor: Actor, action: string, entityId: string, before: unknown, after: unknown): Promise<void> {
-  await auditLogRepo.append(tx, actor.orgId, { actorPersonId: actor.personId, action, storeId: null, entityId, before, after, source: 'web' });
-}
-
 export async function listVoucherTermsTemplates(tx: Tx, actor: Actor): Promise<VoucherTermsTemplate[]> {
   await authorize(tx, actor, 'manage_vouchers', {});
   return vouchersRepo.listTemplates(tx, actor.orgId);
@@ -35,12 +31,20 @@ export async function saveVoucherTermsTemplate(tx: Tx, actor: Actor, input: { id
   if (sameName && sameName.id !== target?.id) throw refuse('voucher: template name taken', `There is already a template called ${sameName.name}.`);
   if (target) {
     await vouchersRepo.updateTemplate(tx, actor.orgId, target.id, { name, body });
-    await record(tx, actor, 'voucher.terms_template_saved', target.id, { name: target.name, body: target.body }, { name, body });
+    await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      storeId: null,
+      source: 'web',
+      action: 'voucher.terms_template_saved', entityId: target.id, before: { name: target.name, body: target.body }, after: { name, body } });
     return { id: target.id, updated: true };
   }
   const id = await vouchersRepo.insertTemplate(tx, actor.orgId, { name, body });
   if (!id) throw refuse('voucher: template name taken (race)', `There is already a template called ${name}.`);
-  await record(tx, actor, 'voucher.terms_template_saved', id, null, { name, body });
+  await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      storeId: null,
+      source: 'web',
+      action: 'voucher.terms_template_saved', entityId: id, before: null, after: { name, body } });
   return { id, updated: false };
 }
 
@@ -48,7 +52,11 @@ export async function retireVoucherTermsTemplate(tx: Tx, actor: Actor, input: { 
   await authorize(tx, actor, 'manage_vouchers', {});
   const id = uuidInput(input.id, 'The template');
   if (!(await vouchersRepo.retireTemplate(tx, actor.orgId, id))) throw refuse('voucher: template not found', 'That template does not exist any more.');
-  await record(tx, actor, 'voucher.terms_template_retired', id, { active: true }, { active: false });
+  await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      storeId: null,
+      source: 'web',
+      action: 'voucher.terms_template_retired', entityId: id, before: { active: true }, after: { active: false } });
 }
 
 /** Cards already printed keep the old terms. */
@@ -60,5 +68,9 @@ export async function updateVoucherBatchTerms(tx: Tx, actor: Actor, input: { bat
   const terms = checkTerms(input.terms);
   if (terms === batch.terms) return;
   await vouchersRepo.setBatchTerms(tx, actor.orgId, id, terms);
-  await record(tx, actor, 'voucher.terms_changed', id, { terms: batch.terms }, { terms });
+  await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      storeId: null,
+      source: 'web',
+      action: 'voucher.terms_changed', entityId: id, before: { terms: batch.terms }, after: { terms } });
 }
