@@ -110,7 +110,8 @@ describe('K7 - errorMessage() maps each lock constraint to its sentence', () => 
 /** React escapes quotes and ampersands; the sentences are asserted as a person reads them. */
 const text = (html: string): string =>
   html.replace(/&#x27;/g, "'").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&gt;/g, '>').replace(/&lt;/g, '<');
-const PLATFORM_H2 = /<h2[^>]*>Platform sales<\/h2>/;
+// WO-36: the heading is followed by its (!) circle, not by </h2>.
+const PLATFORM_H2 = /<h2[^>]*>Platform sales(?=<)/;
 /** The markup from the Platform sales heading to the next heading (or 3,000 characters). */
 function platformSection(html: string): string {
   const m = PLATFORM_H2.exec(html);
