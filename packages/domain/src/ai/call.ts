@@ -29,6 +29,7 @@ import {
 } from '@shareat/ai';
 import { gone, internalFault, refuse } from '../shared/refusal';
 import { assertUnderCap, asProviderError, guarded, MAX_OUTPUT_TOKENS, openKey, reservationCost, settleUsage } from './engine';
+import { checkAfterNotFound, checkWeekly } from './check';
 import { priceOf } from './price';
 import { percentOfCap, pesosText, requireMasterKey, settingsOrDefaults, usageLevel, MICRO, type HubDeps, type HubSettings, type TxRunner } from './shared';
 
@@ -150,12 +151,17 @@ export async function callAi(run: TxRunner, actor: Actor, given: AiCallInput, de
   // the privacy guard FIRST: nothing below ever sees the raw payload, and the hash is of what is actually sent
   const base: ChatRequest = { model: '', messages: input.messages, maxOutputTokens: input.maxOutputTokens, ...(input.system ? { system: input.system } : {}), ...(input.tools ? { tools: input.tools } : {}) };
   const g = guarded(base);
+  return walk(run, actor, input, g, deps, true);
+}
 
+/** One walk of the active models. `again`: after a retired model was replaced, the question is walked once more, once only. */
+async function walk(run: TxRunner, actor: Actor, input: AiCallInput, g: ReturnType<typeof guarded>, deps: HubDeps, again: boolean): Promise<AiCallOutput> {
   const groupRef = randomUUID();
   const planned = await run((tx) => plan(tx, actor, input, deps, g.request, g.sha256, groupRef));
   const http = deps.http ?? fetchHttpClient;
   const kinds: string[] = [];
   let onlyRefused = true;
+  const notFound: AiProvider[] = [];
 
   for (const m of planned.models) {
     const t0 = performance.now();
@@ -190,6 +196,8 @@ export async function callAi(run: TxRunner, actor: Actor, given: AiCallInput, de
       }),
     );
     if (reply && usage) {
+      if (notFound.length > 0) await checkAfterNotFound(run, actor.orgId, notFound, deps);
+      if (!input.automated && !input.continuation) await checkWeekly(run, actor.orgId, deps);
       return {
         text: reply.text,
         toolCalls: reply.toolCalls,
@@ -204,11 +212,13 @@ export async function callAi(run: TxRunner, actor: Actor, given: AiCallInput, de
     }
     if (failure) {
       kinds.push(`${m.provider}:${failure.kind}`);
+      if (failure.status === 404) notFound.push(m.provider);
       // every kind moves on to the next model: an account with no credit, or a retired model name, is a refusal by THIS provider only
       if (failure.kind !== 'bad_request' && failure.kind !== 'auth') onlyRefused = false;
     }
   }
 
+  if (notFound.length > 0 && (await checkAfterNotFound(run, actor.orgId, notFound, deps)) && again) return walk(run, actor, input, g, deps, false);
   if (onlyRefused) throw refuse(`ai hub: every model refused (${kinds.join(', ')})`, 'No AI service accepted the question. The AI account may be out of credit, or its key no longer works. A super admin can press Test in Settings > AI hub.');
   throw refuse(`ai hub: every model failed (${kinds.join(', ')})`, 'The AI service is not answering right now. Try again in a moment.');
 }

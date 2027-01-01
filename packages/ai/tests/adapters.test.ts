@@ -142,7 +142,7 @@ describe('T-807 OpenAI: tools and reasoning_effort', () => {
   });
 
   it('the list holds one OpenAI model: gpt-6-luna at 10 and 50 [kills: a model that shuts down 14 Jan 2027 left on offer]', () => {
-    expect(MODEL_CATALOGUE.filter((m) => m.provider === 'openai')).toEqual([{ provider: 'openai', model: 'gpt-6-luna', label: 'GPT-6 Luna (lowest cost)', centsPerMillionIn: 10, centsPerMillionOut: 50 }]);
+    expect(MODEL_CATALOGUE.filter((m) => m.provider === 'openai')).toEqual([{ provider: 'openai', model: 'gpt-6-luna', label: 'GPT-6 Luna (lowest cost)', centsPerMillionIn: 10, centsPerMillionOut: 50, family: 'luna' }]);
   });
 });
 

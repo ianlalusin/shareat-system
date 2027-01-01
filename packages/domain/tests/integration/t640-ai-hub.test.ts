@@ -374,10 +374,10 @@ describe('T-640 caps and switches (test 5, the settings half)', () => {
   it('an organisation with no row gets the defaults in code, and those are the table\'s own defaults [kills: code and table disagreeing about 1000 / 30 / 58.00 / 80]', async () => {
     const f = await fixture('settings-defaults');
     const view = await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, MASTER));
-    expect(view.settings).toEqual({ enabled: true, monthlyCapPesos: 1000, dailyLimitPerPerson: 30, pesosPerUsd: '58.00', warnAtPercent: 80, saved: false });
-    const [row] = await sql<{ enabled: boolean; monthly_cap_pesos: number; daily_limit_per_person: number; pesos_per_usd_hundredths: number; warn_at_percent: number }[]>`
-      insert into ai_settings (org_id) values (${f.orgId}) returning enabled, monthly_cap_pesos, daily_limit_per_person, pesos_per_usd_hundredths, warn_at_percent`;
-    expect({ enabled: row!.enabled, monthlyCapPesos: row!.monthly_cap_pesos, dailyLimitPerPerson: row!.daily_limit_per_person, pesosPerUsdHundredths: row!.pesos_per_usd_hundredths, warnAtPercent: row!.warn_at_percent }).toEqual({ ...AI_DEFAULTS });
+    expect(view.settings).toEqual({ enabled: true, monthlyCapPesos: 1000, dailyLimitPerPerson: 30, pesosPerUsd: '58.00', warnAtPercent: 80, autoReplace: true, saved: false });
+    const [row] = await sql<{ enabled: boolean; monthly_cap_pesos: number; daily_limit_per_person: number; pesos_per_usd_hundredths: number; warn_at_percent: number; auto_replace: boolean }[]>`
+      insert into ai_settings (org_id) values (${f.orgId}) returning enabled, monthly_cap_pesos, daily_limit_per_person, pesos_per_usd_hundredths, warn_at_percent, auto_replace`;
+    expect({ enabled: row!.enabled, monthlyCapPesos: row!.monthly_cap_pesos, dailyLimitPerPerson: row!.daily_limit_per_person, pesosPerUsdHundredths: row!.pesos_per_usd_hundredths, warnAtPercent: row!.warn_at_percent, autoReplace: row!.auto_replace }).toEqual({ ...AI_DEFAULTS });
   });
 
   it('saving changes the caps and is audited; saving the same again writes nothing [kills: a cap that does not save, an audit row per no-op]', async () => {
@@ -385,7 +385,7 @@ describe('T-640 caps and switches (test 5, the settings half)', () => {
     const input = { enabled: '1', monthlyCapPesos: '2,500', dailyLimitPerPerson: '12', pesosPerUsd: '57.5', warnAtPercent: '90' };
     expect((await asOrg(f.orgId, (tx) => saveAiSettings(tx, f.sup, input))).changed).toBe(true);
     const view = await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, MASTER));
-    expect(view.settings).toEqual({ enabled: true, monthlyCapPesos: 2500, dailyLimitPerPerson: 12, pesosPerUsd: '57.50', warnAtPercent: 90, saved: true });
+    expect(view.settings).toEqual({ enabled: true, monthlyCapPesos: 2500, dailyLimitPerPerson: 12, pesosPerUsd: '57.50', warnAtPercent: 90, autoReplace: true, saved: true });
     expect(view.usage.capText).toBe('2500.00');
     expect((await asOrg(f.orgId, (tx) => saveAiSettings(tx, f.sup, input))).changed).toBe(false);
     expect((await asOrg(f.orgId, (tx) => saveAiSettings(tx, f.sup, { ...input, enabled: '0' }))).changed).toBe(true);

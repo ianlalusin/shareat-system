@@ -49,9 +49,9 @@ describe('T-640 cap arithmetic', () => {
   });
 
   it('with no row, the defaults are Ian\'s: 1,000 pesos a month, 30 questions a day, 58.00, warn at 80, on [kills: a changed default]', () => {
-    expect(AI_DEFAULTS).toEqual({ enabled: true, monthlyCapPesos: 1000, dailyLimitPerPerson: 30, pesosPerUsdHundredths: 5800, warnAtPercent: 80 });
+    expect(AI_DEFAULTS).toEqual({ enabled: true, monthlyCapPesos: 1000, dailyLimitPerPerson: 30, pesosPerUsdHundredths: 5800, warnAtPercent: 80, autoReplace: true });
     expect(settingsOrDefaults(null)).toEqual({ ...AI_DEFAULTS });
-    const row = { enabled: false, monthlyCapPesos: 5, dailyLimitPerPerson: 1, pesosPerUsdHundredths: 6000, warnAtPercent: 10, extra: 'x' };
-    expect(settingsOrDefaults(row)).toEqual({ enabled: false, monthlyCapPesos: 5, dailyLimitPerPerson: 1, pesosPerUsdHundredths: 6000, warnAtPercent: 10 });
+    const row = { enabled: false, monthlyCapPesos: 5, dailyLimitPerPerson: 1, pesosPerUsdHundredths: 6000, warnAtPercent: 10, autoReplace: false, extra: 'x' };
+    expect(settingsOrDefaults(row)).toEqual({ enabled: false, monthlyCapPesos: 5, dailyLimitPerPerson: 1, pesosPerUsdHundredths: 6000, warnAtPercent: 10, autoReplace: false });
   });
 });

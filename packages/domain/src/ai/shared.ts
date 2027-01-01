@@ -25,6 +25,7 @@ export const AI_DEFAULTS = {
   dailyLimitPerPerson: 30,
   pesosPerUsdHundredths: 5800,
   warnAtPercent: 80,
+  autoReplace: true,
 } as const;
 
 export interface HubSettings {
@@ -33,6 +34,7 @@ export interface HubSettings {
   dailyLimitPerPerson: number;
   pesosPerUsdHundredths: number;
   warnAtPercent: number;
+  autoReplace: boolean;
 }
 
 /**
@@ -111,7 +113,7 @@ export function percentOfCap(spentMicro: number, capPesos: number): number {
 }
 
 export function settingsOrDefaults(row: HubSettings | null): HubSettings {
-  return row ? { enabled: row.enabled, monthlyCapPesos: row.monthlyCapPesos, dailyLimitPerPerson: row.dailyLimitPerPerson, pesosPerUsdHundredths: row.pesosPerUsdHundredths, warnAtPercent: row.warnAtPercent } : { ...AI_DEFAULTS };
+  return row ? { enabled: row.enabled, monthlyCapPesos: row.monthlyCapPesos, dailyLimitPerPerson: row.dailyLimitPerPerson, pesosPerUsdHundredths: row.pesosPerUsdHundredths, warnAtPercent: row.warnAtPercent, autoReplace: row.autoReplace } : { ...AI_DEFAULTS };
 }
 
 /** 5800 as "58.00". */

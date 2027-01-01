@@ -77,7 +77,7 @@ export interface AiHubView {
   models: AiModelView[];
   /** The active models, first choice first. */
   order: { provider: AiProvider; model: string; label: string; priority: number }[];
-  settings: { enabled: boolean; monthlyCapPesos: number; dailyLimitPerPerson: number; pesosPerUsd: string; warnAtPercent: number; saved: boolean };
+  settings: { enabled: boolean; autoReplace: boolean; monthlyCapPesos: number; dailyLimitPerPerson: number; pesosPerUsd: string; warnAtPercent: number; saved: boolean };
   stores: { storeId: string; name: string; code: string; enabled: boolean }[];
   usage: { level: UsageLevel; spentText: string; capText: string; percent: number; byFeature: AiUsageLine[]; byPerson: AiUsageLine[] };
 }
@@ -145,6 +145,7 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
       monthlyCapPesos: settings.monthlyCapPesos,
       dailyLimitPerPerson: settings.dailyLimitPerPerson,
       pesosPerUsd: rateText(settings.pesosPerUsdHundredths),
+      autoReplace: settings.autoReplace,
       warnAtPercent: settings.warnAtPercent,
       saved: !!settingsRow,
     },
@@ -391,13 +392,16 @@ function hundredthsOf(text: string): number {
 export async function saveAiSettings(
   tx: Tx,
   actor: Actor,
-  input: { enabled: string; monthlyCapPesos: string; dailyLimitPerPerson: string; pesosPerUsd: string; warnAtPercent: string },
+  input: { enabled: string; autoReplace?: string; monthlyCapPesos: string; dailyLimitPerPerson: string; pesosPerUsd: string; warnAtPercent: string },
 ): Promise<{ changed: boolean }> {
   await authorizeHub(tx, actor);
   if (input.enabled !== '1' && input.enabled !== '0') throw refuse(`ai hub: enabled ${input.enabled.slice(0, 10)}`, 'Choose On or Off.');
   const v = assertFieldRules(AI_SETTINGS_RULES, input);
+  if (input.autoReplace !== undefined && input.autoReplace !== '1' && input.autoReplace !== '0') throw refuse(`ai hub: auto replace ${input.autoReplace.slice(0, 10)}`, 'Choose On or Off.');
+  const row = await aiHubRepo.getSettings(tx, actor.orgId);
   const next: HubSettings = {
     enabled: input.enabled === '1',
+    autoReplace: input.autoReplace === undefined ? settingsOrDefaults(row).autoReplace : input.autoReplace === '1',
     monthlyCapPesos: Number(v.monthlyCapPesos),
     dailyLimitPerPerson: Number(v.dailyLimitPerPerson),
     pesosPerUsdHundredths: hundredthsOf(v.pesosPerUsd ?? ''),
@@ -406,7 +410,6 @@ export async function saveAiSettings(
   if (next.pesosPerUsdHundredths < 1000 || next.pesosPerUsdHundredths > 30000) {
     throw refuse('ai hub: peso rate out of 10.00 to 300.00', 'Enter how many pesos one US dollar costs, from 10 to 300, for example 58.00.');
   }
-  const row = await aiHubRepo.getSettings(tx, actor.orgId);
   const before = settingsOrDefaults(row);
   const same = (Object.keys(next) as (keyof HubSettings)[]).every((k) => next[k] === before[k]);
   if (same && row) return { changed: false };

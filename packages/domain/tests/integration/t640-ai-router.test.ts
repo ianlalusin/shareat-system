@@ -79,6 +79,8 @@ function net() {
   const count: Record<P, number> = { openai: 0, google: 0, anthropic: 0 };
   const http: HttpClient = async (req) => {
     const provider: P = req.url.includes('openai') ? 'openai' : req.url.includes('googleapis') ? 'google' : 'anthropic';
+    // T-807: reading a provider's model list (the weekly look) is not a model call, and this fake has no list
+    if (req.method === 'GET') return { status: 503, body: '' };
     seen.push({ provider, headers: { ...req.headers }, body: req.body, url: req.url });
     const step = script[provider](++count[provider]);
     if (step === 'timeout') throw new AiProviderError('timeout');

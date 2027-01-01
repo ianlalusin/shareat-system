@@ -224,6 +224,7 @@ export interface SettingsValues {
   dailyLimitPerPerson: number;
   pesosPerUsdHundredths: number;
   warnAtPercent: number;
+  autoReplace: boolean;
 }
 
 export async function upsertSettings(tx: Tx, orgId: string, values: SettingsValues, updatedBy: string): Promise<{ id: string }> {
