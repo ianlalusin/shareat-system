@@ -64,8 +64,9 @@ export default async function VoucherPrintPage({ params }: { params: Promise<{ b
                 <path d={qr.path} fill="black" />
               </svg>
               <p className="font-mono text-xl font-semibold tracking-widest">{c.code}</p>
-              <p className="text-xs">Last day {toBusinessDate(new Date(batch.expiresAt))}</p>
-              {batch.minBill ? <p className="text-xs">Minimum bill {peso(batch.minBill)}</p> : null}
+              {/* Said once: the card leaves out a line the terms already fill in. */}
+              {batch.terms?.includes('{last day}') ? null : <p className="text-xs">Last day {toBusinessDate(new Date(batch.expiresAt))}</p>}
+              {batch.minBill && !batch.terms?.includes('{minimum}') ? <p className="text-xs">Minimum bill {peso(batch.minBill)}</p> : null}
               {terms ? <p className="whitespace-pre-line text-left text-xs leading-snug">{terms}</p> : null}
             </div>
           );

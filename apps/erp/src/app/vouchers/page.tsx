@@ -51,19 +51,21 @@ export default async function VouchersPage({ searchParams }: { searchParams: Pro
       key: 'name',
       header: 'Batch',
       cell: (b) => (
-        <NameLink href={`/vouchers/${b.id}`}>{b.name}</NameLink>
+        <span className="block md:min-w-24">
+          <NameLink href={`/vouchers/${b.id}`}>{b.name}</NameLink>
+        </span>
       ),
       sortValue: (b) => b.name,
     },
     { key: 'reason', header: 'Why', filter: 'values', cell: (b) => REASON[b.reason], filterValue: (b) => REASON[b.reason] },
-    { key: 'gives', header: 'Gives', cell: (b) => batchGives(b), sortValue: (b) => batchGives(b) },
-    { key: 'issued', header: 'Issued', numeric: true, cell: (b) => String(b.issued), sortValue: (b) => b.issued },
-    { key: 'used', header: 'Used', numeric: true, cell: (b) => String(b.used), sortValue: (b) => b.used },
+    { key: 'gives', header: 'Gives', cell: (b) => <span className="block md:min-w-28">{batchGives(b)}</span>, sortValue: (b) => batchGives(b) },
+    // Used and issued share one column so "Gives" and the batch name have room.
+    { key: 'used', header: 'Used', numeric: true, cell: (b) => <span className="whitespace-nowrap">{`${b.used} of ${b.issued}`}</span>, sortValue: (b) => b.used },
     { key: 'expired', header: 'Expired', numeric: true, cell: (b) => String(b.expired), sortValue: (b) => b.expired },
     { key: 'cancelled', header: 'Cancelled', numeric: true, cell: (b) => String(b.cancelled), sortValue: (b) => b.cancelled },
     { key: 'cost', header: 'Food cost', numeric: true, cell: (b) => peso(b.foodCost), sortValue: (b) => Number(b.foodCost) },
     { key: 'off', header: 'Taken off', numeric: true, cell: (b) => peso(b.takenOff), sortValue: (b) => Number(b.takenOff) },
-    { key: 'ends', header: 'Last day', cell: (b) => toBusinessDate(new Date(b.expiresAt)), sortValue: (b) => new Date(b.expiresAt).getTime() },
+    { key: 'ends', header: 'Last day', cell: (b) => <span className="whitespace-nowrap">{toBusinessDate(new Date(b.expiresAt))}</span>, sortValue: (b) => new Date(b.expiresAt).getTime() },
   ];
   const summaryColumns: DataColumn<vouchersRepo.MonthSummaryRow>[] = [
     { key: 'store', header: 'Store', cell: (r) => r.storeName, sortValue: (r) => r.storeName },

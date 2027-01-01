@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition, type FormEvent } from 'reac
 import { nativeAttrs, VOUCHER_ISSUE_RULES } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Button, Checkbox, DialogActions, Field, FormGrid, FormModal, Input, Segmented, Select, Textarea } from '@/components/ui';
+import { Button, Checkbox, DialogActions, Field, FieldGroup, FormGrid, FormModal, Input, Segmented, Select, Textarea } from '@/components/ui';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { issueVouchersAction, saveTermsTemplateAction } from './actions';
 
@@ -120,16 +120,18 @@ function IssueFields({ items, stores, templates, today }: Options) {
       {gives === 'items' ? rows.map((r, n) => (
         // One grid per row: item (two tracks) and quantity (one) fill it, so rows never run into each other.
         <FormGrid key={r.key} cols={3}>
-          <Field label="Free item" width="name" {...(n === 0 ? { rule: VOUCHER_ISSUE_RULES.itemName, note: 'One single menu item in each row. Packages and refills are not on this list.' } : {})}>
-            <Input {...(n === 0 ? nativeAttrs(VOUCHER_ISSUE_RULES.itemName) : { name: 'itemName' })} list="voucher-items" autoComplete="off" placeholder="Start typing" value={r.name} onChange={(e) => row(r.key, { name: e.target.value })} />
-          </Field>
-          <Field label="Quantity" width="short">
-            <Select name="itemQty" value={r.qty} onChange={(e) => row(r.key, { qty: e.target.value })}>
-              {QUANTITIES.map((q) => (
-                <option key={q} value={q}>{q}</option>
-              ))}
-            </Select>
-          </Field>
+          <FieldGroup>
+            <Field label="Free item" width="name" {...(n === 0 ? { rule: VOUCHER_ISSUE_RULES.itemName, note: 'One single menu item in each row. Packages and refills are not on this list.' } : {})}>
+              <Input {...(n === 0 ? nativeAttrs(VOUCHER_ISSUE_RULES.itemName) : { name: 'itemName' })} list="voucher-items" autoComplete="off" placeholder="Start typing" value={r.name} onChange={(e) => row(r.key, { name: e.target.value })} />
+            </Field>
+            <Field label="Quantity" width="short">
+              <Select name="itemQty" value={r.qty} onChange={(e) => row(r.key, { qty: e.target.value })}>
+                {QUANTITIES.map((q) => (
+                  <option key={q} value={q}>{q}</option>
+                ))}
+              </Select>
+            </Field>
+          </FieldGroup>
         </FormGrid>
       )) : null}
       {gives === 'items' ? (
@@ -189,23 +191,15 @@ function IssueFields({ items, stores, templates, today }: Options) {
         <Field label="Last day" width="short" rule={VOUCHER_ISSUE_RULES.expiresOn}>
           <Input {...nativeAttrs(VOUCHER_ISSUE_RULES.expiresOn)} type="date" min={today} {...field('expiresOn')} />
         </Field>
-        <Field label="Stores" width="name">
+      </FormGrid>
+      <FormGrid cols={2}>
+        <Field label="Stores" size="S">
           <Select name="stores" value={storeChoice} onChange={(e) => setStoreChoice(e.target.value)}>
             <option value="all">All stores</option>
             <option value="pick">Only the stores I tick</option>
           </Select>
         </Field>
-      </FormGrid>
-      <fieldset className="space-y-2" hidden={storeChoice !== 'pick'}>
-        <legend className="text-xs text-muted">Stores that honour it</legend>
-        <div className="flex flex-wrap gap-4"> {/* form-grid-ok: a row of store ticks, not fields */}
-        {stores.map((s) => (
-          <Checkbox key={s.id} name="storeId" value={s.id} label={s.name} checked={picked.includes(s.id)} onChange={(e) => setPicked((all) => (e.target.checked ? [...all, s.id] : all.filter((x) => x !== s.id)))} />
-        ))}
-        </div>
-      </fieldset>
-      <FormGrid>
-        <Field label="Template" width="name">
+        <Field label="Template" size="S">
           <Select
             value={templateId}
             onChange={(e) => {
@@ -221,6 +215,16 @@ function IssueFields({ items, stores, templates, today }: Options) {
             ))}
           </Select>
         </Field>
+      </FormGrid>
+      <fieldset className="space-y-2" hidden={storeChoice !== 'pick'}>
+        <legend className="text-xs text-muted">Stores that honour it</legend>
+        <div className="flex flex-wrap gap-4"> {/* form-grid-ok: a row of store ticks, not fields */}
+        {stores.map((s) => (
+          <Checkbox key={s.id} name="storeId" value={s.id} label={s.name} checked={picked.includes(s.id)} onChange={(e) => setPicked((all) => (e.target.checked ? [...all, s.id] : all.filter((x) => x !== s.id)))} />
+        ))}
+        </div>
+      </fieldset>
+      <FormGrid>
         <Field label="Terms" size="L" note={TERMS_NOTE}>
           <Textarea name="terms" rows={5} value={terms} onChange={(e) => { setTerms(e.target.value); setEdited(true); }} className="w-full" />
         </Field>
