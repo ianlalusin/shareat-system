@@ -85,10 +85,10 @@ describe('T-640 Google adapter', () => {
 
   it('puts the key in a header and NEVER the URL, maps roles, and counts thinking tokens as output [kills: a key in the URL, a model that bills thinking for free]', async () => {
     const f = fake(200, reply);
-    const r = await googleAdapter.chat({ ...REQ, model: 'gemini-2.5-flash' }, KEY, f.http);
+    const r = await googleAdapter.chat({ ...REQ, model: 'gemini-helium' }, KEY, f.http);
     expect(r).toEqual({ text: 'Five.', toolCalls: [{ id: 'call_1', name: 'add', args: { a: 2 } }], tokensIn: 22, tokensOut: 65 });
     const sent = f.seen[0]!;
-    expect(sent.url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
+    expect(sent.url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent');
     expect(sent.url).not.toContain('key=');
     expect(sent.url).not.toContain(KEY);
     expect(sent.headers['x-goog-api-key']).toBe(KEY);
@@ -96,7 +96,7 @@ describe('T-640 Google adapter', () => {
     const body = JSON.parse(sent.body);
     expect(body.systemInstruction).toEqual({ parts: [{ text: 'Be brief.' }] });
     expect(body.contents.map((c: { role: string }) => c.role)).toEqual(['user', 'model', 'user']);
-    expect(body.generationConfig).toEqual({ maxOutputTokens: 100 });
+    expect(body.generationConfig).toEqual({ maxOutputTokens: 1124, thinkingConfig: { thinkingLevel: 'low' } });
     expect(body.tools[0].functionDeclarations[0]).toMatchObject({ name: 'add' });
   });
 });
