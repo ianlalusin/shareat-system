@@ -11,6 +11,13 @@ import { batchGives } from '../../words';
 
 export const dynamic = 'force-dynamic';
 
+/** Only the cards go on paper: the same rule as the item labels and the count sheet. */
+const PRINT_CSS = `@media print {
+  @page { size: A4; margin: 8mm; }
+  body:has(.voucher-print-root) *:not(:has(.voucher-print-root)):not(.voucher-print-root):not(.voucher-print-root *) { display: none !important; }
+  html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
+}`;
+
 /**
  * The card sheet (T-729 S3): one card per UNUSED code, with the code in big letters and a QR holding the code text only. The QR is drawn on the server as inline SVG, so
  * the codes never leave the page. Only active codes are printed: a used or cancelled card would be a trap on the counter.
@@ -38,7 +45,7 @@ export default async function VoucherPrintPage({ params }: { params: Promise<{ b
   };
   return (
     <Page density="table">
-      <style>{'@media print { header, nav, aside { display: none !important; } }'}</style>
+      <style>{PRINT_CSS}</style>
       <div className="flex flex-wrap items-center gap-4 print:hidden">
         <a className={NAV_LINK} href={`/vouchers/${batch.id}`}>
           Back to the batch
@@ -46,7 +53,7 @@ export default async function VoucherPrintPage({ params }: { params: Promise<{ b
         <PrintButton />
         <span className="text-sm text-muted">{cards.length} cards (unused and not expired).</span>
       </div>
-      <div className="grid grid-cols-2 gap-4 print:gap-2 md:grid-cols-3" data-voucher-cards>
+      <div className="voucher-print-root grid grid-cols-2 gap-4 print:gap-2 md:grid-cols-3" data-voucher-cards>
         {cards.map((c) => {
           const qr = qrOf(c.code);
           return (
