@@ -59,8 +59,8 @@ export interface UserDetail {
    * a screen forever for no decision anyone makes from it.
    */
   credentials: SignInCredential[];
-  /** The person's open staff records (id and store), so the screen can link to them. */
-  openJobs: { id: string; storeId: string }[];
+  /** The person's open staff records, so the screen can link to them and name their positions. */
+  openJobs: { id: string; storeId: string; positions: { name: string; isPrimary: boolean }[] }[];
   /** T-688: the permissions an administrator turned off for this person (active blocks only; a lifted one stays on the table, not on this screen). */
   blocks: PersonBlockView[];
 }
@@ -103,6 +103,7 @@ export async function userDetail(orgId: string, personId: string): Promise<UserD
       personCapabilityBlocksRepo.activeBlocksForPerson(tx, personId),
     ]);
     const held = new Set(scopedIds);
+    const jobPositions = await employmentRepo.listEmploymentPositionsFor(tx, openJobs.map((j) => j.id));
 
     // T-291 §C2 — ONE batched read for every position-sourced grant's names, never per row (the
     // shape `listEmploymentPositionsFor` already uses). `describeSources` returns `[]` for an
@@ -122,7 +123,11 @@ export async function userDetail(orgId: string, personId: string): Promise<UserD
       pinResetPending,
       stores: stores.map((s) => ({ ...s, inScope: held.has(s.id) })),
       grants: grantsWithSource.sort((a, b) => a.grantName.localeCompare(b.grantName)),
-      openJobs: openJobs.map((j) => ({ id: j.id, storeId: j.storeId })),
+      openJobs: openJobs.map((j) => ({
+        id: j.id,
+        storeId: j.storeId,
+        positions: jobPositions.filter((p) => p.employmentId === j.id).map((p) => ({ name: p.positionName, isPrimary: p.isPrimary })),
+      })),
       blocks: blocks.map((b) => ({ id: b.id, capability: b.capability, storeId: b.storeId, reason: b.reason, blockedByName: b.blockedByName, blockedAt: b.blockedAt })),
       credentials: credentials.map((c) => ({
         id: c.id,
