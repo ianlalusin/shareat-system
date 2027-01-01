@@ -57,6 +57,9 @@ function valueOf(quantity: string, cost: string): string {
 }
 
 const isBlank = (row: DraftRow) => row.getState().saved[0]!.trim() === '';
+/** Typing not yet stored, a save in the air or a refused one: such a row must stay in sight. */
+const isOpen = (row: DraftRow) => row.dirty || row.getState().status === 'saving' || row.getState().status === 'error';
+const rowIdOf = (el: EventTarget | null) => (el instanceof Element ? (el.closest('[data-count-row]')?.getAttribute('data-count-row') ?? null) : null);
 
 function Row({ row, data, roomName, withCost, mode, shown }: { row: DraftRow; data: CountListRow; roomName: string; withCost: boolean; mode: CountListProps['mode']; shown: boolean }) {
   const state = useSyncExternalStore(row.subscribe, row.getState, row.getState);
@@ -109,8 +112,8 @@ function Row({ row, data, roomName, withCost, mode, shown }: { row: DraftRow; da
 
 export function CountList({ scope, roomId, roomName, rows, readAt, withCost, mode, send, summary, actions }: CountListProps) {
   const [search, setSearch] = useState('');
-  // The blanks as they were when the filter was ticked, so a row does not vanish while it is being typed in.
-  const [blankOnly, setBlankOnly] = useState<ReadonlySet<string> | null>(null);
+  const [blankOnly, setBlankOnly] = useState(false);
+  const [cursorRow, setCursorRow] = useState<string | null>(null);
   const [, setTick] = useState(0);
 
   const drafts = rows.map((data) =>
@@ -145,7 +148,10 @@ export function CountList({ scope, roomId, roomName, rows, readAt, withCost, mod
 
   const counted = drafts.filter((d) => !isBlank(d)).length;
   const q = search.trim().toLowerCase();
-  const shown = rows.map((r) => (q === '' || r.name.toLowerCase().includes(q)) && (blankOnly === null || blankOnly.has(r.itemId)));
+  // A search looks through every item, counted ones too.
+  const shown = rows.map((r, i) =>
+    q !== '' ? r.name.toLowerCase().includes(q) : !blankOnly || r.itemId === cursorRow || isBlank(drafts[i]!) || isOpen(drafts[i]!),
+  );
 
   return (
     <div>
@@ -153,11 +159,7 @@ export function CountList({ scope, roomId, roomName, rows, readAt, withCost, mod
       <div className="sticky top-14 z-20 -mx-4 border-b border-surface-border bg-canvas px-4 py-2">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Input type="search" aria-label="Search items" placeholder="Search items" value={search} onChange={(e) => setSearch(e.target.value)} className="min-w-40 flex-1" />
-          <SwitchField
-            name="blankOnly"
-            label="Blank only"
-            onChange={(on) => setBlankOnly(on ? new Set(rows.filter((_, i) => isBlank(drafts[i]!)).map((r) => r.itemId)) : null)}
-          />
+          <SwitchField name="blankOnly" label="Blank only" onChange={setBlankOnly} />
           <p className="text-sm font-semibold tabular-nums">
             Counted {counted} of {rows.length}
           </p>
@@ -165,7 +167,14 @@ export function CountList({ scope, roomId, roomName, rows, readAt, withCost, mod
         </div>
         {summary}
       </div>
-      <ul aria-label={`Items to count, ${roomName}`}>
+      <ul
+        aria-label={`Items to count, ${roomName}`}
+        onFocus={(e) => setCursorRow(rowIdOf(e.target))}
+        onBlur={(e) => {
+          // Switching away from the window blurs too, with the cursor still in the box.
+          if (document.activeElement !== e.target) setCursorRow(rowIdOf(e.relatedTarget));
+        }}
+      >
         {rows.map((data, i) => (
           <Row key={data.itemId} row={drafts[i]!} data={data} roomName={roomName} withCost={withCost} mode={mode} shown={shown[i]!} />
         ))}
@@ -173,7 +182,7 @@ export function CountList({ scope, roomId, roomName, rows, readAt, withCost, mod
       {rows.length === 0 ? (
         <EmptyNote>There are no items to count.</EmptyNote>
       ) : (
-        !shown.some(Boolean) && <EmptyNote>No items match.</EmptyNote>
+        !shown.some(Boolean) && <EmptyNote>{q === '' && blankOnly ? 'Every item is counted.' : 'No items match.'}</EmptyNote>
       )}
     </div>
   );

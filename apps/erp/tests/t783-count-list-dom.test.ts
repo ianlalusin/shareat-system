@@ -275,3 +275,98 @@ describe('T-783 Save all', () => {
     expect(commit).toHaveBeenLastCalledWith(['a']);
   });
 });
+
+describe('T-783 Blank only follows the count', () => {
+  const shown = () => [...host.querySelectorAll('li[data-count-row]')].filter((li) => !li.hasAttribute('hidden')).map((li) => li.querySelector('[data-count-name]')!.textContent);
+  const blankOnly = () => click(host.querySelector<HTMLInputElement>('input[type="checkbox"]')!);
+  const search = (value: string) => typeIn(host.querySelector<HTMLInputElement>('input[type="search"]')!, value);
+  const focus = (el: HTMLElement) => act(async () => el.focus());
+  const blur = (el: HTMLElement) => act(async () => el.blur());
+  const saves = () => vi.fn<Send>().mockResolvedValue({ ok: true, at: 2 });
+  const enter = async (el: HTMLInputElement, value: string) => {
+    await focus(el);
+    await typeIn(el, value);
+    await blur(el);
+  };
+
+  it('a row leaves the list by itself once it is saved and the person has left it', async () => {
+    await render(list([row('a', 'Pork'), row('b', 'Beef')], saves()));
+    await blankOnly();
+    await enter(box('Pork'), '5');
+    expect(shown()).toEqual(['Beef']);
+  });
+
+  it('stays while the cursor is in it, after the timer saved; more typing goes into the same box', async () => {
+    const send = saves();
+    await render(list([row('a', 'Pork'), row('b', 'Beef')], send));
+    await blankOnly();
+    await focus(box('Pork'));
+    await typeIn(box('Pork'), '12');
+    await wait(1100);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(shown()).toEqual(['Pork', 'Beef']);
+    await typeIn(box('Pork'), '12.5');
+    await blur(box('Pork'));
+    expect(send.mock.calls[1]![1]).toEqual(['12.5']);
+    expect(shown()).toEqual(['Beef']);
+  });
+
+  it('stays while its save is in the air and when the save is refused', async () => {
+    const s = held();
+    await render(list([row('a', 'Pork'), row('b', 'Beef')], s.send));
+    await blankOnly();
+    await enter(box('Pork'), '5');
+    expect(shown()).toEqual(['Pork', 'Beef']);
+    await act(async () => s.calls[0]!.answer({ ok: false, reason: 'No.' }));
+    await enter(box('Beef'), '2');
+    await act(async () => s.calls[1]!.answer({ ok: true, at: 2 }));
+    expect(shown(), 'Beef saved and left; Pork was refused').toEqual(['Pork']);
+  });
+
+  it('moving from Qty to Cost never hides the row', async () => {
+    await render(list([row('a', 'Pork', ['', ''])], saves(), { withCost: true }));
+    await blankOnly();
+    await focus(box('Pork'));
+    await typeIn(box('Pork'), '3');
+    await wait(1100);
+    const cost = host.querySelector<HTMLInputElement>('input[aria-label="Cost per kg of Pork"]')!;
+    await focus(cost);
+    expect(shown()).toEqual(['Pork']);
+    await blur(cost);
+    expect(shown()).toEqual([]);
+  });
+
+  it('a count cleared back to blank comes back', async () => {
+    await render(list([row('a', 'Pork', ['2.000'])], saves()));
+    await blankOnly();
+    expect(shown()).toEqual([]);
+    await search('pork');
+    await enter(box('Pork'), '');
+    await search('');
+    expect(shown()).toEqual(['Pork']);
+  });
+
+  it('search finds a counted item with Blank only on, it can be corrected, and clearing the search hides it again', async () => {
+    const send = saves();
+    await render(list([row('a', 'Pork'), row('c', 'Salt', ['2.000'])], send));
+    await blankOnly();
+    await search('sal');
+    expect(shown()).toEqual(['Salt']);
+    await enter(box('Salt'), '3');
+    expect(send.mock.calls[0]![1]).toEqual(['3']);
+    expect(shown(), 'nothing hides while searching').toEqual(['Salt']);
+    await search('');
+    expect(shown()).toEqual(['Pork']);
+  });
+
+  it('when the last one is counted it says so', async () => {
+    await render(list([row('a', 'Pork')], saves()));
+    await blankOnly();
+    expect(text()).not.toContain('Every item is counted.');
+    await enter(box('Pork'), '1');
+    expect(text()).toContain('Every item is counted.');
+    expect(text()).not.toContain('No items match.');
+    await search('zzz');
+    expect(text()).toContain('No items match.');
+  });
+});

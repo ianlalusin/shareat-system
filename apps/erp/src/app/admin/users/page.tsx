@@ -5,6 +5,7 @@ import { Page } from '@/components/shell/Page';
 import { Banner, Input, LinkRow, NumTd, RowLink, Table, Td, Th, EmptyRow } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { ListPager } from '@/components/ListPager';
+import { BUTTON_LINK } from '@/components/action-link';
 import { listHref, readListParams } from '@/lib/list-params';
 
 export const metadata = { title: 'Users and roles — Shareat System' };
@@ -33,6 +34,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       density="table"
       title="Users and roles"
       description="Who holds which role, which stores they can see, and what they have been granted beyond their role."
+      actions={
+        <a href="/staff?view=positions" className={BUTTON_LINK}>
+          Positions
+        </a>
+      }
     >
       {roleless > 0 && (
         <Banner tone="warning">

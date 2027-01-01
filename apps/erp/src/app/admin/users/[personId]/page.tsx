@@ -25,7 +25,10 @@ import {
   nativeAttrs,
 } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
-import { NAV_LINK } from '@/components/action-link';
+import { BUTTON_LINK, NAV_LINK } from '@/components/action-link';
+import { ActionIcon } from '@/components/ui/action-icons';
+import { actionsAllowed } from '@/lib/action-access';
+import { positionsLine } from '../../../staff/role-title';
 import { PermissionsSection } from './permissions';
 import { InviteForm, NewLinkButton } from './InviteForms';
 
@@ -75,6 +78,16 @@ export default async function UserAccessPage({
   // its covering 'grant'/'owner' row's line instead of listing on its own.
   const foldedGrants = foldActiveGrants(activeGrants);
   const storeNameById = new Map(stores.map((s) => [s.id, s.name]));
+  // The button follows the staff page's own rule: setPositionsAction at that record's store, and a manager or above is edited only to remove old positions.
+  const roleOnly = person.role === 'manager' || person.role === 'admin' || person.role === 'super_admin';
+  const jobs = await Promise.all(
+    openJobs.map(async (j) => ({
+      ...j,
+      editable:
+        (!roleOnly || j.positions.length > 0) &&
+        (await actionsAllowed(actor, ['staff/actions.ts:setPositionsAction'], j.storeId))['staff/actions.ts:setPositionsAction'],
+    })),
+  );
 
   return (
     <Page view="detail" sectioned density="table">
@@ -170,6 +183,30 @@ export default async function UserAccessPage({
                   </SubmitButton>
                 </CheckedForm>
               </>
+            )}
+          </section>
+
+          <section className={SECTION}>
+            <h2 className="font-medium">Positions</h2>
+            {jobs.length === 0 ? (
+              <p className="text-sm text-neutral-500 dark:text-neutral-400">No open staff record, so no positions.</p>
+            ) : (
+              <ul className="space-y-4 text-sm">
+                {jobs.map((j) => (
+                  <li key={j.id} className="flex flex-col items-start gap-2">
+                    <div className="min-w-0">
+                      {jobs.length > 1 && <p className="font-medium">{storeNameById.get(j.storeId) ?? 'a store'}</p>}
+                      <p className="break-words text-neutral-600 dark:text-neutral-400">{positionsLine(j.positions)}</p>
+                    </div>
+                    {j.editable && (
+                      <a href={`/staff/${j.id}?edit=positions`} className={BUTTON_LINK}>
+                        <ActionIcon name="edit" />
+                        Edit positions
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
 

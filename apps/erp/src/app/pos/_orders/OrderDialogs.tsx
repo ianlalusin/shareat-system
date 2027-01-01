@@ -31,6 +31,8 @@ const STEP = 'min-h-12 min-w-12 inline-flex items-center justify-center rounded-
 const SEND = 'min-h-16 w-full inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
 const CLOSE = 'min-h-12 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-6 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const REASON = 'min-h-12 w-full rounded-2xl border px-4 text-left text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+const DETAILS = 'min-h-12 rounded-2xl border px-4 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+const COUNTER = 'flex max-w-full items-center';
 const FIELD = 'min-h-12 w-full rounded-2xl border border-field-border bg-field px-4 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const chosen = 'border-ink bg-warning-soft text-ink';
 const idle = 'border-surface-border bg-surface text-ink hover:bg-canvas';
@@ -235,32 +237,34 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
             {!waiting && stands.length > 0 && free.length === 0 ? <p className="text-sm font-semibold">{ALL_TABLES_TAKEN}</p> : null}
             {taken ? <p role="status" className="text-sm font-semibold text-warning-ink">{taken}</p> : null}
             {stands.length === 0 ? <p className="text-sm text-muted">This store has no stands yet. A manager adds them in the ERP.</p> : null}
-            <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Heads">
-              <span className="text-sm font-semibold text-muted">Heads</span>
-              <button type="button" data-erp-size="free" className={STEP} aria-label="Fewer heads" disabled={heads <= HEADS_MIN} onClick={() => setHeads((h) => Math.max(HEADS_MIN, h - 1))}>
-                −
-              </button>
-              <span className="min-w-8 text-center text-xl font-semibold tabular-nums">{heads}</span>
-              <button type="button" data-erp-size="free" className={STEP} aria-label="More heads" disabled={heads >= headsMax} onClick={() => setHeads((h) => Math.min(headsMax, h + 1))}>
-                +
-              </button>
-              <span className="text-xs text-muted">The server confirms the count at the stand; the higher number is billed.</span>
-            </div>
-            {counts.map((c) => (
-              <div key={c.label} className="flex flex-wrap items-center gap-2" role="group" aria-label={c.label}>
-                <span className="min-w-20 text-sm font-semibold text-muted">{c.label}</span>
-                <button type="button" data-erp-size="free" className={STEP} aria-label={`Fewer ${c.label}`} disabled={c.qty <= 0} onClick={() => setTouched((t) => ({ ...t, [c.label]: c.qty - 1 }))}>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className={COUNTER} role="group" aria-label="Heads">
+                <span className="mr-2 text-sm font-semibold text-muted">Heads</span>
+                <button type="button" data-erp-size="free" className={STEP} aria-label="Fewer heads" disabled={heads <= HEADS_MIN} onClick={() => setHeads((h) => Math.max(HEADS_MIN, h - 1))}>
                   −
                 </button>
-                <span data-qty className="min-w-8 text-center text-xl font-semibold tabular-nums">{c.qty}</span>
-                <button type="button" data-erp-size="free" className={STEP} aria-label={`More ${c.label}`} disabled={c.qty >= SEATING_COUNT_QTY_MAX} onClick={() => setTouched((t) => ({ ...t, [c.label]: c.qty + 1 }))}>
+                <span className="min-w-8 text-center text-xl font-semibold tabular-nums">{heads}</span>
+                <button type="button" data-erp-size="free" className={STEP} aria-label="More heads" disabled={heads >= headsMax} onClick={() => setHeads((h) => Math.min(headsMax, h + 1))}>
                   +
                 </button>
               </div>
-            ))}
-            <button type="button" data-erp-size="free" className={`${REASON} ${idle}`} aria-expanded={detailsOpen} onClick={() => setDetailsOpen((o) => !o)}>
-              Details
-            </button>
+              {counts.map((c) => (
+                <div key={c.label} className={COUNTER} role="group" aria-label={c.label}>
+                  <span className="mr-2 min-w-0 text-sm font-semibold text-muted">{c.label}</span>
+                  <button type="button" data-erp-size="free" className={STEP} aria-label={`Fewer ${c.label}`} disabled={c.qty <= 0} onClick={() => setTouched((t) => ({ ...t, [c.label]: c.qty - 1 }))}>
+                    −
+                  </button>
+                  <span data-qty className="min-w-8 text-center text-xl font-semibold tabular-nums">{c.qty}</span>
+                  <button type="button" data-erp-size="free" className={STEP} aria-label={`More ${c.label}`} disabled={c.qty >= SEATING_COUNT_QTY_MAX} onClick={() => setTouched((t) => ({ ...t, [c.label]: c.qty + 1 }))}>
+                    +
+                  </button>
+                </div>
+              ))}
+              <button type="button" data-erp-size="free" className={`${DETAILS} ${idle}`} aria-expanded={detailsOpen} onClick={() => setDetailsOpen((o) => !o)}>
+                Details
+              </button>
+            </div>
+            <p className="text-xs text-muted">The server confirms the count at the stand; the higher number is billed.</p>
             {detailsOpen ? <DetailInputs values={details} onChange={setDetails} /> : null}
           </section>
         ) : null}
