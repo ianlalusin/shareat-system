@@ -1,4 +1,4 @@
-import { getAiHubView, listKnowledge, type AiHubView, type AiProviderView } from '@shareat/domain';
+import { getAiHubView, listKnowledge, type AiHubView, type AiModelView, type AiProviderView } from '@shareat/domain';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { AI_SETTINGS_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { storeListScope } from '../../../lib/store-scope';
@@ -6,28 +6,27 @@ import { withFlash } from '../../../lib/flash';
 import { typedFor } from '../../../lib/keep-typing';
 import { peso } from '../../../lib/format';
 import { withOrgPrincipal } from '../../expenses/lib';
-import { activateModelAction, removeKeyAction, saveSettingsAction, storeSwitchAction, testModelAction } from './actions';
+import { activateModelAction, checkModelsAction, removeKeyAction, saveSettingsAction, storeSwitchAction, testModelAction } from './actions';
 import { FallbackOrder } from './FallbackOrder';
 import { KeyEditor } from './KeyEditor';
 import { KnowledgeSection } from './KnowledgeSection';
 import { TestBadge } from './model-bits';
+import { PriceLine } from './PriceEditor';
 import { AI_SETTINGS_EDIT } from './typed-forms';
 import { Page } from '@/components/shell/Page';
 import { EditableRecord } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Banner, Card, Field, FlashBanner, FormGrid, Input, Switch, SwitchField, EmptyNote, SignalTip } from '@/components/ui';
+import { Badge, Banner, Card, Field, FlashBanner, FormGrid, Input, Switch, SwitchField, EmptyNote, SignalTip, DataTable } from '@/components/ui';
 
 export const metadata = { title: 'AI hub — Shareat System' };
 export const dynamic = 'force-dynamic';
 
-/** US cents per million tokens as dollars, by string surgery (no float). */
-const usd = (cents: number): string => `$${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
 const when = (d: Date): string => formatBusinessDateTime(d, { dateStyle: 'medium' });
 
 /**
  * `/settings/ai-hub`. T-640 (docs/tasks/640-ai-hub.md), laid out again in T-642 (docs/tasks/642-ai-hub-screen-redesign.md). Super admin only (`manage_ai_hub`).
  *
- * Provider keys (typed here, stored encrypted, never shown back: only the last 4 characters), the fallback order of the models that are switched on, the models still to test or switch on,
+ * Provider keys (typed here, stored encrypted, never shown back: only the last 4 characters), the fallback order of the models that are switched on, the models still to test or switch on (T-807: full width, each with its price),
  * the monthly cap and the daily limit, the AI switches, and what this month has cost. ⛔ This page never receives a key or its ciphertext: the read model has neither.
  */
 export default async function AiHubPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; knowledge?: string; store?: string }> }) {
@@ -73,6 +72,7 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
               label="AI limits"
               summary={[
                 { label: 'AI features', value: view.settings.enabled ? 'On' : 'Off' },
+                { label: 'Replace retired models', value: view.settings.autoReplace ? 'On' : 'Off' },
                 { label: 'Monthly cap', value: peso(String(view.settings.monthlyCapPesos)) },
                 { label: 'Questions per person per day', value: `${view.settings.dailyLimitPerPerson} (administrators have no limit)` },
                 { label: 'Pesos per US dollar', value: view.settings.pesosPerUsd },
@@ -85,6 +85,10 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
               <FormGrid className="text-sm">
                 <div className="erp-form-field erp-fs-S min-w-0">
                   <SwitchField name="enabled" value="1" defaultOn={view.settings.enabled} label="AI features" />
+                </div>
+                <div className="erp-form-field erp-fs-S min-w-0">
+                  <SwitchField name="autoReplace" value="1" defaultOn={view.settings.autoReplace} label="Replace retired models" />
+                  <SignalTip kind="help" label="Replace retired models">When a provider retires a model, the newest one of the same kind takes its place, but only after it passes the Test and can call tools. Turn this off to choose yourself.</SignalTip>
                 </div>
                 <Field label="Monthly cap (pesos)" rule={AI_SETTINGS_RULES.monthlyCapPesos}>
                   <Input {...nativeAttrs(AI_SETTINGS_RULES.monthlyCapPesos)} defaultValue={String(view.settings.monthlyCapPesos)} className="w-full text-right" />
@@ -138,6 +142,7 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
           </section>
         </div>
       </div>
+      <NotInUse view={view} />
       <KnowledgeSection view={knowledge} opened={sp.knowledge ?? null} />
     </Page>
   );
@@ -226,74 +231,123 @@ function ProviderCard({ p }: { p: AiProviderView }) {
 
 function Order({ view, sync }: { view: AiHubView; sync: string }) {
   const byKey = new Map(view.models.map((m) => [`${m.provider}/${m.model}`, m]));
-  const cards = view.order.map((o) => {
+  const cards = view.order.flatMap((o) => {
     const m = byKey.get(`${o.provider}/${o.model}`);
-    return { provider: o.provider, model: o.model, label: o.label, providerLabel: m?.providerLabel ?? o.provider, test: m?.test ?? 'never', toolCalling: m?.toolCalling ?? null } as const;
+    if (!m) return [];
+    return [{
+      provider: m.provider, model: m.model, label: m.label, providerLabel: m.providerLabel, test: m.test, toolCalling: m.toolCalling,
+      centsPerMillionIn: m.centsPerMillionIn, centsPerMillionOut: m.centsPerMillionOut, priceNeeded: m.priceNeeded,
+      replacedLine: replacedLine(m), retired: m.retired, whyNotReplaced: m.whyNotReplaced,
+    }];
   });
-  const idle = view.models.filter((m) => !m.active && m.hasKey);
-  const keyless = view.providers.filter((p) => !p.hasKey).map((p) => p.label);
   return (
     <section className="space-y-4" aria-labelledby="order-h">
-      <div className="flex items-center">
-        <h2 id="order-h" className="text-lg font-semibold">
-        Fallback order
-      </h2>
-        <SignalTip kind="help" label="Fallback order">Number 1 is tried first. If it times out, is rate-limited or is down, number 2 answers, and so on. The log shows which one did. Drag a card by its grip, or press Move earlier or Move later. A model can be switched on only after its Test passes (a tiny question with one tool); a failed test never switches off a model that already works.</SignalTip>
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="flex items-center">
+          <h2 id="order-h" className="text-lg font-semibold">
+            Fallback order
+          </h2>
+          <SignalTip kind="help" label="Fallback order">Number 1 is tried first. If it times out, is rate-limited or is down, number 2 answers, and so on. The log shows which one did. Drag a card by its grip, or press Move earlier or Move later. A model can be switched on only after its Test passes (a tiny question with one tool); a failed test never switches off a model that already works.</SignalTip>
+        </div>
+        <form action={checkModelsAction} className="ml-auto flex flex-wrap items-center gap-4">
+          <span className="text-sm text-muted">{view.lastCheckedAt ? `Last checked ${when(view.lastCheckedAt)}` : 'Last checked: never'}</span>
+          <SubmitButton variant="secondary" icon={null} pendingLabel="Checking…">
+            Check now
+          </SubmitButton>
+        </form>
       </div>
       <Card className="space-y-4">
         {cards.length === 0 ? (
           <EmptyNote>No model is switched on yet, so AI questions are refused. Test a model below, then switch it on.</EmptyNote>
         ) : (
           // the key changes with the saved order and with every flash, so a refused drag snaps back to what the server holds
-          <FallbackOrder key={`${cards.map((c) => `${c.provider}/${c.model}`).join('|')}#${sync}`} cards={cards.map((c) => ({ ...c }))} />
+          <FallbackOrder key={`${cards.map((c) => `${c.provider}/${c.model}`).join('|')}#${sync}`} cards={cards} />
         )}
-        <div className="space-y-2">
-          <h3 className="text-base font-medium">Not in use</h3>
-          {idle.length === 0 ? (
-            <EmptyNote>Every model that has a key is already in the order.</EmptyNote>
-          ) : (
-            <ul className="divide-y divide-surface-border">
-              {idle.map((m) => (
-                <li key={`${m.provider}/${m.model}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
-                  <div className="min-w-0 flex-1 basis-48">
-                    <p className="font-medium">{m.label}</p>
-                    <p className="text-sm text-muted">
-                      {m.providerLabel}
-                      {m.centsPerMillionIn !== null && m.centsPerMillionOut !== null ? ` · ${usd(m.centsPerMillionIn)} in and ${usd(m.centsPerMillionOut)} out, per million tokens (small pieces of text)` : ''}
-                    </p>
-                    {m.testNote && (
-                      <p className="text-sm">
-                        {m.testNote}
-                        {m.testedAt ? ` (${when(m.testedAt)})` : ''}
-                      </p>
-                    )}
-                  </div>
-                  <TestBadge test={m.test} toolCalling={m.toolCalling} />
-                  <div className="flex flex-wrap items-center gap-2">
-                    <form action={testModelAction}>
-                      <input type="hidden" name="provider" value={m.provider} />
-                      <input type="hidden" name="model" value={m.model} />
-                      <SubmitButton variant="secondary" icon={null} pendingLabel="Testing…">
-                        Test
-                      </SubmitButton>
-                    </form>
-                    {m.canActivate && (
-                      <form action={activateModelAction}>
-                        <input type="hidden" name="provider" value={m.provider} />
-                        <input type="hidden" name="model" value={m.model} />
-                        <SubmitButton variant="secondary" icon={null} pendingLabel="Saving…">
-                          Switch on
-                        </SubmitButton>
-                      </form>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-          {keyless.length > 0 && <p className="text-sm text-muted">Models of a provider appear here once its key is saved: {keyless.join(', ')}.</p>}
-        </div>
       </Card>
+    </section>
+  );
+}
+
+const replacedLine = (m: AiModelView): string | null => (m.replaced ? `Replaced ${m.replaced.label} on ${when(m.replaced.on)}` : null);
+
+/** The models that are off, newest first within a provider. A retired one is not listed. */
+function NotInUse({ view }: { view: AiHubView }) {
+  const providerPlace = new Map(view.providers.map((p, i) => [p.provider, i]));
+  const idle = view.models
+    .filter((m) => !m.active && m.hasKey && !m.retired)
+    .sort((a, b) => providerPlace.get(a.provider)! - providerPlace.get(b.provider)! || (b.since?.getTime() ?? 0) - (a.since?.getTime() ?? 0) || a.label.localeCompare(b.label));
+  const keyless = view.providers.filter((p) => !p.hasKey).map((p) => p.label);
+  return (
+    <section className="space-y-4" aria-labelledby="idle-h">
+      <h2 id="idle-h" className="text-lg font-semibold">
+        Not in use
+      </h2>
+      <DataTable
+        label="Models not in use"
+        noun="models"
+        emptyWords="Every model that has a key is already in the order."
+        rowKey={(m) => `${m.provider}/${m.model}`}
+        rows={idle}
+        columns={[
+          {
+            key: 'model',
+            header: 'Model',
+            searchText: (m) => `${m.label} ${m.providerLabel}`,
+            cell: (m) => (
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-2 font-medium">
+                  {m.label}
+                  {m.isNew && <Badge tone="info" label="New" />}
+                </p>
+                <p className="text-sm text-muted">{m.providerLabel}</p>
+                {replacedLine(m) && <p className="text-sm">{replacedLine(m)}</p>}
+              </div>
+            ),
+          },
+          { key: 'price', header: 'Price', sortValue: (m) => m.centsPerMillionIn, cell: (m) => <PriceLine m={m} /> },
+          {
+            key: 'test',
+            header: 'Last test',
+            cell: (m) => (
+              <div className="space-y-2">
+                <TestBadge test={m.test} toolCalling={m.toolCalling} />
+                {m.testNote && (
+                  <p className="text-sm">
+                    {m.testNote}
+                    {m.testedAt ? ` (${when(m.testedAt)})` : ''}
+                  </p>
+                )}
+              </div>
+            ),
+          },
+          {
+            key: 'actions',
+            header: 'Actions',
+            phoneBare: true,
+            cell: (m) => (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <form action={testModelAction}>
+                  <input type="hidden" name="provider" value={m.provider} />
+                  <input type="hidden" name="model" value={m.model} />
+                  <SubmitButton variant="secondary" icon={null} pendingLabel="Testing…">
+                    Test
+                  </SubmitButton>
+                </form>
+                {m.canActivate && (
+                  <form action={activateModelAction}>
+                    <input type="hidden" name="provider" value={m.provider} />
+                    <input type="hidden" name="model" value={m.model} />
+                    <SubmitButton variant="secondary" icon={null} pendingLabel="Saving…">
+                      Switch on
+                    </SubmitButton>
+                  </form>
+                )}
+              </div>
+            ),
+          },
+        ]}
+      />
+      {keyless.length > 0 && <p className="text-sm text-muted">Models of a provider appear here once its key is saved: {keyless.join(', ')}.</p>}
     </section>
   );
 }

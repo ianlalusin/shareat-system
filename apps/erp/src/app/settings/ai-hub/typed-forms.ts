@@ -6,6 +6,6 @@ import { defineTypedForm } from '@/lib/keep-typing';
 
 export const AI_SETTINGS_EDIT = defineTypedForm({
   form: 'settings.aiHub',
-  fields: ['enabled', 'monthlyCapPesos', 'dailyLimitPerPerson', 'pesosPerUsd', 'warnAtPercent'],
+  fields: ['enabled', 'autoReplace', 'monthlyCapPesos', 'dailyLimitPerPerson', 'pesosPerUsd', 'warnAtPercent'],
   singleton: true,
 });

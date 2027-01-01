@@ -8,13 +8,14 @@
  *  - A model comes from the list in code or the provider's own list and becomes usable only after a Test call passes (`testAiModel`); a failed test never switches an active model off.
  *  - The Test call is in `./test-model.ts` and the real call path in `./call.ts`; both go through the privacy guard and write `ai_calls`.
  */
-import type { Actor } from '@shareat/auth';
+import { AuthorizationError, type Actor } from '@shareat/auth';
 import { aiHubRepo, auditLogRepo, type Tx } from '@shareat/db';
 import { AI_PROVIDERS, MODEL_CATALOGUE, PROVIDER_LABEL, catalogueModel, encryptSecret, keyContext, lastFour, type AiProvider } from '@shareat/ai';
 import { AI_KEY_RULES, AI_PRICE_RULES, AI_SETTINGS_RULES } from '../field-rules/ai-hub';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { gone, refuse } from '../shared/refusal';
 import { bareRow, priceOf } from './price';
+import { storedLabel, whyNotReplaced } from './replace';
 import {
   authorizeHub,
   masterKeyOf,
@@ -54,6 +55,15 @@ export interface AiModelView {
   centsPerMillionOut: number;
   /** True while the price is a stand-in, so somebody should type one. */
   priceNeeded: boolean;
+  /** Found on a provider's list in the last 30 days. */
+  isNew: boolean;
+  /** Released, else found: "Not in use" shows the newest first. */
+  since: Date | null;
+  retired: boolean;
+  /** This model took a retired one's place by itself. */
+  replaced: { label: string; on: Date } | null;
+  /** For a retired model that is still on: why nothing replaced it. */
+  whyNotReplaced: string | null;
   hasKey: boolean;
   /** The LAST test: never run, passed, or failed. */
   test: 'never' | 'passed' | 'failed';
@@ -73,6 +83,8 @@ export interface AiUsageLine {
 }
 export interface AiHubView {
   masterKey: MasterKeyState;
+  /** The latest time any provider's model list was read. */
+  lastCheckedAt: Date | null;
   providers: AiProviderView[];
   models: AiModelView[];
   /** The active models, first choice first. */
@@ -117,6 +129,11 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
       centsPerMillionIn: price.centsPerMillionIn,
       centsPerMillionOut: price.centsPerMillionOut,
       priceNeeded: price.source === 'standin',
+      isNew: !!row?.foundAt && Date.now() - row.foundAt.getTime() < NEW_FOR_MS,
+      since: row?.releasedAt ?? row?.foundAt ?? null,
+      retired: !!row?.retiredAt,
+      replaced: row?.replacesModel && row.replacedAt ? { label: storedLabel(stored.find((x) => x.provider === provider && x.model === row.replacesModel) ?? { provider, model: row.replacesModel, label: null }), on: row.replacedAt } : null,
+      whyNotReplaced: row?.active && row.retiredAt ? whyNotReplaced(stored, row, settings.autoReplace) : null,
       hasKey,
       test,
       testNote: row?.lastTestNote ?? null,
@@ -137,6 +154,7 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
   const line = (r: { label: string; calls: number; costMicroPhp: number }): AiUsageLine => ({ label: r.label, calls: r.calls, costText: pesosText(r.costMicroPhp) });
   return {
     masterKey: masterKeyOf(deps).state,
+    lastCheckedAt: keys.reduce<Date | null>((latest, k) => (k.modelsCheckedAt && (!latest || k.modelsCheckedAt > latest) ? k.modelsCheckedAt : latest), null),
     providers,
     models,
     order,
@@ -159,6 +177,21 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
       byPerson: byPerson.map(line),
     },
   };
+}
+
+/** How long a found model wears the "New" badge. */
+const NEW_FOR_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** The Home tile: switched-on models that still need a price or are retired. Zero for anyone who may not use the hub. */
+export async function countAiModelsToCheck(tx: Tx, actor: Actor): Promise<number> {
+  try {
+    await authorizeHub(tx, actor);
+  } catch (e) {
+    if (e instanceof AuthorizationError) return 0;
+    throw e;
+  }
+  const rows = await aiHubRepo.listModels(tx, actor.orgId);
+  return rows.filter((m) => m.active && (m.retiredAt !== null || priceOf(m, rows).source === 'standin')).length;
 }
 
 // -------------------------------------------------------------------------------------------------------------------

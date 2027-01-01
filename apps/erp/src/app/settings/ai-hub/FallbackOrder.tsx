@@ -9,16 +9,18 @@
  */
 import { useRef, useState, type PointerEvent } from 'react';
 import { PendingReport } from '@/components/feedback/PendingControls';
-import { Badge } from '@/components/ui';
+import { Badge, SignalTip } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { deactivateModelAction, moveModelAction, setModelOrderAction, testModelAction } from './actions';
 import { TestBadge } from './model-bits';
+import { PriceLine, type PricedModel } from './PriceEditor';
 
-export interface OrderCard {
-  provider: string;
-  model: string;
-  label: string;
+export interface OrderCard extends PricedModel {
   providerLabel: string;
+  /** "Replaced {old} on {date}", when this one took a retired model's place. */
+  replacedLine: string | null;
+  retired: boolean;
+  whyNotReplaced: string | null;
   test: 'never' | 'passed' | 'failed';
   toolCalling: boolean | null;
 }
@@ -107,10 +109,24 @@ export function FallbackOrder({ cards }: { cards: OrderCard[] }) {
               <div className="min-w-0 flex-1 basis-40">
                 <p className="break-words font-medium">{c.label}</p>
                 <p className="text-sm text-muted">{c.providerLabel}</p>
+                {c.replacedLine && <p className="text-sm">{c.replacedLine}</p>}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="info" label={i === 0 ? 'Tried first' : `Fallback ${i}`} />
+                {c.retired && (
+                  <span className="inline-flex items-center">
+                    <Badge tone="danger" label="Retired" />
+                    {c.whyNotReplaced && (
+                      <SignalTip kind="warning" label="Not replaced">
+                        {c.whyNotReplaced}
+                      </SignalTip>
+                    )}
+                  </span>
+                )}
                 <TestBadge test={c.test} toolCalling={c.toolCalling} />
+              </div>
+              <div className="basis-full">
+                <PriceLine m={c} />
               </div>
               <div className="flex basis-full flex-wrap items-center gap-2">
                 <MoveForm c={c} direction="up" label="Move earlier" disabled={i === 0} />

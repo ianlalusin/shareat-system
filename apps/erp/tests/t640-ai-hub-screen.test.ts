@@ -78,7 +78,7 @@ describe('T-640 /settings/ai-hub', () => {
     const idle = page.slice(page.indexOf('Not in use'));
     expect(idle).toContain('testModelAction');
     expect(idle).toContain('activateModelAction');
-    expect(page).toContain('const idle = view.models.filter((m) => !m.active && m.hasKey)');
+    expect(page).toContain('.filter((m) => !m.active && m.hasKey && !m.retired)'); // T-807: a retired model that is off is not listed
   });
 
   it('dragging saves the whole order in one hidden form to setModelOrderAction; every card also has Move earlier / Move later, 44px, as real forms [kills: a drag that saves nothing, a drag-only order that a keyboard or phone cannot change]', () => {
@@ -112,7 +112,7 @@ describe('T-640 /settings/ai-hub', () => {
   });
 
   it('every action redirects AFTER its try, so a redirect is never shown as an error, and none re-checks a right the domain owns [kills: a success shown as a refusal]', () => {
-    for (const name of ['saveKeyAction', 'removeKeyAction', 'testModelAction', 'activateModelAction', 'deactivateModelAction', 'moveModelAction', 'setModelOrderAction', 'saveSettingsAction', 'storeSwitchAction']) {
+    for (const name of ['saveKeyAction', 'removeKeyAction', 'checkModelsAction', 'savePriceAction', 'testModelAction', 'activateModelAction', 'deactivateModelAction', 'moveModelAction', 'setModelOrderAction', 'saveSettingsAction', 'storeSwitchAction']) {
       const body = actions.slice(actions.indexOf(`export async function ${name}`));
       const end = body.indexOf('\nexport async function', 10);
       const fn = end > 0 ? body.slice(0, end) : body;

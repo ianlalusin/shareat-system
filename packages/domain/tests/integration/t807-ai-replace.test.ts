@@ -4,7 +4,7 @@ import { AuthorizationError } from '@shareat/auth';
 import { aiHubRepo } from '@shareat/db';
 import type { HttpClient } from '@shareat/ai';
 import { logger } from '@shareat/core/logger';
-import { activateAiModel, callAi, checkModelsNow, saveAiSettings, testAiModel } from '@shareat/domain';
+import { activateAiModel, callAi, checkModelsNow, countAiModelsToCheck, getAiHubView, saveAiSettings, testAiModel } from '@shareat/domain';
 
 /** T-807 S5: replacing a retired model, and when the list is read (docs/tasks/807-ai-model-auto-detect.md). Providers are fakes; no network. */
 afterAll(closeWorld);
@@ -263,5 +263,30 @@ describe('T-807 Check now', () => {
     await checkModelsNow(runnerFor(f.orgId), f.sup, deps(n));
     expect(await active(other.orgId)).toEqual([OLD]);
     expect(await asOrg(other.orgId, (tx) => aiHubRepo.listModels(tx, other.orgId))).toHaveLength(1);
+  });
+});
+
+describe('T-807 what the screen and the Home tile are told', () => {
+  it('a found model is new, a swap says what it replaced, a retired one still on says why; the tile counts switched-on ones only [kills: a silent screen]', async () => {
+    const n = net();
+    const f = await ready('view', n);
+    const count = (who = f.sup) => asOrg(f.orgId, (tx) => countAiModelsToCheck(tx, who));
+    expect(await count()).toBe(0);
+    retire(n);
+    n.status.set(NEW, 500);
+    await expect(ask(f, n)).rejects.toBeTruthy();
+    let view = await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, MASTER));
+    const old = view.models.find((m) => m.model === OLD)!;
+    expect(old).toMatchObject({ retired: true, active: true });
+    expect(old.whyNotReplaced).toContain('failed its test');
+    expect(view.models.find((m) => m.model === NEW)).toMatchObject({ isNew: true, active: false, priceNeeded: true });
+    expect(view.lastCheckedAt).not.toBeNull();
+    expect(await count()).toBe(1);
+    for (const who of [f.manager, f.admin]) expect(await count(who)).toBe(0);
+    n.status.delete(NEW);
+    await checkModelsNow(runnerFor(f.orgId), f.sup, deps(n));
+    view = await asOrg(f.orgId, (tx) => getAiHubView(tx, f.sup, MASTER));
+    expect(view.models.find((m) => m.model === NEW)).toMatchObject({ active: true, priceNeeded: true, replaced: { label: 'Claude Haiku 5.5 (fast, lowest cost)' } });
+    expect(await count()).toBe(1);
   });
 });
