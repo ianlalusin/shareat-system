@@ -7,6 +7,7 @@ import { typedFor } from '@/lib/keep-typing';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { EditableRecord } from '@/components/forms';
 import { Banner, Field, FlashBanner, FormGrid, Input, Select, SignalTip } from '@/components/ui';
 import { staffStoresFor } from '../../staff/lib';
@@ -51,9 +52,11 @@ export default async function RefillRulesPage({ searchParams }: { searchParams: 
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Refill rules</h1>
+        <PageTitle note="How long a table waits between refills at this store. The tablet warns the cashier; it never stops them from sending.">
+          Refill rules
+        </PageTitle>
         <PageDescription>
-          How long a table waits between refills at {store.name}. The tablet warns the cashier; it never stops them from sending. {isSet ? '' : 'Not set yet: the company defaults apply.'}
+          {store.name}.{isSet ? '' : ' Not set yet: the company defaults apply.'}
         </PageDescription>
       </div>
 

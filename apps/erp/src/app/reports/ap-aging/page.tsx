@@ -7,7 +7,7 @@ import { AgingFilters } from '@/components/reports/AgingFilters';
 import { ApAgingTable, ApAgingReconciliationIndicator, type ApAgingTableRow } from '@/components/reports/ApAgingTable';
 import { CsvExportLink } from '@/components/reports/CsvExportLink';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 
 export const metadata = { title: 'AP Aging — Shareat System' };
 
@@ -58,11 +58,12 @@ export default async function ApAgingPage({
   return (
     <Page density="wide">
       <div>
-        <h1 className="text-2xl font-semibold">AP Aging</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Every unpaid supplier bill, grouped by how overdue it is. The total is checked against what
           the books say is owed to suppliers.
-        </PageDescription>
+        </>}>
+          AP Aging
+        </PageTitle>
       </div>
 
       <AgingFilters

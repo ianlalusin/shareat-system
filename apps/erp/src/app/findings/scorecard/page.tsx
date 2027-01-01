@@ -4,6 +4,7 @@ import { storeListScope } from '@/lib/store-scope';
 import { scorecardFor, scorecardRange } from '../lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { Banner, EmptyRow } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -40,10 +41,11 @@ export default async function ScorecardPage({ searchParams }: { searchParams: Pr
         <Link data-screen-return href="/findings" className={NAV_LINK}>
           Findings
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold">Responsiveness scorecard</h1>
+        <PageTitle className="mt-2" note="How many of the findings raised in these dates were fixed. A finding clears only when the problem goes away.">
+          Responsiveness scorecard
+        </PageTitle>
         <PageDescription>
-          Findings raised from {formatBusinessDayLong(range.from)} to {formatBusinessDayLong(range.to)},
-          and how many of them were fixed. A finding clears only when the problem goes away.
+          Findings raised from {formatBusinessDayLong(range.from)} to {formatBusinessDayLong(range.to)}.
         </PageDescription>
       </div>
 

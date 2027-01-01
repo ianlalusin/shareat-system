@@ -6,6 +6,7 @@ import { CheckedForm, FieldCheck } from '@/components/forms';
 import { SERVICE_CHARGE_DISTRIBUTE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
@@ -53,13 +54,14 @@ export default async function ServiceChargePage({
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Service charge</h1>
-        <PageDescription>
+        <PageTitle note={<>
           The law requires 100% of the service charge to go to rank-and-file staff, at least twice
           a month. This records that the float was paid out and by how much.{' '}
           <strong>The system does not work out the split, who is eligible, or odd centavos.</strong>{' '}
           The business does that by hand.
-        </PageDescription>
+        </>}>
+          Service charge
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

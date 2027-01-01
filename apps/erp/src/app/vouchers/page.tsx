@@ -5,7 +5,7 @@ import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { DataTable, FlashBanner, Input, type DataColumn } from '@/components/ui';
 import { withActorPrincipal } from '../expenses/lib';
 import { IssueForm } from './IssueForm';
@@ -72,10 +72,11 @@ export default async function VouchersPage({ searchParams }: { searchParams: Pro
     <Page density="table">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Vouchers</h1>
-          <PageDescription>
+          <PageTitle note={<>
             One-time codes that give one free menu item, for a promo or to make up for a complaint. Each code works once. The cashier types it on the bill; the item goes through at ₱0 and what it cost to make is booked as marketing.
-          </PageDescription>
+          </>}>
+            Vouchers
+          </PageTitle>
         </div>
         <IssueForm items={options.items} stores={options.stores} today={today} />
       </div>

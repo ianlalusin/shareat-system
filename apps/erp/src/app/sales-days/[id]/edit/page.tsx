@@ -13,6 +13,7 @@ import { SALES_DAY_EDIT_RULES } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { withFlash } from '@/lib/flash';
 import { FlashBanner } from '@/components/ui';
 
@@ -146,8 +147,11 @@ export default async function EditSalesDayPage({
     <Page density="table">
       <div>
         {back}
-        <h1 className="mt-1 text-2xl font-semibold">Edit sales day: {formatBusinessDayLong(day.businessDate)}</h1>
-        <PageDescription>Fix the figures, channels or wallets. The date, store and status stay as they are.</PageDescription>
+        <PageTitle className="mt-1" note={<>
+          Fix the figures, channels or wallets. The date, store and status stay as they are.
+        </>}>
+          Edit sales day: {formatBusinessDayLong(day.businessDate)}
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

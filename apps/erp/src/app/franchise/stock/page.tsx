@@ -3,7 +3,7 @@ import { listFranchisees } from '@shareat/domain';
 import { requirePageAccess } from '../../../lib/page-access';
 import { withActorPrincipal } from '../../expenses/lib';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { StockLookForm } from '../LookForms';
 
 export const metadata = { title: 'Franchise stock — Shareat System' };
@@ -28,11 +28,12 @@ export default async function FranchiseStockPage({ searchParams }: { searchParam
   return (
     <Page density="table" className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Franchise stock</h1>
-        <PageDescription className="mt-1">
+        <PageTitle note={<>
           Look at what a franchise has on hand today and which items are low. Read only. Nothing is shown until you press the button, and each press is recorded in the
           franchise&apos;s access log.
-        </PageDescription>
+        </>}>
+          Franchise stock
+        </PageTitle>
       </div>
       {chosen ? (
         <StockLookForm choices={franchisees.map((f) => ({ id: f.franchiseeOrgId, name: f.franchiseeName }))} selected={chosen.franchiseeOrgId} />

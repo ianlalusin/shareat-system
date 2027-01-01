@@ -11,7 +11,7 @@ import { withOrgPrincipal } from '../../expenses/lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { KeepSiblingForms } from '@/components/forms/KeepSiblingForms';
 import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, NumTd, RowAction, RowLink, SwitchField, Table, Td, Th, EmptyState, SignalTip } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
@@ -86,12 +86,13 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
 
   return (
     <Page density="table" className="">
-      <h1 className="text-2xl font-semibold">Transit discrepancies</h1>
-      <PageDescription className="mt-1">
+      <PageTitle note={<>
         Goods that left this store and did not arrive stay counted as stock on the way, at cost, until somebody says
         what happened to them. A store that counted <em>more</em> than was sent is listed here too. If that is
         you, the section below lets you recount and return the extra.
-      </PageDescription>
+      </>}>
+        Transit discrepancies
+      </PageTitle>
 
       <FlashBanner flash={sp} suppress={rows.some((r) => r.status !== 'resolved' && typedFor(sp, DISCREPANCY_DECISION, r.id, actor.personId) !== null)} />
 

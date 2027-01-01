@@ -1,16 +1,16 @@
 /**
  * T-396 S2 - `docs/tasks/396-link-remaining-stores-and-morning-import.md` S2 rows 1-5b: the morning POS import's health, on
- * `/sales-days` and in `SchedulerStatus`.
+ * `/sales-days` and in `loadSchedulerStatus` (T-802: a healthy run is a status-card line, the rest are warning banners).
  *
  * TESTER. Real Postgres, real page render (same idiom as `t350-s4-banner.test.ts`): only `requireSession` and the shell `Page`
  * are mocked. `scheduler_runs` rows are inserted with the owner connection. Every state is a row the S1 job could really write
  * (`outcome`/`failed_count` obey `scheduler_runs_outcome_matches_failures_check`; a partial run has posted > 0).
  *
  * ASSUMED CONTRACT for the builder (the spec names behaviour, not names):
- *  - `SchedulerStatus` gains an optional prop `cadence?: 'daily' | 'monthly'` (default monthly = today's 2-calendar-month rule).
- *    Daily: stale (a warning Banner, "may have stopped") when the last run started more than 26 h ago, else the quiet `<p>` line.
+ *  - `loadSchedulerStatus` takes an optional prop `cadence?: 'daily' | 'monthly'` (default monthly = today's 2-calendar-month rule).
+ *    Daily: stale (a warning Banner, "may have stopped") when the last run started more than 26 h ago, else the healthy card line.
  *  - The never-run text tells an admin who to ask (T-589 B3a), with no command in it.
- *  - `/sales-days` embeds `<SchedulerStatus job="pos_day_import" cadence="daily" ...>` (an async server component) ONLY for a person
+ *  - `/sales-days` loads `job: "pos_day_import", cadence: "daily"` ONLY for a person
  *    who holds `submit_sales_day`, and shows each failure/notice line only when the person may `submit_sales_day` AT that line's
  *    store (`SchedulerFailure.subjectId` = the store id, per S1). Failure lines are `<li>` items; notices are not.
  *  - Note: `renderToStaticMarkup` cannot render an async component, so `toHtml` below expands async function components itself.
@@ -104,12 +104,12 @@ async function expand(node: ReactNode): Promise<ReactNode> {
 const toHtml = async (n: ReactNode) => renderToStaticMarkup((await expand(n)) as never);
 
 let SalesDaysPage: typeof import('../../src/app/sales-days/page').default;
-let SchedulerStatus: typeof import('../../src/components/scheduler-status').SchedulerStatus;
+let loadSchedulerStatus: typeof import('../../src/components/scheduler-status').loadSchedulerStatus;
 let requireSessionMock: ReturnType<typeof vi.fn>;
 
 beforeAll(async () => {
   SalesDaysPage = (await import('../../src/app/sales-days/page')).default;
-  SchedulerStatus = (await import('../../src/components/scheduler-status')).SchedulerStatus;
+  loadSchedulerStatus = (await import('../../src/components/scheduler-status')).loadSchedulerStatus;
   requireSessionMock = (await import('../../src/lib/session')).requireSession as unknown as ReturnType<typeof vi.fn>;
 }, 60_000);
 
@@ -162,16 +162,15 @@ describe('S2-3 / S2-4 cadence', () => {
   it('daily cadence: 27 h ago is a stale warning, 25 h is the quiet line - kills: keeps the 2-month threshold for daily', async () => {
     const f = await fixture('daily');
     await insertRun(f, { startedAt: new Date(Date.now() - 27 * HOUR) });
-    const stale = await toHtml(await SchedulerStatus({ orgId: f.orgId, job: 'pos_day_import', label: 'Morning POS import', cadence: 'daily' } as never));
+    const stale = await toHtml((await loadSchedulerStatus({ orgId: f.orgId, job: 'pos_day_import', label: 'Morning POS import', cadence: 'daily' })).banner);
     expect(stale).toContain('bg-warning-soft');
     expect(stale).toMatch(/may have stopped/i);
 
     const g = await fixture('daily-quiet');
     await insertRun(g, { startedAt: new Date(Date.now() - 25 * HOUR) });
-    const quiet = await toHtml(await SchedulerStatus({ orgId: g.orgId, job: 'pos_day_import', label: 'Morning POS import', cadence: 'daily' } as never));
-    expect(quiet).not.toContain('bg-warning-soft');
-    expect(quiet).not.toMatch(/may have stopped/i);
-    expect(quiet).toMatch(/last ran/i);
+    const quiet = await loadSchedulerStatus({ orgId: g.orgId, job: 'pos_day_import', label: 'Morning POS import', cadence: 'daily' });
+    expect(quiet.banner).toBeNull();
+    expect(quiet.line).toMatch(/^Import: ran (today|yesterday), no new days, no errors$/);
   }, 30_000);
 
   it('monthly default is unchanged: last month is quiet, 100 days ago is stale (props exactly as fixed-assets passes them) - kills: changes the default', async () => {
@@ -180,13 +179,13 @@ describe('S2-3 / S2-4 cadence', () => {
     const lastMonth = new Date(`${m === 1 ? y - 1 : y}-${String(m === 1 ? 12 : m - 1).padStart(2, '0')}-01T12:00:00+08:00`);
     const f = await fixture('monthly');
     await insertRun(f, { job: 'depreciation', startedAt: lastMonth });
-    const quiet = await toHtml(await SchedulerStatus({ orgId: f.orgId, job: 'depreciation', label: 'Depreciation' }));
-    expect(quiet).not.toContain('bg-warning-soft');
-    expect(quiet).toMatch(/last ran/i);
+    const quiet = await loadSchedulerStatus({ orgId: f.orgId, job: 'depreciation', label: 'Depreciation' });
+    expect(quiet.banner).toBeNull();
+    expect(quiet.line).toMatch(/^Depreciation: ran .+, 0 posted, no errors$/);
 
     const g = await fixture('monthly-old');
     await insertRun(g, { job: 'depreciation', startedAt: new Date(Date.now() - 100 * 24 * HOUR) });
-    const stale = await toHtml(await SchedulerStatus({ orgId: g.orgId, job: 'depreciation', label: 'Depreciation' }));
+    const stale = await toHtml((await loadSchedulerStatus({ orgId: g.orgId, job: 'depreciation', label: 'Depreciation' })).banner);
     expect(stale).toContain('bg-warning-soft');
   }, 30_000);
 });
@@ -245,5 +244,54 @@ describe('S2 audit: a store-scoped viewer gets no cross-store run-level text', (
     const all = await renderPageAs(f, f.admin);
     expect(all).toContain('ZZ-RUNERR');
     expect(all).toMatch(/7 posted/);
+  }, 30_000);
+});
+
+describe('T-802 the status card', () => {
+  const day = (f: Fixture, storeId: string, date: string) =>
+    sql`insert into sales_days (org_id, store_id, business_date, total_sales, unli_sales, ala_carte_sales, created_by)
+        values (${f.orgId}, ${storeId}, ${date}, 0, 0, 0, ${f.admin})`;
+  const card = (html: string) => /<ul [^>]*>([\s\S]*?)<\/ul>/.exec(html.slice(html.indexOf('data-status-card')))?.[1] ?? '';
+
+  it('one line per store the viewer holds, the oldest day linked, the import line last - kills: the yellow banner left on the page / another store shown', async () => {
+    const f = await fixture('card');
+    await insertRun(f, { posted: 1 });
+    await day(f, f.storeA, '2020-12-01');
+    await day(f, f.storeB, '2020-12-02');
+    const all = card(await renderPageAs(f, f.admin));
+    expect(all).toContain('Store Alpha');
+    expect(all).toContain('Store Bravo');
+    expect(all).toContain('Dec 1, 2020 is not verified');
+    expect(all.lastIndexOf('Import: ran today, 1 new day, no errors')).toBeGreaterThan(all.indexOf('Store Bravo'));
+    const html = await renderPageAs(f, f.managerA);
+    expect(card(html)).toContain('Store Alpha');
+    expect(card(html)).not.toContain('Store Bravo');
+    expect(html).not.toContain('revenue is not counted yet');
+  }, 30_000);
+
+  it('closed dates come from the saved run, one with a sales day by now is dropped, and the saved backlog sentence is not repeated', async () => {
+    const f = await fixture('closed');
+    await day(f, f.storeA, '2020-12-03');
+    await insertRun(f, {
+      failures: [
+        { subjectId: f.storeA, subjectName: 'Store Alpha', reason: 'ZZ-CLOSED POS has no sales yet.', kind: 'notice', dates: ['2020-12-03', '2020-12-04'] } as Line,
+        { subjectId: f.storeA, subjectName: 'Store Alpha', reason: '4 imported days are waiting for submit and verify.', kind: 'notice' },
+      ],
+    });
+    const lines = card(await renderPageAs(f, f.admin));
+    expect(lines).toContain('no POS sales on Dec 4, 2020');
+    expect(lines).not.toContain('Dec 3, 2020,');
+    expect(lines).not.toContain('ZZ-CLOSED');
+    expect(lines).not.toContain('waiting for submit');
+  }, 30_000);
+
+  it('a failed run keeps its full banner, and the days to verify are still in the card', async () => {
+    const f = await fixture('failed-card');
+    await insertRun(f, { outcome: 'failed', error: 'ZZ-BOOM' });
+    await day(f, f.storeA, '2020-12-01');
+    const html = await renderPageAs(f, f.admin);
+    expect(html).toMatch(/did not complete cleanly/i);
+    expect(card(html)).toContain('Store Alpha');
+    expect(card(html)).not.toContain('Import: ran');
   }, 30_000);
 });

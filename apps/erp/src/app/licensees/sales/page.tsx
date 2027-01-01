@@ -3,7 +3,7 @@ import { addDays, toBusinessDate, type BusinessDate } from '@shareat/core/dateti
 import { requirePageAccess } from '../../../lib/page-access';
 import { withActorPrincipal } from '../../expenses/lib';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { LicenseeSalesLookForm } from './SalesLookForm';
 
 export const metadata = { title: 'Licensee sales - Shareat System' };
@@ -21,8 +21,11 @@ export default async function LicenseeSalesPage() {
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Licensee sales</h1>
-        <PageDescription>Look at a licensee company&apos;s sales day by day. Nothing is shown until you press the button.</PageDescription>
+        <PageTitle note={<>
+          Look at a licensee company&apos;s sales day by day. Nothing is shown until you press the button.
+        </>}>
+          Licensee sales
+        </PageTitle>
       </div>
       {chosen ? (
         <LicenseeSalesLookForm choices={licensees.map((l) => ({ id: l.licenseeOrgId, name: l.name }))} selected={chosen.licenseeOrgId} from={from} to={today as BusinessDate} />

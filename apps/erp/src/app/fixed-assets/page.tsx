@@ -1,7 +1,7 @@
 import { formatMoney, money } from '@shareat/core/money';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { storeListScope } from '@/lib/store-scope';
-import { SchedulerStatus } from '../../components/scheduler-status';
+import { loadSchedulerStatus, schedulerCard } from '../../components/scheduler-status';
 import { runDepreciationAction } from './actions';
 import {
   CATEGORY_LABEL,
@@ -72,9 +72,11 @@ export default async function FixedAssetsPage({
   const heldRows = rows.filter((r) => r.status === 'active' && r.inServiceOn === null);
   const heldCost = heldRows.reduce((a, r) => a + Number(r.cost ?? 0), 0);
 
+  const health = await loadSchedulerStatus({ orgId: actor.orgId, job: 'depreciation', label: 'Depreciation', meanwhile: 'Until it is switched on, press Run depreciation each month.' });
+
   return (
     <Page density="table">
-      <PageHeader title="Fixed assets" description={<>
+      <PageHeader title="Fixed assets" status={schedulerCard(health)} description={<>
             Everything the business owns that lasts: what it cost and what it is worth now.
           </>} actions={may['fixed-assets/actions.ts:createAssetAction'] ? (
           <a
@@ -103,7 +105,7 @@ export default async function FixedAssetsPage({
       {/* ⭐ Is anybody keeping these books? Reads scheduler_runs, not the ledger — a run that
           posts nothing looks exactly like a run that never happened. This is the surface that
           would have caught DEF-044 on day one (T-140). */}
-      <SchedulerStatus orgId={actor.orgId} job="depreciation" label="Depreciation" meanwhile="Until it is switched on, press Run depreciation each month." />
+      {health.banner}
 
       {reviewCount > 0 && !needsReviewOnly && (
         <Banner

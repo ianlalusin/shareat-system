@@ -20,7 +20,7 @@ import { employersView, listStores, ratesView } from './lib';
 import { EMPLOYER_NO_HINT, rateSummary } from './rate-fields';
 import { StatutoryRateForm } from './StatutoryRateForm';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { Badge, CardGrid, DialogActions, Field, FlashBanner, FormGrid, FormModal, FormSection, HelpTip, Input, Select, EmptyNote } from '@/components/ui';
 
 export const metadata = { title: 'Payroll rates — Shareat System' };
@@ -55,11 +55,12 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
   return (
     <Page density="table" className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Payroll rates</h1>
-        <PageDescription>
+        <PageTitle note={<>
           The contribution and tax tables every payslip is worked out from, each starting on a date. A new row is not used until the accountant
           approves it, and an approved row cannot be changed. To correct a rate, add a new row with a later date.
-        </PageDescription>
+        </>}>
+          Payroll rates
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

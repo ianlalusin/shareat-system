@@ -13,7 +13,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { ClosedMonthOverride } from '@/components/ClosedMonthOverride';
 import { CheckedForm } from '@/components/forms';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
 import { peso } from '@/lib/format';
@@ -87,11 +87,12 @@ export default async function NewStatutoryPaymentPage({ searchParams }: { search
         <Link data-screen-return href="/payroll/statutory-payments" className={NAV_LINK}>
           All government payments
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold">Record a government payment</h1>
-        <PageDescription>
+        <PageTitle className="mt-1" note={<>
           Use this after the payment has been made at the agency or the bank. It records the agency&rsquo;s receipt number, takes the money
           out of the account you paid from, and clears what payroll owed. It does not send any money.
-        </PageDescription>
+        </>}>
+          Record a government payment
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

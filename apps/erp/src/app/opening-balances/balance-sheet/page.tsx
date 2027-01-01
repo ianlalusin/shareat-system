@@ -29,7 +29,7 @@ import {
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { withFlash } from '@/lib/flash';
 import { Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
@@ -89,11 +89,12 @@ export default async function OpeningPage({
           >
             Back to opening balances
           </Link>
-          <h1 className="mt-1 text-2xl font-semibold">Opening balance sheet</h1>
-          <PageDescription>
+          <PageTitle className="mt-1" note={<>
             What the business owns and owes on the morning the new books open. Enter them over as
             many days as it takes — nothing is final until you post at the end.
-          </PageDescription>
+          </>}>
+            Opening balance sheet
+          </PageTitle>
         </div>
         <FormModal trigger="+ Opening figure" triggerLabel="Opening figure (add one)" title="Add an opening figure" size="md">
         <CheckedForm rules={CUTOVER_FIGURE_RULES} action={addOpeningFigureAction} className="space-y-4">

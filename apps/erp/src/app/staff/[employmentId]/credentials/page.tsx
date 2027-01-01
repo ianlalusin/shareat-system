@@ -14,6 +14,7 @@ import { ConfirmDestructive, Field, FlashBanner, Input, Textarea, EmptyNote } fr
 import { CheckedForm } from '@/components/forms';
 import { STAFF_CARD_RULES, STAFF_CREDENTIAL_REVOKE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Credentials — Shareat System' };
@@ -97,12 +98,12 @@ export default async function CredentialsPage({
         >
           Back to employment
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold">
+        <PageTitle className="mt-1" note="Only a short hint of each card is shown, never the full number.">
           Credentials{personName ? ` — ${personName}` : ''}
-        </h1>
+        </PageTitle>
         <PageDescription>
           <span className="font-mono">{employment.staffCode}</span> · {storeName}
-          {employment.endedOn ? ' · employment ended' : ''}. Only a short hint of each card is shown, never the full number.
+          {employment.endedOn ? ' · employment ended' : ''}
         </PageDescription>
       </div>
 

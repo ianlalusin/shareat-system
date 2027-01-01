@@ -5,7 +5,7 @@ import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { Badge, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, Select, type DataColumn, SignalTip } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { LICENSEE_FEE_VOID_RULES } from '@shareat/domain/field-rules';
@@ -59,10 +59,11 @@ export default async function LicenseesPage({ searchParams }: { searchParams: Pr
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Licensees</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Companies that use our system and pay us a percentage of their gross sales. Set the percentage here; it never changes a month that has already started. The monthly fee is a draft until it is booked.
-        </PageDescription>
+        </>}>
+          Licensees
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

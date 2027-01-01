@@ -301,7 +301,7 @@ async function importForOrg(
     }
 
     if (closed.length > 0) {
-      failures.push(line(`${listDates(closed)}: POS has no sales yet: closed, or not synced. It will be asked again tomorrow.`, 'notice'));
+      failures.push({ ...line(`${listDates(closed)}: POS has no sales yet: closed, or not synced. It will be asked again tomorrow.`, 'notice'), dates: closed });
     }
 
     if (dryRun) continue;

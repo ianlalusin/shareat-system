@@ -21,6 +21,7 @@ import { CheckedForm, FieldCheck } from '@/components/forms';
 import { TILL_OPEN_SHIFT_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
 import { withFlash } from '@/lib/flash';
@@ -83,11 +84,12 @@ export default async function TillPage({
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Till custody</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Who is holding the till, and what they counted. A count here is real cash counted by hand, so a
           shortage is charged to a named person.
-        </PageDescription>
+        </>}>
+          Till custody
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

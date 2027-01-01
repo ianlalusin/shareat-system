@@ -9,7 +9,7 @@
  * `apps/**\/*.test.ts` only, never `.tsx`) — the same trap T-337's own grid-render test file header
  * already names. `.test.ts` + `createElement` + `renderToStaticMarkup`, same idiom.
  *
- * `SchedulerStatus` is an `async` function component — plain `react-dom/server` cannot render an
+ * `loadSchedulerStatus` is an `async` function that returns the banner — plain `react-dom/server` cannot render an
  * async component (that is Next.js's own RSC machinery, not available here), so this file calls the
  * function directly (`await SchedulerStatus(props)`, which is legal: it is just an async function
  * that happens to return JSX) to get the element, THEN renders that element with
@@ -37,8 +37,8 @@ vi.mock('../src/app/expenses/lib', async (importOriginal) => {
 });
 
 async function renderStatus(): Promise<string> {
-  const { SchedulerStatus } = await import('../src/components/scheduler-status');
-  const element = await SchedulerStatus({ orgId: 'org-1', job: 'fiscal_period_seed', trigger: undefined as never, label: 'Fiscal period seed' } as never);
+  const { loadSchedulerStatus } = await import('../src/components/scheduler-status');
+  const { banner: element } = await loadSchedulerStatus({ orgId: 'org-1', job: 'fiscal_period_seed', trigger: undefined as never, label: 'Fiscal period seed' } as never);
   return renderToStaticMarkup(element as never);
 }
 

@@ -6,7 +6,7 @@ import { attestStepAction } from './actions';
 import { PHASE_TITLE, kindLabel, listStores, loadGaps, loadProgress, peso } from './lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { Badge, Banner, DisclosureCard, FlashBanner, Input } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
@@ -56,11 +56,12 @@ export default async function CutoverPage({
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Opening balances: 1 January 2027</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Entering what the business holds, owns and owes, so these books can open. It runs twice, once as a rehearsal in
           November and once for real, and you can pick it up and put it down over several days.
-        </PageDescription>
+        </>}>
+          Opening balances: 1 January 2027
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

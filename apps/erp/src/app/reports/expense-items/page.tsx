@@ -6,7 +6,7 @@ import { resolveRange, storeColumns } from './range';
 import { EmptyState } from '@/components/reports/EmptyState';
 import { CsvExportLink } from '@/components/reports/CsvExportLink';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { FilterRow } from '@/components/FilterRow';
 import { Input, LinkRow, NumTd, RowLink, Table, Td, Th, EmptyNote } from '@/components/ui';
 
@@ -64,11 +64,12 @@ export default async function ExpenseItemsPage({ searchParams }: { searchParams:
   return (
     <Page density="wide">
       <div>
-        <h1 className="text-2xl font-semibold">Spending by Item</h1>
-        <PageDescription>
+        <PageTitle note={<>
           What was spent, by group, category, sub-category and item, from posted expenses only. Each expense is split over the items on
           its bill; money that matches no item is listed on its own line.
-        </PageDescription>
+        </>}>
+          Spending by Item
+        </PageTitle>
       </div>
 
       <FilterRow action="/reports/expense-items" submitLabel="Apply">

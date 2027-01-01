@@ -5,7 +5,7 @@ import { storeListScope } from '@/lib/store-scope';
 import { withFlash } from '../../lib/flash';
 import { withOrgPrincipal } from './lib';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { FilterRow } from '@/components/FilterRow';
 import { ListPager } from '@/components/ListPager';
 import { ListRangeFields } from '@/components/ListRangeFields';
@@ -60,10 +60,11 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   return (
     <Page density="table" className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Documents</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Certificates, memos, notices, letters and contracts issued for staff. Each has a number, is kept, and can be printed again at any time.
-        </PageDescription>
+        </>}>
+          Documents
+        </PageTitle>
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {canIssue && (
             <a href="/documents/new" className={ACTION_LINK}>

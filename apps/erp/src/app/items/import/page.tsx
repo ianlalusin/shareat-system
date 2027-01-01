@@ -6,7 +6,7 @@ import { withOrgPrincipal } from '../lib';
 import { FlashBanner, Banner, Table, Th, Td } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { confirmImportAction, previewImportAction } from './actions';
 import { ImportFlow } from './ImportFlow';
@@ -83,11 +83,12 @@ export default async function ImportItemsPage({ searchParams }: { searchParams: 
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Import items</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Upload the reviewed item list as a CSV with the columns item_name, kind, base_unit, expense_category, expense_subcategory and aliases
           (other names separated by |). You see every line checked before anything is created. Up to {ITEM_IMPORT_MAX_ROWS.toLocaleString('en-US')} items per file.
-        </PageDescription>
+        </>}>
+          Import items
+        </PageTitle>
       </div>
       <FlashBanner flash={sp} />
       {mayImport ? <ImportFlow check={check} /> : <Banner tone="info">Only an admin can import items.</Banner>}

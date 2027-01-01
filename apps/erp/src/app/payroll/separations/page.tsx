@@ -10,6 +10,7 @@ import { CheckedForm } from '@/components/forms';
 import { PAYROLL_SEPARATION_RULES, PAYROLL_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Badge, Banner, Button, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, NumTd, Select, Table, Td, Th, EmptyState } from '@/components/ui';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Separations — Shareat System' };
@@ -82,14 +83,15 @@ export default async function SeparationsPage({
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Separations</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Final wages are a regular pay run that ends on the last day worked. Use{' '}
           <a href="/payroll" className="underline">Payroll</a> for that. This screen works out the pro-rated 13th month and
           holds the payout until clearance is confirmed.{' '}
           <b>Separation pay is your decision.</b> The amount below is never filled in for you, because the law owes it only
           for certain causes.
-        </PageDescription>
+        </>}>
+          Separations
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

@@ -10,6 +10,7 @@ import { FlashBanner, FormGrid, FormSection, Field, Input, SaveBar } from '@/com
 import { CheckedForm } from '@/components/forms';
 import { STAFF_HIRE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { withFlash } from '@/lib/flash';
 import { viewingStoreFor } from '@/lib/viewing-store-page';
 
@@ -72,8 +73,10 @@ export default async function HireStaffPage({ searchParams }: { searchParams: Pr
         <a data-screen-return href="/staff" className="text-sm text-neutral-500 underline underline-offset-2 dark:text-neutral-400">
           Staff
         </a>
-        <h1 className="mt-1 text-2xl font-semibold">Hire someone</h1>
-        <PageDescription>Hiring at <strong>{stores.find((s) => s.id === storeId)?.name}</strong>. Search first, so a typo does not make a duplicate.</PageDescription>
+        <PageTitle className="mt-1" note="Search first, so a typo does not make a duplicate.">
+          Hire someone
+        </PageTitle>
+        <PageDescription>Hiring at <strong>{stores.find((s) => s.id === storeId)?.name}</strong>.</PageDescription>
       </div>
 
       <FlashBanner full flash={sp} />

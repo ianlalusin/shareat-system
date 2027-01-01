@@ -18,6 +18,7 @@ import type { LeaveRow } from '@shareat/domain';
 import { NAV_LINK } from '@/components/action-link';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { Badge, Banner, Button, FlashBanner, Input, LinkRow, NumTd, RowLink, Table, Td, Th, EmptyNote, EmptyState } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
@@ -88,11 +89,12 @@ export default async function AttendanceReviewPage({
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Attendance review</h1>
-        <PageDescription>
+        <PageTitle note={<>
           The days waiting for a decision, and every day in the period. A correction is shown next
           to the original punches and never replaces them.
-        </PageDescription>
+        </>}>
+          Attendance review
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

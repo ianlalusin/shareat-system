@@ -1,6 +1,7 @@
 import { can } from '@shareat/auth';
 import { posBridgeRepo, salesDaysRepo } from '@shareat/db';
-import { SchedulerStatus } from '../../components/scheduler-status';
+import { loadSchedulerStatus } from '../../components/scheduler-status';
+import { salesDayStatus, type StoreStatus } from './status';
 import { formatMoney, money } from '@shareat/core/money';
 import { addDays, formatBusinessDayLong, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { receiptCheckLine } from './receipt-check';
@@ -80,18 +81,52 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
   const carry = new URLSearchParams();
   if (storeId) carry.set('store', storeId);
 
-  // ⭐ The create-block, surfaced BEFORE the user tries. Unrecognised revenue is the thing the
-  // rule exists to prevent, so the screen should say which day is holding everything up rather
-  // than waiting for a refusal on the next form.
-  // T-737: read across all dates (the list above opens on this month): the last page of the unverified days, newest first, ends on the oldest.
-  const unverifiedDays = await withOrgPrincipal(orgId, (tx) =>
-    salesDaysRepo.listSalesDaysPage(tx, { orgId, storeId, storeIds: viewerStoreIds, unverified: true, page: Number.MAX_SAFE_INTEGER }),
-  );
-  const oldestUnverified = unverifiedDays.rows.at(-1);
+  const importHealth =
+    submitStoreIds.length > 0
+      ? await loadSchedulerStatus({
+          orgId,
+          job: 'pos_day_import',
+          label: 'Morning POS import',
+          cadence: 'daily',
+          meanwhile: 'Until it is switched on, press New sales day to enter each day yourself.',
+          visibleSubjectIds: submitStoreIds,
+        })
+      : null;
+
+  // T-802: the status card's lines, for the picked store or all of the viewer's. The import's figures are only for stores the viewer submits at.
+  // The oldest day is read across all dates (the list above opens on this month): the last page of the unverified days, newest first, ends on it.
+  const storeStatuses = await withOrgPrincipal(orgId, async (tx) => {
+    const out: StoreStatus[] = [];
+    for (const s of stores.filter((x) => !storeId || x.id === storeId)) {
+      const submits = submitStoreIds.includes(s.id);
+      const notices = (importHealth?.notices ?? []).filter((n) => submits && n.subjectId === s.id);
+      const closed = notices.flatMap((n) => n.dates ?? []).sort();
+      const entered = closed.length > 0 ? await salesDaysRepo.datesWithAnyDay(tx, orgId, s.id, closed[0]!, closed[closed.length - 1]!) : new Set<string>();
+      const unverifiedDays = await salesDaysRepo.listSalesDaysPage(tx, { orgId, storeId: s.id, unverified: true, page: Number.MAX_SAFE_INTEGER });
+      const oldest = unverifiedDays.rows.at(-1);
+      out.push({
+        id: s.id,
+        name: s.name,
+        toVerify: submits ? await salesDaysRepo.countUnverifiedFeedDays(tx, orgId, s.id) : 0,
+        oldest: oldest ? { id: oldest.id, date: oldest.businessDate } : undefined,
+        noSales: [...new Set(closed)].filter((d) => !entered.has(d)),
+        // The run's own backlog sentence is not repeated: the live count says it. A run from before dates were saved keeps its sentence.
+        notes: notices.filter((n) => !n.dates && !/imported days are waiting for submit and verify\.$/.test(n.reason)).map((n) => n.reason),
+      });
+    }
+    return out;
+  });
+  const card = salesDayStatus({
+    stores: storeStatuses,
+    onePicked: Boolean(storeId),
+    importLine: importHealth?.line ?? null,
+    importShort: importHealth?.short ?? null,
+    carry: carry.toString(),
+  });
 
   return (
     <Page density="table">
-      <PageHeader title="Sales days" description={<>
+      <PageHeader title="Sales days" status={card} description={<>
             A day&apos;s selling, per store. <strong>Verifying a day is what counts its revenue.</strong>{' '}
             An unverified day posts nothing.
           </>} actions={
@@ -105,30 +140,10 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
         ) : undefined
       } />
 
-      {submitStoreIds.length > 0 && (
-        <SchedulerStatus
-          orgId={orgId}
-          job="pos_day_import"
-          label="Morning POS import"
-          cadence="daily"
-          meanwhile="Until it is switched on, press New sales day to enter each day yourself."
-          visibleSubjectIds={submitStoreIds}
-        />
-      )}
+      {importHealth?.banner}
 
       {receiptNote && (
         <Banner tone="warning">{receiptNote}</Banner>
-      )}
-
-      {oldestUnverified && (
-        <Banner tone="warning">
-          <strong className="font-medium">{formatBusinessDayLong(oldestUnverified.businessDate)}</strong> is still{' '}
-          {oldestUnverified.status} and its revenue is not counted yet.{' '}
-          <a href={`/sales-days/${oldestUnverified.id}?${carry.toString()}`} className="underline hover:no-underline">
-            Verify it
-          </a>
-          . A newer day cannot be created for that store until it is done (admins excepted).
-        </Banner>
       )}
 
       <FilterRow action="/sales-days" submitLabel="Apply">

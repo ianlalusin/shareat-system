@@ -10,15 +10,17 @@
  * So this reads `scheduler_runs`, not the ledger. The single most valuable thing here is not the
  * counts; it is **the date of the last attempt**.
  *
- * ⚠️ It renders even when everything is fine, and says so plainly. A banner that only ever appears
- * on failure trains people to read a blank page as healthy — and a blank page is exactly what a
- * dead scheduler produces.
+ * ⚠️ It says so even when everything is fine: the healthy line goes to the page's status card (T-802). A message that only ever
+ * appears on failure trains people to read a blank page as healthy — and a blank page is exactly what a dead scheduler produces.
  */
-import { formatBusinessDateTime, toBusinessDate } from '@shareat/core/datetime';
+import { addDays, formatBusinessDateTime, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { schedulerRepo, type SchedulerJob } from '@shareat/db';
 import { listStores, withOrgPrincipal } from '../app/expenses/lib';
 import { containsIdentifier } from '../lib/error-shape';
 import { Banner } from '@/components/ui/Banner';
+import type { ReactNode } from 'react';
+import type { StatusCardData } from '@/components/ui/StatusCard';
+import { shortDay } from '../lib/short-day';
 
 /**
  * T-343 S4b — this screen has no session-scoped gate of its own (`SchedulerStatus` is embedded
@@ -43,7 +45,49 @@ function monthsSince(date: Date): number {
 
 const DAILY_STALE_MS = 26 * 3_600_000;
 
-export async function SchedulerStatus({
+/** The healthy line's words for each job; any other job is named by its label. */
+const LINE_NAMES: Partial<Record<SchedulerJob, string>> = { pos_day_import: 'Import' };
+
+export interface SchedulerNotice {
+  readonly subjectId: string;
+  readonly reason: string;
+  readonly dates?: readonly string[];
+}
+
+export interface SchedulerHealth {
+  /** A warning banner: never run, unfinished, failed or stopped. Null when healthy. */
+  readonly banner: ReactNode;
+  /** The healthy state in one line, for the status card. Null otherwise. */
+  readonly line: string | null;
+  readonly short: string | null;
+  /** What a healthy run had to say, already limited to the visible subjects. */
+  readonly notices: readonly SchedulerNotice[];
+}
+
+/** The card of a page whose only status is the job itself. */
+export function schedulerCard(health: SchedulerHealth): StatusCardData | undefined {
+  if (!health.line) return undefined;
+  return {
+    summary: health.line,
+    short: health.short ?? health.line,
+    lines: [...health.notices.map((n) => ({ text: n.reason })), { text: health.line }],
+  };
+}
+
+const warn = (children: ReactNode): SchedulerHealth => ({ banner: <Banner tone="warning">{children}</Banner>, line: null, short: null, notices: [] });
+
+function ranWhen(date: string): string {
+  const today = toBusinessDate();
+  if (date === today) return 'today';
+  if (date === addDays(parseBusinessDate(today), -1)) return 'yesterday';
+  return shortDay(date);
+}
+
+function monthName(period: string): string {
+  return formatBusinessDateTime(new Date(`${period}-01T00:00:00+08:00`), { month: 'long', year: 'numeric' });
+}
+
+export async function loadSchedulerStatus({
   orgId,
   job,
   label,
@@ -60,7 +104,7 @@ export async function SchedulerStatus({
   visibleSubjectIds?: readonly string[];
   /** What a person can do by hand until the schedule is on, said in the never-run banner (plain, no role named). */
   meanwhile?: string;
-}) {
+}): Promise<SchedulerHealth> {
   const [last, unfinished] = await withOrgPrincipal(orgId, async (tx) => [
     await schedulerRepo.lastRunFor(tx, orgId, job),
     await schedulerRepo.unfinishedRuns(tx, orgId),
@@ -70,18 +114,18 @@ export async function SchedulerStatus({
   // seed data claimed a cron existed.
   if (!last) {
     if (cadence === 'daily') {
-      return (
-        <Banner tone="warning">
+      return warn(
+        <>
           <strong className="font-medium">The {label.toLowerCase()} has never run.</strong> Nothing is drafting
           the stores&apos; days on a schedule, so days are only typed in. {meanwhile}
-        </Banner>
+        </>,
       );
     }
-    return (
-      <Banner tone="warning">
+    return warn(
+      <>
         <strong className="font-medium">{label} has never run.</strong> Nothing is posting it on a
         schedule, so the charge only lands when somebody remembers to post it. {meanwhile}
-      </Banner>
+      </>,
     );
   }
 
@@ -93,12 +137,12 @@ export async function SchedulerStatus({
   if (stuck.length > 0) {
     // Started and never reported back — a killed process. Invisible without a row written BEFORE
     // the work, which is why `startRun` writes one.
-    return (
-      <Banner tone="warning">
+    return warn(
+      <>
         <strong className="font-medium">A {label.toLowerCase()} run started and never finished.</strong>{' '}
         Began {toBusinessDate(stuck[0]!.startedAt)} {formatBusinessDateTime(stuck[0]!.startedAt, { hour: '2-digit', minute: '2-digit', hour12: false })} for{' '}
         {stuck[0]!.period}. The process was probably killed. Re-running is safe.
-      </Banner>
+      </>,
     );
   }
 
@@ -112,8 +156,8 @@ export async function SchedulerStatus({
   const notices = shown.filter((f) => f.kind === 'notice');
 
   if (last.outcome !== 'ok') {
-    return (
-      <Banner tone="warning">
+    return warn(
+      <>
         <strong className="font-medium">
           The last {label.toLowerCase()} run ({last.period}, {when}) did not complete cleanly.
         </strong>{' '}
@@ -146,34 +190,31 @@ export async function SchedulerStatus({
           Nothing was rolled back — each item posts in its own transaction, so re-running picks up
           whatever is fixed.
         </div>
-      </Banner>
+      </>,
     );
   }
 
   if (stale) {
-    return (
-      <Banner tone="warning">
+    return warn(
+      <>
         <strong className="font-medium">
           {label} last ran {when}, for {last.period}.
         </strong>{' '}
         {cadence === 'daily'
           ? 'That is more than a day ago. The schedule may have stopped.'
           : 'That is more than a month ago. The schedule may have stopped.'}
-      </Banner>
+      </>,
     );
   }
 
-  return (
-    <>
-      <p className="text-xs text-neutral-500 dark:text-neutral-400">
-        {label} last ran <strong className="font-medium">{when}</strong> for {last.period} ·{' '}
-        {last.postedCount} posted, {last.skippedCount} already done, no failures · {last.trigger}
-      </p>
-      {notices.map((n) => (
-        <p key={n.subjectId} className="text-xs text-neutral-500 dark:text-neutral-400">
-          {redactDetail(n.reason)}
-        </p>
-      ))}
-    </>
-  );
+  const did =
+    job === 'pos_day_import'
+      ? `${last.postedCount === 0 ? 'no' : last.postedCount} new ${last.postedCount === 1 ? 'day' : 'days'}`
+      : `for ${monthName(last.period)}, ${last.postedCount} posted${last.skippedCount > 0 ? `, ${last.skippedCount} already done` : ''}`;
+  return {
+    banner: null,
+    line: `${LINE_NAMES[job] ?? label}: ran ${ranWhen(when)}, ${did}, no errors`,
+    short: job === 'pos_day_import' ? 'Import ok' : `Ran ${ranWhen(when)}`,
+    notices: notices.map((n) => ({ subjectId: n.subjectId, reason: redactDetail(n.reason), dates: n.dates })),
+  };
 }

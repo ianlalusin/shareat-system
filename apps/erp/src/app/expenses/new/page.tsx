@@ -20,7 +20,7 @@ import { CheckedForm, FieldCheck, RuleCheck } from '@/components/forms';
 import { buildNewExpenseFacts } from '@shareat/domain/business-rules';
 import { EXPENSE_CREATE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { withFlash } from '@/lib/flash';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Banner, FlashBanner, FormGrid, Select } from '@/components/ui';
@@ -60,11 +60,12 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
     return (
       <Page density="table">
         <div>
-          <h1 className="text-2xl font-semibold">New expense</h1>
-          <PageDescription>
+          <PageTitle note={<>
             <strong>Goods</strong> are stocked items: they go into Receiving with their bill and payment.{' '}
             <strong>Other expense</strong> is everything else.
-          </PageDescription>
+          </>}>
+            New expense
+          </PageTitle>
         </div>
         <FlashBanner flash={sp} fieldLabels={{ store: 'Store' }} />
         {doors}
@@ -103,12 +104,13 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">New expense</h1>
-        <PageDescription>
+        <PageTitle note={<>
           Pick the store, then the supplier invoice. This saves as a <strong>draft</strong>; it posts when the invoice
           is verified, or when you approve it. No invoice yet?{' '}
           <a href="/ap" className="underline">Log one first</a>. Changing the store starts the form over.
-        </PageDescription>
+        </>}>
+          New expense
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} fieldLabels={{ store: 'Store' }} />

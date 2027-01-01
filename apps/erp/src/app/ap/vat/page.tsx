@@ -5,7 +5,7 @@ import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { apRepo } from '@shareat/db';
 import { peso, withOrgPrincipal } from '../lib';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { Button, Input, LinkRow, RowLink, EmptyNote, Table, Th, Td, NumTd } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -45,11 +45,12 @@ export default async function VatListPage({ searchParams }: { searchParams: Prom
         <Link data-screen-return href="/ap" className={NAV_LINK}>
           Accounts payable
         </Link>
-        <h1 className="mt-1 text-2xl font-semibold">Invoices by VAT type and official receipt</h1>
-        <PageDescription>
+        <PageTitle className="mt-1" note={<>
           Supplier invoices for one store and month, by invoice date. Voided invoices are left out. Use it to match the
           paper receipt file.
-        </PageDescription>
+        </>}>
+          Invoices by VAT type and official receipt
+        </PageTitle>
       </div>
 
       <form method="get" className="flex flex-wrap items-end gap-4">

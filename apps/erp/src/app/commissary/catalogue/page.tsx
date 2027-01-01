@@ -20,7 +20,7 @@ import { COMMISSARY_FIRST_LINK_RULES, COMMISSARY_LINK_RULES, COMMISSARY_MAP_RULE
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { withFlash } from '@/lib/flash';
 import { PriceToStoresText } from '../../items/price-to-stores';
 
@@ -132,11 +132,12 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
   return (
     <Page density="table" className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold">Commissary catalogue</h1>
-        <PageDescription className="mt-1">
+        <PageTitle note={<>
           What a commissary offers, which stores may buy from it, and which of a store&rsquo;s own items each
           commissary line becomes. <strong>A line with no map cannot be ordered or received.</strong>
-        </PageDescription>
+        </>}>
+          Commissary catalogue
+        </PageTitle>
       </div>
 
       <FlashBanner flash={sp} />

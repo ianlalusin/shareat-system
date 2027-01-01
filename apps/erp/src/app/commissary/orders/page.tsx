@@ -22,7 +22,7 @@ import { clearSearchHref } from '@/lib/search';
 import { ListPager } from '@/components/ListPager';
 import { ListRangeFields } from '@/components/ListRangeFields';
 import { listHref, monthRange, readListParams } from '@/lib/list-params';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { PageTitle } from '@/components/shell/PageTitle';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { ActionGate } from '@/components/ActionGate';
@@ -77,14 +77,15 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
   return (
     <Page density="table">
       <div>
-        <h1 className="text-2xl font-semibold">Branch orders</h1>
         {/*
           BOTH directions in one list, deliberately. Two screens showing "my orders" from opposite
           ends is how the two sides end up disagreeing about what was sent.
         */}
-        <PageDescription className="mt-1">
+        <PageTitle note={<>
           Every internal order this store is on, whether it is filling the order or waiting for it.
-        </PageDescription>
+        </>}>
+          Branch orders
+        </PageTitle>
       </div>
 
       <FilterRow>
