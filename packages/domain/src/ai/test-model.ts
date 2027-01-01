@@ -11,6 +11,7 @@ import { aiHubRepo } from '@shareat/db';
 import { adapterFor, catalogueModel, costMicroPesos, errorCode, fetchHttpClient, judgeTestReply, testRequest, type AiProvider, type ChatResult } from '@shareat/ai';
 import { gone, refuse } from '../shared/refusal';
 import { assertUnderCap, asProviderError, failureSentence, guarded, openKey, settleUsage } from './engine';
+import { bareRow, priceOf } from './price';
 import { authorizeHub, providerOf, requireMasterKey, settingsOrDefaults, type HubDeps, type TxRunner } from './shared';
 
 export interface TestModelResult {
@@ -26,19 +27,21 @@ export async function testAiModel(run: TxRunner, actor: Actor, input: { provider
   const plan = await run(async (tx) => {
     await authorizeHub(tx, actor);
     const provider: AiProvider = providerOf(input.provider);
-    const listed = catalogueModel(provider, input.model);
-    if (!listed) throw refuse(`ai hub: ${provider}/${input.model.slice(0, 40)} is not on the list`, 'That model is not on the list. Pick one from the list on the screen.');
+    const rows = await aiHubRepo.listModels(tx, actor.orgId);
+    const row = rows.find((r) => r.provider === provider && r.model === input.model);
+    if (!row && !catalogueModel(provider, input.model)) throw refuse(`ai hub: ${provider}/${input.model.slice(0, 40)} is not on the list`, 'That model is not on the list. Pick one from the list on the screen.');
     requireMasterKey(deps);
     if (!(await aiHubRepo.getKeyMeta(tx, actor.orgId, provider))) throw refuse(`ai hub: no ${provider} key`, 'Add this provider’s key first, then test the model.');
     const settings = settingsOrDefaults(await aiHubRepo.getSettings(tx, actor.orgId));
     assertUnderCap(settings, await aiHubRepo.spendThisMonthMicro(tx, actor.orgId));
     const key = await openKey(tx, actor.orgId, provider, deps);
     if (!key) throw refuse(`ai hub: the ${provider} key could not be opened`, 'The stored key cannot be opened with the server’s key (the server key may have changed). Remove the key and type it again.');
-    return { provider, listed, key, settings };
+    const model = row?.model ?? input.model;
+    return { provider, model, price: priceOf(row ?? bareRow(provider, model), rows), key, settings };
   });
 
   // 2. the call, through the privacy guard, with no transaction open
-  const g = guarded(testRequest(plan.listed.model));
+  const g = guarded(testRequest(plan.model));
   const t0 = performance.now();
   let reply: ChatResult | null = null;
   let kind: ReturnType<typeof asProviderError> | null = null;
@@ -56,7 +59,7 @@ export async function testAiModel(run: TxRunner, actor: Actor, input: { provider
       ? failureSentence(kind.kind)
       : 'The model answered with nothing. Try the test again.';
   const usage = reply ? settleUsage(reply, g.request) : null;
-  const cost = usage ? costMicroPesos(usage, plan.listed, plan.settings.pesosPerUsdHundredths) : 0;
+  const cost = usage ? costMicroPesos(usage, plan.price, plan.settings.pesosPerUsdHundredths) : 0;
 
   // 3. log it and record the outcome (re-checked: the key may have been removed meanwhile)
   await run(async (tx) => {
@@ -68,7 +71,7 @@ export async function testAiModel(run: TxRunner, actor: Actor, input: { provider
       personId: actor.personId,
       feature: 'hub.test',
       provider: plan.provider,
-      model: plan.listed.model,
+      model: plan.model,
       tokensIn: usage?.tokensIn ?? 0,
       tokensOut: usage?.tokensOut ?? 0,
       costMicroPhp: cost,
@@ -80,7 +83,7 @@ export async function testAiModel(run: TxRunner, actor: Actor, input: { provider
       groupRef: randomUUID(),
       tokensEstimated: usage?.estimated ?? false,
     });
-    await aiHubRepo.recordTest(tx, { orgId: actor.orgId, provider: plan.provider, model: plan.listed.model, ok, toolCalling: verdict.toolCalling, latencyMs, note });
+    await aiHubRepo.recordTest(tx, { orgId: actor.orgId, provider: plan.provider, model: plan.model, ok, toolCalling: verdict.toolCalling, latencyMs, note });
   });
   return { ok, toolCalling: ok && verdict.toolCalling, latencyMs, note };
 }

@@ -5,15 +5,16 @@
  * Every write is audited against its own entity, and no audit row, message or return value ever holds key material: only the provider and the last four characters.
  *
  *  - A key is encrypted (AES-256-GCM, master key from the server env) before it reaches the repo, and it is never read back to the browser.
- *  - A model comes from the list in code and becomes usable only after a Test call passes (`testAiModel`); a failed test never switches an active model off.
+ *  - A model comes from the list in code or the provider's own list and becomes usable only after a Test call passes (`testAiModel`); a failed test never switches an active model off.
  *  - The Test call is in `./test-model.ts` and the real call path in `./call.ts`; both go through the privacy guard and write `ai_calls`.
  */
 import type { Actor } from '@shareat/auth';
 import { aiHubRepo, auditLogRepo, type Tx } from '@shareat/db';
 import { AI_PROVIDERS, MODEL_CATALOGUE, PROVIDER_LABEL, catalogueModel, encryptSecret, keyContext, lastFour, type AiProvider } from '@shareat/ai';
-import { AI_KEY_RULES, AI_SETTINGS_RULES } from '../field-rules/ai-hub';
+import { AI_KEY_RULES, AI_PRICE_RULES, AI_SETTINGS_RULES } from '../field-rules/ai-hub';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { gone, refuse } from '../shared/refusal';
+import { bareRow, priceOf } from './price';
 import {
   authorizeHub,
   masterKeyOf,
@@ -48,8 +49,11 @@ export interface AiModelView {
   providerLabel: string;
   model: string;
   label: string;
-  centsPerMillionIn: number | null;
-  centsPerMillionOut: number | null;
+  /** What a call is counted at: a typed price, the price in code, or the stand-in. */
+  centsPerMillionIn: number;
+  centsPerMillionOut: number;
+  /** True while the price is a stand-in, so somebody should type one. */
+  priceNeeded: boolean;
   hasKey: boolean;
   /** The LAST test: never run, passed, or failed. */
   test: 'never' | 'passed' | 'failed';
@@ -59,7 +63,7 @@ export interface AiModelView {
   toolCalling: boolean | null;
   active: boolean;
   priority: number | null;
-  /** The last test passed, there is a key, it is on the list in code, and it is not on yet. */
+  /** The last test passed, there is a key, it is not retired and not on yet. */
   canActivate: boolean;
 }
 export interface AiUsageLine {
@@ -78,7 +82,7 @@ export interface AiHubView {
   usage: { level: UsageLevel; spentText: string; capText: string; percent: number; byFeature: AiUsageLine[]; byPerson: AiUsageLine[] };
 }
 
-const modelLabel = (provider: string, model: string): string => catalogueModel(provider, model)?.label ?? `${model} (no longer on the list)`;
+const modelLabel = (provider: string, model: string, stored?: string | null): string => catalogueModel(provider, model)?.label ?? stored ?? `${model} (no longer on the list)`;
 
 export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Promise<AiHubView> {
   await authorizeHub(tx, actor);
@@ -98,19 +102,21 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
   });
 
   const storedOf = new Map(stored.map((m) => [`${m.provider}/${m.model}`, m]));
-  const listed = MODEL_CATALOGUE.map((c) => ({ provider: c.provider as AiProvider, model: c.model, price: c as { centsPerMillionIn: number; centsPerMillionOut: number } | null }));
-  const unlisted = stored.filter((m) => !catalogueModel(m.provider, m.model)).map((m) => ({ provider: m.provider as AiProvider, model: m.model, price: null }));
-  const models: AiModelView[] = [...listed, ...unlisted].map(({ provider, model, price }) => {
+  const listed = MODEL_CATALOGUE.map((c) => ({ provider: c.provider as AiProvider, model: c.model }));
+  const unlisted = stored.filter((m) => !catalogueModel(m.provider, m.model)).map((m) => ({ provider: m.provider as AiProvider, model: m.model }));
+  const models: AiModelView[] = [...listed, ...unlisted].map(({ provider, model }) => {
     const row = storedOf.get(`${provider}/${model}`);
     const hasKey = keyOf.has(provider);
+    const price = priceOf(row ?? bareRow(provider, model), stored);
     const test = row?.lastTestOk === true ? 'passed' : row?.lastTestOk === false ? 'failed' : 'never';
     return {
       provider,
       providerLabel: PROVIDER_LABEL[provider],
       model,
-      label: modelLabel(provider, model),
-      centsPerMillionIn: price?.centsPerMillionIn ?? null,
-      centsPerMillionOut: price?.centsPerMillionOut ?? null,
+      label: modelLabel(provider, model, row?.label),
+      centsPerMillionIn: price.centsPerMillionIn,
+      centsPerMillionOut: price.centsPerMillionOut,
+      priceNeeded: price.source === 'standin',
       hasKey,
       test,
       testNote: row?.lastTestNote ?? null,
@@ -119,14 +125,14 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
       toolCalling: row?.toolCalling ?? null,
       active: row?.active ?? false,
       priority: row?.priority ?? null,
-      canActivate: hasKey && !!price && test === 'passed' && !(row?.active ?? false),
+      canActivate: hasKey && test === 'passed' && !row?.retiredAt && !(row?.active ?? false),
     };
   });
 
   const order = stored
     .filter((m) => m.active && m.priority !== null)
     .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0) || a.id.localeCompare(b.id))
-    .map((m) => ({ provider: m.provider as AiProvider, model: m.model, label: modelLabel(m.provider, m.model), priority: m.priority ?? 0 }));
+    .map((m) => ({ provider: m.provider as AiProvider, model: m.model, label: modelLabel(m.provider, m.model, m.label), priority: m.priority ?? 0 }));
 
   const line = (r: { label: string; calls: number; costMicroPhp: number }): AiUsageLine => ({ label: r.label, calls: r.calls, costText: pesosText(r.costMicroPhp) });
   return {
@@ -220,41 +226,38 @@ export async function removeProviderKey(tx: Tx, actor: Actor, input: { provider:
 // -------------------------------------------------------------------------------------------------------------------
 // Models: on, off, order
 // -------------------------------------------------------------------------------------------------------------------
-function listedModel(provider: AiProvider, model: string) {
-  const c = catalogueModel(provider, model);
-  if (!c) throw refuse(`ai hub: ${provider}/${model.slice(0, 40)} is not on the list`, 'That model is not on the list. Pick one from the list on the screen.');
-  return c;
-}
-
-async function loadModel(tx: Tx, orgId: string, provider: AiProvider, model: string) {
+/** A model the code lists or a provider's list gave us; never a typed name. */
+async function knownModel(tx: Tx, orgId: string, provider: AiProvider, model: string) {
   const row = await aiHubRepo.getModel(tx, orgId, provider, model);
-  if (!row) throw refuse(`ai hub: ${provider}/${model} was never tested`, 'Run the Test on this model first. It can only be switched on after a test passes.');
-  return row;
+  if (row) return { model: row.model, row };
+  const listed = catalogueModel(provider, model);
+  if (!listed) throw refuse(`ai hub: ${provider}/${model.slice(0, 40)} is not on the list`, 'That model is not on the list. Pick one from the list on the screen.');
+  return { model: listed.model, row: null };
 }
 
 /** Switches a model on, last in the order. Refused unless its most recent Test passed. */
 export async function activateAiModel(tx: Tx, actor: Actor, input: { provider: string; model: string }): Promise<void> {
   await authorizeHub(tx, actor);
   const provider = providerOf(input.provider);
-  const listed = listedModel(provider, input.model);
-  const row = await loadModel(tx, actor.orgId, provider, listed.model);
+  const { model, row } = await knownModel(tx, actor.orgId, provider, input.model);
+  if (!row) throw refuse(`ai hub: ${provider}/${model} was never tested`, 'Run the Test on this model first. It can only be switched on after a test passes.');
   if (row.active) return;
   if (row.lastTestOk !== true || row.passedAt === null) {
     throw refuse(
-      `ai hub: ${provider}/${listed.model} last test did not pass`,
+      `ai hub: ${provider}/${model} last test did not pass`,
       'This model cannot be switched on: its last test did not pass. Fix the cause (the note under it says what went wrong) and run the Test again.',
     );
   }
   if (!(await aiHubRepo.getKeyMeta(tx, actor.orgId, provider))) throw refuse(`ai hub: no ${provider} key`, `Add the ${PROVIDER_LABEL[provider]} key first.`);
   const priority = await aiHubRepo.nextPriority(tx, actor.orgId);
-  await aiHubRepo.setActive(tx, actor.orgId, provider, listed.model, true, priority);
+  await aiHubRepo.setActive(tx, actor.orgId, provider, model, true, priority);
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,
     action: 'ai_model.activated',
     storeId: null,
     entityId: row.id,
     before: { active: false },
-    after: { active: true, provider, model: listed.model, priority },
+    after: { active: true, provider, model: model, priority },
     source: 'web',
   });
 }
@@ -334,6 +337,43 @@ export async function setAiModelOrder(tx: Tx, actor: Actor, input: { order: stri
     entityId: byKey.get(wanted[0]!)!.id,
     before: { order: before },
     after: { order: wanted },
+    source: 'web',
+  });
+  return { changed: true };
+}
+
+// -------------------------------------------------------------------------------------------------------------------
+// Prices
+// -------------------------------------------------------------------------------------------------------------------
+
+/** Dollars per million tokens, as typed, in whole cents (no float touches money). */
+function centsOf(text: string): number {
+  const cents = hundredthsOf(text);
+  if (cents < 1 || cents > 100_000) throw refuse('ai hub: price out of 0.01 to 1000', 'Enter a price in US dollars from 0.01 to 1000, with no more than two decimals.');
+  return cents;
+}
+
+/** Saves the price of one model. Saving the price it already has writes nothing. */
+export async function saveModelPrice(tx: Tx, actor: Actor, input: { provider: string; model: string; priceIn: string; priceOut: string }): Promise<{ changed: boolean }> {
+  await authorizeHub(tx, actor);
+  const provider = providerOf(input.provider);
+  const v = assertFieldRules(AI_PRICE_RULES, input);
+  const centsIn = centsOf(v.priceIn ?? '');
+  const centsOut = centsOf(v.priceOut ?? '');
+  const { model, row } = await knownModel(tx, actor.orgId, provider, input.model);
+  const typed = row && row.centsIn !== null && row.centsOut !== null ? { centsIn: row.centsIn, centsOut: row.centsOut } : null;
+  const listed = catalogueModel(provider, model);
+  if (typed ? typed.centsIn === centsIn && typed.centsOut === centsOut : listed?.centsPerMillionIn === centsIn && listed.centsPerMillionOut === centsOut) return { changed: false };
+  if (!(await aiHubRepo.getKeyMeta(tx, actor.orgId, provider))) throw refuse(`ai hub: no ${provider} key`, `Add the ${PROVIDER_LABEL[provider]} key first.`);
+  await aiHubRepo.setModelPrice(tx, actor.orgId, provider, model, centsIn, centsOut);
+  const saved = await aiHubRepo.getModel(tx, actor.orgId, provider, model);
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'ai_model.price_set',
+    storeId: null,
+    entityId: saved!.id,
+    before: typed,
+    after: { provider, model, centsIn, centsOut },
     source: 'web',
   });
   return { changed: true };

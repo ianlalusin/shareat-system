@@ -174,6 +174,9 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('ai_model.activated', 'settings', 'high', 'org', 'ai_models', 'T-640', ADMIN),
   def('ai_model.deactivated', 'settings', 'high', 'org', 'ai_models', 'T-640', ADMIN),
   def('ai_model.order_set', 'settings', 'normal', 'org', 'ai_models', 'T-640', ADMIN),
+  // T-807: a typed price (it sets what the monthly cap counts), and a retired model replaced by itself.
+  def('ai_model.price_set', 'settings', 'high', 'org', 'ai_models', 'T-807', ADMIN),
+  def('ai_model.replaced', 'settings', 'high', 'org', 'ai_models', 'T-807', ADMIN),
   // T-640: the AI switch, the monthly cap, the daily limit, the peso rate, the warning percent, or one store's switch (after.store names the store when it is a store).
   def('ai_settings.changed', 'settings', 'high', 'org', 'ai_settings', 'T-640', ADMIN),
   // T-640: one store's AI switch (entity = the ai_store_switches row; after.store is the store id; org scope, so no store_id on the audit row).

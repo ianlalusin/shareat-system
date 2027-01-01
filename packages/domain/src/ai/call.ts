@@ -14,7 +14,6 @@ import { isAdministrative, type Actor } from '@shareat/auth';
 import { accessRepo, aiHubRepo, type Tx } from '@shareat/db';
 import {
   adapterFor,
-  catalogueModel,
   costMicroPesos,
   errorCode,
   fetchHttpClient,
@@ -30,6 +29,7 @@ import {
 } from '@shareat/ai';
 import { gone, internalFault, refuse } from '../shared/refusal';
 import { assertUnderCap, asProviderError, guarded, MAX_OUTPUT_TOKENS, openKey, reservationCost, settleUsage } from './engine';
+import { priceOf } from './price';
 import { percentOfCap, pesosText, requireMasterKey, settingsOrDefaults, usageLevel, MICRO, type HubDeps, type HubSettings, type TxRunner } from './shared';
 
 export interface AiCallInput {
@@ -103,10 +103,8 @@ async function plan(tx: Tx, actor: Actor, input: AiCallInput, deps: HubDeps, req
       );
     }
   }
-  const listed = (await aiHubRepo.listActiveModels(tx, actor.orgId)).flatMap((m) => {
-    const c = catalogueModel(m.provider, m.model);
-    return c ? [{ provider: m.provider as AiProvider, model: m.model, price: c as ModelPrice }] : [];
-  });
+  const rows = await aiHubRepo.listModels(tx, actor.orgId);
+  const listed = (await aiHubRepo.listActiveModels(tx, actor.orgId)).map((m) => ({ provider: m.provider as AiProvider, model: m.model, price: priceOf(m, rows) as ModelPrice }));
   if (listed.length === 0) throw refuse('ai hub: no active model', 'No AI model is switched on yet. A super admin can set one up in Settings > AI hub.');
   requireMasterKey(deps);
   const models: Planned['models'] = [];
