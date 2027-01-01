@@ -467,7 +467,8 @@ export function UnlockHeadsDialog({ label, reasons, needsPin, onClose, onConfirm
  * next of the two. A refusal is shown here in the server's words and the window stays. A percent or peso voucher already on the bill is shown with its amount and Remove.
  */
 export const VOUCHER_OFFLINE = 'Vouchers need the internet. Connect this tablet, then try again.';
-const VOUCHER_SEND = `${SEND} gap-2`;
+const VOUCHER_SEND = 'min-h-16 w-full inline-flex items-center justify-center gap-2 rounded-full border border-transparent bg-brand px-8 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
+const VOUCHER_REMOVE = 'min-h-12 inline-flex items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 export function VoucherDialog({ label, onBill, onClose, onCheck, onRedeem, onRemove }: {
   label: string;
   onBill: { label: string; amount: string | null } | null;
@@ -530,7 +531,7 @@ export function VoucherDialog({ label, onBill, onClose, onCheck, onRedeem, onRem
               {onBill.label}
               {onBill.amount === null ? null : <span className="ml-2 tabular-nums">-{onBill.amount}</span>}
             </p>
-            <button type="button" data-erp-size="free" className={`${CLOSE} gap-2`} disabled={busy} aria-disabled={busy} onClick={remove}>
+            <button type="button" data-erp-size="free" className={VOUCHER_REMOVE} disabled={busy} aria-disabled={busy} onClick={remove}>
               <ActionIcon name="trash" size={20} />
               Remove
             </button>

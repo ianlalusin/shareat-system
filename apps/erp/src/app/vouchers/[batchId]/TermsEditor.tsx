@@ -1,9 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { DialogActions, Field, FormModal, Textarea } from '@/components/ui';
-import { isNavigating } from '@/lib/action-failure';
+import { useState, useTransition, type FormEvent } from 'react';
+import { Button, DialogActions, Field, FormModal, Textarea } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { editBatchTermsAction } from '../actions';
 import { TERMS_NOTE } from '../IssueForm';
 
@@ -19,20 +18,29 @@ export function TermsEditor({ batchId, terms }: { batchId: string; terms: string
 function TermsFields({ batchId, terms }: { batchId: string; terms: string }) {
   const [text, setText] = useState(terms);
   const [error, setError] = useState<string | null>(null);
-  const save = async (fd: FormData) => {
+  const [saving, startSave] = useTransition();
+  const save = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
     setError(null);
-    const r = await editBatchTermsAction(fd);
-    if (!isNavigating(r)) setError(r.error);
+    startSave(async () => {
+      try {
+        const r = await editBatchTermsAction(fd);
+        if (!isNavigating(r)) setError(r.error);
+      } catch (err) {
+        setError(actionFailureSentence(err));
+      }
+    });
   };
   return (
-    <form action={save} onReset={(e) => e.preventDefault()} className="space-y-4 text-sm">
+    <form onSubmit={save} className="space-y-4 text-sm">
       <input type="hidden" name="batchId" value={batchId} />
       <Field label="Terms" size="L" note={TERMS_NOTE}>
-        <Textarea name="terms" rows={8} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className="w-full" />
+        <Textarea name="terms" rows={8} value={text} onChange={(e) => setText(e.target.value)} className="w-full" />
       </Field>
       {error ? <p role="alert" className="font-semibold text-danger">{error}</p> : null}
       <DialogActions>
-        <SubmitButton variant="primary">Save</SubmitButton>
+        <Button type="submit" variant="primary" icon="save" disabled={saving}>Save</Button>
       </DialogActions>
     </form>
   );

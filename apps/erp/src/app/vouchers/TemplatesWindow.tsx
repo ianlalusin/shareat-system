@@ -46,10 +46,10 @@ function TemplateList({ templates }: { templates: TermsTemplate[] }) {
       <div className="space-y-4 text-sm">
         <FormGrid>
           <Field label="Name" size="L">
-            <Input value={editing.name} maxLength={60} autoFocus autoComplete="off" onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+            <Input value={editing.name} autoFocus autoComplete="off" onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
           </Field>
           <Field label="Terms" size="L" note={TERMS_NOTE}>
-            <Textarea rows={8} maxLength={2000} value={editing.body} onChange={(e) => setEditing({ ...editing, body: e.target.value })} className="w-full" />
+            <Textarea rows={8} value={editing.body} onChange={(e) => setEditing({ ...editing, body: e.target.value })} className="w-full" />
           </Field>
         </FormGrid>
         {error ? <p role="alert" className="font-semibold text-danger">{error}</p> : null}

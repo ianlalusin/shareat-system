@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useTransition, type FormEvent } from 'react';
 import { nativeAttrs, VOUCHER_ISSUE_RULES } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -23,6 +23,7 @@ interface Options {
 
 const GIVES = [{ value: 'items', label: 'Free items' }, { value: 'percent', label: '% off' }, { value: 'fixed', label: 'Peso off' }] as const;
 const ITEMS_MAX = 5;
+const QUANTITIES = Array.from({ length: 10 }, (_, n) => String(n + 1));
 export const TERMS_NOTE = 'Write {last day} or {minimum} where they go. A line with {minimum} is left out when there is no minimum.';
 
 const templateNamed = (templates: readonly TermsTemplate[], reason: string): TermsTemplate | undefined =>
@@ -52,7 +53,9 @@ function IssueFields({ items, stores, templates, today }: Options) {
   const [edited, setEdited] = useState(false);
   const [saveName, setSaveName] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ error: boolean; words: string } | null>(null);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [issuing, startIssue] = useTransition();
 
   const kind = useRef<HTMLInputElement>(null);
   // The live check reads the kind on an input event only; a hidden box raises none, and until it hears one the new kind's boxes stay off.
@@ -74,6 +77,7 @@ function IssueFields({ items, stores, templates, today }: Options) {
   const saveTemplate = async () => {
     const name = (saveName ?? '').trim();
     setSaved(null);
+    setSaving(true);
     try {
       const r = await saveTermsTemplateAction({ name, body: terms });
       if (isNavigating(r)) return;
@@ -83,28 +87,48 @@ function IssueFields({ items, stores, templates, today }: Options) {
       setSaved({ error: false, words: r.updated ? `Updated the template ${name}.` : `Saved the template ${name}.` });
     } catch (err) {
       setSaved({ error: true, words: actionFailureSentence(err) });
+    } finally {
+      setSaving(false);
     }
   };
 
-  const issue = async (fd: FormData) => {
+  // The action is called here, not by the form, so React never clears the boxes: a refused save keeps everything typed.
+  const issue = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
     setError(null);
-    const r = await issueVouchersAction(fd);
-    if (!isNavigating(r)) setError(r.error);
+    startIssue(async () => {
+      try {
+        const r = await issueVouchersAction(fd);
+        if (!isNavigating(r)) setError(r.error);
+      } catch (err) {
+        setError(actionFailureSentence(err));
+      }
+    });
   };
 
   return (
-    // React clears a form after its action; every box here is state, so the clear is stopped.
-    <CheckedForm rules={VOUCHER_ISSUE_RULES} action={issue} onReset={(e) => e.preventDefault()} className="space-y-4 text-sm">
+    <CheckedForm
+      rules={VOUCHER_ISSUE_RULES}
+      // @ts-expect-error the form never runs this itself: `issue` calls it and reads the result
+      action={issueVouchersAction}
+      onSubmitCapture={issue}
+      className="space-y-4 text-sm"
+    >
       <input ref={kind} type="hidden" name="gives" value={gives} />
       <Segmented label="What it gives" value={gives} options={GIVES} onPick={setGives} />
       {gives === 'items' ? rows.map((r, n) => (
         // One grid per row: item (two tracks) and quantity (one) fill it, so rows never run into each other.
         <FormGrid key={r.key} cols={3}>
           <Field label="Free item" width="name" {...(n === 0 ? { rule: VOUCHER_ISSUE_RULES.itemName, note: 'One single menu item in each row. Packages and refills are not on this list.' } : {})}>
-            <Input {...(n === 0 ? nativeAttrs(VOUCHER_ISSUE_RULES.itemName) : { name: 'itemName', required: true })} list="voucher-items" autoComplete="off" placeholder="Start typing" value={r.name} onChange={(e) => row(r.key, { name: e.target.value })} />
+            <Input {...(n === 0 ? nativeAttrs(VOUCHER_ISSUE_RULES.itemName) : { name: 'itemName' })} list="voucher-items" autoComplete="off" placeholder="Start typing" value={r.name} onChange={(e) => row(r.key, { name: e.target.value })} />
           </Field>
           <Field label="Quantity" width="short">
-            <Input name="itemQty" type="number" min={1} max={10} step={1} required value={r.qty} onChange={(e) => row(r.key, { qty: e.target.value })} />
+            <Select name="itemQty" value={r.qty} onChange={(e) => row(r.key, { qty: e.target.value })}>
+              {QUANTITIES.map((q) => (
+                <option key={q} value={q}>{q}</option>
+              ))}
+            </Select>
           </Field>
         </FormGrid>
       )) : null}
@@ -172,11 +196,13 @@ function IssueFields({ items, stores, templates, today }: Options) {
           </Select>
         </Field>
       </FormGrid>
-      <fieldset className={storeChoice === 'pick' ? 'flex flex-wrap gap-4' : 'hidden'}>
-        <legend className="sr-only">Stores that honour it</legend>
+      <fieldset className="space-y-2" hidden={storeChoice !== 'pick'}>
+        <legend className="text-xs text-muted">Stores that honour it</legend>
+        <div className="flex flex-wrap gap-4"> {/* form-grid-ok: a row of store ticks, not fields */}
         {stores.map((s) => (
           <Checkbox key={s.id} name="storeId" value={s.id} label={s.name} checked={picked.includes(s.id)} onChange={(e) => setPicked((all) => (e.target.checked ? [...all, s.id] : all.filter((x) => x !== s.id)))} />
         ))}
+        </div>
       </fieldset>
       <FormGrid>
         <Field label="Template" width="name">
@@ -196,7 +222,7 @@ function IssueFields({ items, stores, templates, today }: Options) {
           </Select>
         </Field>
         <Field label="Terms" size="L" note={TERMS_NOTE}>
-          <Textarea name="terms" rows={5} maxLength={2000} value={terms} onChange={(e) => { setTerms(e.target.value); setEdited(true); }} className="w-full" />
+          <Textarea name="terms" rows={5} value={terms} onChange={(e) => { setTerms(e.target.value); setEdited(true); }} className="w-full" />
         </Field>
       </FormGrid>
       <div className="flex flex-wrap gap-2">
@@ -216,7 +242,6 @@ function IssueFields({ items, stores, templates, today }: Options) {
             <Field label="Template name" width="name" note="The same name updates that template.">
               <Input
                 value={saveName}
-                maxLength={60}
                 autoFocus
                 autoComplete="off"
                 onChange={(e) => setSaveName(e.target.value)}
@@ -228,7 +253,7 @@ function IssueFields({ items, stores, templates, today }: Options) {
               />
             </Field>
           </FormGrid>
-          <Button variant="secondary" onClick={() => void saveTemplate()}>
+          <Button variant="secondary" disabled={saving} onClick={() => void saveTemplate()}>
             Save name
           </Button>
         </div>
@@ -236,7 +261,7 @@ function IssueFields({ items, stores, templates, today }: Options) {
       {saved ? <p role={saved.error ? 'alert' : 'status'} className={saved.error ? 'font-semibold text-danger' : 'text-muted'}>{saved.words}</p> : null}
       {error ? <p role="alert" className="font-semibold text-danger">{error}</p> : null}
       <DialogActions>
-        <SubmitButton variant="primary">Save</SubmitButton>
+        <SubmitButton variant="primary" disabled={issuing}>Save</SubmitButton>
       </DialogActions>
     </CheckedForm>
   );
