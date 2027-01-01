@@ -97,7 +97,7 @@ export function failureSentence(kind: AiErrorKind): string {
     case 'server':
       return 'The provider had a problem on its side. Try again later.';
     case 'bad_request':
-      return 'The provider did not accept the request. The model name may no longer exist at the provider.';
+      return 'The provider did not accept the request. Check the credit balance of your account with this provider. If there is credit, the model may no longer exist there.';
     case 'bad_response':
       return 'The provider answered in a form the hub could not read.';
   }
