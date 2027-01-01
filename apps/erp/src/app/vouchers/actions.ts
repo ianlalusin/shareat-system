@@ -35,7 +35,8 @@ export async function issueVouchersAction(fd: FormData): Promise<void> {
       return issueVoucherBatch(tx, actor, {
         reason: str(fd, 'reason') as 'promo' | 'complaint',
         name: checked.name ?? '',
-        menuItemId: hits[0]!.id,
+        gives: 'items',
+        items: [{ menuItemId: hits[0]!.id, qty: 1 }],
         storeIds: allStores ? null : fd.getAll('storeId').filter((s): s is string => typeof s === 'string'),
         // The last day counts in full: valid until the end of that day, Manila time.
         expiresAt: new Date(`${checked.expiresOn}T23:59:59+08:00`),

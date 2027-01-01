@@ -14,4 +14,11 @@ export const VOUCHER_SENTENCES = {
     `This voucher was already used${at ? ` on ${when(at)}` : ''}${storeName ? ` at ${storeName}` : ''}.`,
   EXPIRED: (expiresAt: Date) => `This voucher expired on ${day(expiresAt)}.`,
   NO_CODE: 'Type or scan the voucher code first.',
+  NO_ITEMS: 'This voucher has no free item on it. Ask a manager to cancel it and issue a new one.',
+  SENIOR_BILL: "A voucher can't be used on a senior or PWD bill.",
+  SENIOR_ON_VOUCHER_BILL: "This bill has a voucher on it, and a voucher can't be used with a senior or PWD discount. Remove the voucher first.",
+  ONE_PER_BILL: 'This bill already has a voucher. Remove it first.',
+  BELOW_MINIMUM: (minimum: string, amount: string) => `This voucher needs a bill of at least ${minimum}. This bill is ${amount}.`,
+  PAY_BELOW_MINIMUM: (minimum: string) => `This bill is below the ${minimum} minimum for its voucher. Add to the bill or remove the voucher.`,
+  CHANGED_AT_PAY: 'The voucher on this bill changed while it was being paid. Nothing was charged. Try again.',
 } as const;

@@ -8,7 +8,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { LIST_PAGE_SIZE, clampPage, searchCondition, type Paged } from './list-search';
-import { voucherBatches, vouchers, type VoucherReason } from '../../schema/vouchers';
+import { voucherBatchItems, voucherBatches, vouchers, type VoucherGives, type VoucherReason } from '../../schema/vouchers';
 
 type Row = Record<string, unknown>;
 const rowsOf = (r: unknown): Row[] => r as Row[];
@@ -18,19 +18,30 @@ export interface VoucherBatchRow {
   readonly orgId: string;
   readonly reason: VoucherReason;
   readonly name: string;
-  readonly menuItemId: string;
+  readonly gives: VoucherGives;
+  /** A percent for 'percent', pesos for 'fixed', null for 'items'. */
+  readonly value: string | null;
+  readonly maxOff: string | null;
+  readonly minBill: string | null;
+  readonly terms: string | null;
   readonly storeIds: string[] | null;
   readonly expiresAt: Date;
   readonly issuedBy: string;
   readonly createdAt: Date;
 }
 
+const textOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
+
 const batchOf = (r: Row): VoucherBatchRow => ({
   id: String(r.id),
   orgId: String(r.org_id),
   reason: r.reason as VoucherReason,
   name: String(r.name),
-  menuItemId: String(r.menu_item_id),
+  gives: r.gives as VoucherGives,
+  value: textOrNull(r.value),
+  maxOff: textOrNull(r.max_off),
+  minBill: textOrNull(r.min_bill),
+  terms: textOrNull(r.terms),
   storeIds: (r.store_ids as string[] | null) ?? null,
   expiresAt: new Date(r.expires_at as string | Date),
   issuedBy: String(r.issued_by),
@@ -49,7 +60,11 @@ export interface VoucherLookup {
   readonly cancelledAt: Date | null;
   readonly reason: VoucherReason;
   readonly batchName: string;
-  readonly menuItemId: string;
+  readonly gives: VoucherGives;
+  readonly value: string | null;
+  readonly maxOff: string | null;
+  readonly minBill: string | null;
+  readonly terms: string | null;
   readonly storeIds: string[] | null;
   readonly expiresAt: Date;
   /** `active` and past the batch's expiry (the database clock). */
@@ -67,7 +82,11 @@ const lookupOf = (r: Row): VoucherLookup => ({
   cancelledAt: r.cancelled_at ? new Date(r.cancelled_at as string | Date) : null,
   reason: r.reason as VoucherReason,
   batchName: String(r.batch_name),
-  menuItemId: String(r.menu_item_id),
+  gives: r.gives as VoucherGives,
+  value: textOrNull(r.value),
+  maxOff: textOrNull(r.max_off),
+  minBill: textOrNull(r.min_bill),
+  terms: textOrNull(r.terms),
   storeIds: (r.store_ids as string[] | null) ?? null,
   expiresAt: new Date(r.expires_at as string | Date),
   expired: r.expired === true,
@@ -75,7 +94,7 @@ const lookupOf = (r: Row): VoucherLookup => ({
 
 const LOOKUP_SELECT = sql`
   select v.id, v.org_id, v.batch_id, v.status, v.used_store_id, us.name as used_store_name, v.used_at, v.cancelled_at,
-         b.reason, b.name as batch_name, b.menu_item_id, b.store_ids, b.expires_at,
+         b.reason, b.name as batch_name, b.gives, b.value, b.max_off, b.min_bill, b.terms, b.store_ids, b.expires_at,
          (v.status = 'active' and now() > b.expires_at) as expired
     from vouchers v
     join voucher_batches b on b.org_id = v.org_id and b.id = v.batch_id
@@ -89,14 +108,38 @@ export async function dbNow(tx: Tx): Promise<Date> {
 
 export async function insertBatch(
   tx: Tx,
-  o: { orgId: string; reason: VoucherReason; name: string; menuItemId: string; storeIds: string[] | null; expiresAt: Date; issuedBy: string },
-): Promise<VoucherBatchRow> {
+  o: {
+    orgId: string; reason: VoucherReason; name: string; storeIds: string[] | null; expiresAt: Date; issuedBy: string;
+    gives: VoucherGives; value: string | null; maxOff: string | null; minBill: string | null; terms: string | null;
+    items: readonly { menuItemId: string; qty: number }[];
+  },
+): Promise<{ id: string }> {
   const [row] = await tx
     .insert(voucherBatches)
-    .values({ orgId: o.orgId, reason: o.reason, name: o.name, menuItemId: o.menuItemId, storeIds: o.storeIds, expiresAt: o.expiresAt, issuedBy: o.issuedBy })
-    .returning();
-  const r = row!;
-  return { id: r.id, orgId: r.orgId, reason: r.reason, name: r.name, menuItemId: r.menuItemId, storeIds: r.storeIds ?? null, expiresAt: r.expiresAt, issuedBy: r.issuedBy, createdAt: r.createdAt };
+    .values({ orgId: o.orgId, reason: o.reason, name: o.name, storeIds: o.storeIds, expiresAt: o.expiresAt, issuedBy: o.issuedBy, gives: o.gives, value: o.value, maxOff: o.maxOff, minBill: o.minBill, terms: o.terms })
+    .returning({ id: voucherBatches.id });
+  if (o.items.length > 0) {
+    await tx.insert(voucherBatchItems).values(o.items.map((i, n) => ({ orgId: o.orgId, batchId: row!.id, lineNo: n + 1, menuItemId: i.menuItemId, qty: i.qty })));
+  }
+  return row!;
+}
+
+export interface BatchItemLine {
+  readonly menuItemId: string;
+  readonly qty: number;
+  readonly name: string;
+}
+
+/** The free items of an 'items' batch, in the order they were given. */
+export async function listBatchItems(tx: Tx, orgId: string, batchId: string): Promise<BatchItemLine[]> {
+  const rows = rowsOf(
+    await tx.execute(sql`
+      select i.menu_item_id, i.qty, mi.name from voucher_batch_items i
+        join menu_items mi on mi.org_id = i.org_id and mi.id = i.menu_item_id
+       where i.org_id = ${orgId} and i.batch_id = ${batchId}
+       order by i.line_no`),
+  );
+  return rows.map((r) => ({ menuItemId: String(r.menu_item_id), qty: Number(r.qty), name: String(r.name) }));
 }
 
 /** Inserts the codes that are free in the organisation and returns the ones that went in (a collision with an existing code is skipped, not an error). */
@@ -128,7 +171,7 @@ export async function getBatch(tx: Tx, orgId: string, batchId: string): Promise<
 }
 
 /** Marks an ACTIVE voucher used. Returns false when it was not active any more (a racing redeem or a cancel won). */
-export async function markUsed(tx: Tx, orgId: string, voucherId: string, o: { storeId: string; sessionId: string; lineId: string; by: string }): Promise<boolean> {
+export async function markUsed(tx: Tx, orgId: string, voucherId: string, o: { storeId: string; sessionId: string; lineId: string | null; by: string }): Promise<boolean> {
   const done = await tx
     .update(vouchers)
     .set({ status: 'used', usedStoreId: o.storeId, usedSessionId: o.sessionId, usedLineId: o.lineId, usedBy: o.by, usedAt: sql`now()` })
@@ -141,17 +184,20 @@ export interface FreedVoucher {
   readonly voucherId: string;
   readonly storeId: string;
   readonly sessionId: string;
-  readonly lineId: string;
+  /** null on a money voucher. */
+  readonly lineId: string | null;
 }
 
 const idList = (ids: readonly string[]) => sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
-const byWhere = (by: { lineIds: readonly string[] } | { sessionId: string }) => ('lineIds' in by ? sql`used_line_id in (${idList(by.lineIds)})` : sql`used_session_id = ${by.sessionId}`);
+type UsedBy = { lineIds: readonly string[] } | { sessionId: string } | { voucherId: string };
+const byWhere = (by: UsedBy) =>
+  'lineIds' in by ? sql`used_line_id in (${idList(by.lineIds)})` : 'voucherId' in by ? sql`id = ${by.voucherId}` : sql`used_session_id = ${by.sessionId}`;
 
 /**
  * Returns a USED voucher to `active` (an unpaid line removed, or an unpaid session voided). `lineIds` frees the vouchers redeemed on those lines; `sessionId` frees every voucher
  * redeemed on that session. Never touches a cancelled or active voucher. The caller has checked the bill is unpaid.
  */
-export async function freeUsed(tx: Tx, orgId: string, by: { lineIds: readonly string[] } | { sessionId: string }): Promise<number> {
+export async function freeUsed(tx: Tx, orgId: string, by: UsedBy): Promise<number> {
   if ('lineIds' in by && by.lineIds.length === 0) return 0;
   const freed = rowsOf(
     await tx.execute(sql`
@@ -163,10 +209,59 @@ export async function freeUsed(tx: Tx, orgId: string, by: { lineIds: readonly st
 }
 
 /** The used vouchers of a session or of some lines, read BEFORE freeing them so the audit can say where. */
-export async function usedOn(tx: Tx, orgId: string, by: { lineIds: readonly string[] } | { sessionId: string }): Promise<FreedVoucher[]> {
+export async function usedOn(tx: Tx, orgId: string, by: UsedBy): Promise<FreedVoucher[]> {
   if ('lineIds' in by && by.lineIds.length === 0) return [];
   const rows = rowsOf(await tx.execute(sql`select id, used_store_id, used_session_id, used_line_id from vouchers where org_id = ${orgId} and status = 'used' and ${byWhere(by)}`));
-  return rows.map((r) => ({ voucherId: String(r.id), storeId: String(r.used_store_id), sessionId: String(r.used_session_id), lineId: String(r.used_line_id) }));
+  return rows.map((r) => ({ voucherId: String(r.id), storeId: String(r.used_store_id), sessionId: String(r.used_session_id), lineId: textOrNull(r.used_line_id) }));
+}
+
+export interface VoucherLines {
+  readonly voucherId: string;
+  readonly storeId: string;
+  readonly sessionId: string;
+  readonly usedLineId: string;
+  /** The bill's lines of this voucher that still have something on them, oldest first. */
+  readonly liveLineIds: string[];
+}
+
+/** The used free-item vouchers that have a line among `lineIds`, with what is left of each on its bill. */
+export async function vouchersOfLines(tx: Tx, orgId: string, lineIds: readonly string[]): Promise<VoucherLines[]> {
+  if (lineIds.length === 0) return [];
+  const rows = rowsOf(
+    await tx.execute(sql`
+      select v.id, v.used_store_id, v.used_session_id, v.used_line_id,
+             coalesce((select array_agg(l.id order by l.added_at_device, l.added_at, l.id) from table_session_lines l
+                        where l.org_id = v.org_id and l.voucher_id = v.id and l.session_id = v.used_session_id and l.cancelled_qty + l.taken_off_qty < l.qty), '{}') as live
+        from vouchers v
+       where v.org_id = ${orgId} and v.status = 'used' and v.used_line_id is not null
+         and v.id in (select s.voucher_id from table_session_lines s where s.org_id = ${orgId} and s.voucher_id is not null and s.id in (${idList(lineIds)}))`),
+  );
+  return rows.map((r) => ({ voucherId: String(r.id), storeId: String(r.used_store_id), sessionId: String(r.used_session_id), usedLineId: String(r.used_line_id), liveLineIds: (r.live as string[]).map(String) }));
+}
+
+export async function moveUsedLine(tx: Tx, orgId: string, voucherId: string, lineId: string): Promise<void> {
+  await tx.update(vouchers).set({ usedLineId: lineId }).where(and(eq(vouchers.orgId, orgId), eq(vouchers.id, voucherId), eq(vouchers.status, 'used')));
+}
+
+export interface MoneyVoucherRow {
+  readonly voucherId: string;
+  readonly batchId: string;
+  readonly codeTail: string;
+  readonly gives: 'percent' | 'fixed';
+  readonly value: string;
+  readonly maxOff: string | null;
+  readonly minBill: string | null;
+}
+
+/** The money voucher on a bill (used, with no line), if any. Never returns more of the code than its last four characters. */
+export async function moneyVoucherOfSession(tx: Tx, orgId: string, sessionId: string): Promise<MoneyVoucherRow | undefined> {
+  const [r] = rowsOf(
+    await tx.execute(sql`
+      select v.id, v.batch_id, right(v.code, 4) as tail, b.gives, b.value, b.max_off, b.min_bill
+        from vouchers v join voucher_batches b on b.org_id = v.org_id and b.id = v.batch_id
+       where v.org_id = ${orgId} and v.used_session_id = ${sessionId} and v.status = 'used' and v.used_line_id is null`),
+  );
+  return r ? { voucherId: String(r.id), batchId: String(r.batch_id), codeTail: String(r.tail), gives: r.gives as 'percent' | 'fixed', value: String(r.value), maxOff: textOrNull(r.max_off), minBill: textOrNull(r.min_bill) } : undefined;
 }
 
 /** Cancels one voucher that is still active (a used or already-cancelled one is left). Returns false when nothing changed. */
@@ -190,6 +285,8 @@ export async function cancelUnusedOfBatch(tx: Tx, orgId: string, batchId: string
 }
 
 export interface BatchSummary extends VoucherBatchRow {
+  readonly items: { name: string; qty: number }[];
+  /** The free items as the lists show them; empty on a percent or peso batch. */
   readonly itemName: string;
   readonly issued: number;
   readonly used: number;
@@ -227,7 +324,10 @@ export async function listBatches(tx: Tx, orgId: string, f: BatchesFilter = {}):
   const page = clampPage(f.page ?? 1, total);
   const rows = rowsOf(
     await tx.execute(sql`
-      select b.*, mi.name as item_name,
+      select b.*,
+             coalesce((select json_agg(json_build_object('name', mi.name, 'qty', i.qty) order by i.line_no) from voucher_batch_items i
+                         join menu_items mi on mi.org_id = i.org_id and mi.id = i.menu_item_id
+                        where i.org_id = b.org_id and i.batch_id = b.id), '[]') as items,
              count(v.id)::int as issued,
              count(v.id) filter (where v.status = 'used')::int as used,
              count(v.id) filter (where v.status = 'active' and now() > b.expires_at)::int as expired,
@@ -241,16 +341,16 @@ export async function listBatches(tx: Tx, orgId: string, f: BatchesFilter = {}):
                   and split_part(je.source_id, ':', 1)::uuid in (select v2.id from vouchers v2 where v2.org_id = b.org_id and v2.batch_id = b.id)
              ), 0)::text as food_cost
         from voucher_batches b
-        join menu_items mi on mi.org_id = b.org_id and mi.id = b.menu_item_id
         left join vouchers v on v.org_id = b.org_id and v.batch_id = b.id
        where ${where}
-       group by b.id, mi.name
+       group by b.id
        order by b.created_at desc, b.id desc
        limit ${LIST_PAGE_SIZE} offset ${(page - 1) * LIST_PAGE_SIZE}`),
   );
   const mapped = rows.map((r) => ({
     ...batchOf(r),
-    itemName: String(r.item_name),
+    items: r.items as { name: string; qty: number }[],
+    itemName: (r.items as { name: string; qty: number }[]).map((i, _n, all) => (all.length === 1 && i.qty === 1 ? i.name : `${i.qty} x ${i.name}`)).join(', '),
     issued: Number(r.issued),
     used: Number(r.used),
     expired: Number(r.expired),

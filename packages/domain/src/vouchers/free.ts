@@ -8,7 +8,9 @@ import type { Actor } from '@shareat/auth';
 import { vouchersRepo, type Tx } from '@shareat/db';
 import { audit } from '../pos/shared';
 
-async function auditFreed(tx: Tx, actor: Actor, freed: readonly vouchersRepo.FreedVoucher[], why: 'line_removed' | 'table_voided', at: Date, pairingId: string | null): Promise<void> {
+export type FreedWhy = 'line_removed' | 'table_voided' | 'removed' | 'below_minimum';
+
+export async function auditFreed(tx: Tx, actor: Actor, freed: readonly vouchersRepo.FreedVoucher[], why: FreedWhy, at: Date, pairingId: string | null): Promise<void> {
   for (const f of freed) {
     await audit(tx, actor, 'voucher.freed', {
       storeId: f.storeId, entityId: f.voucherId, pairingId, at,
@@ -17,12 +19,20 @@ async function auditFreed(tx: Tx, actor: Actor, freed: readonly vouchersRepo.Fre
   }
 }
 
-/** The lines were removed from an UNPAID bill: any voucher redeemed on them is active again. The caller guarantees the bill is open. Returns how many were freed. */
+/**
+ * Lines were removed from an UNPAID bill (already marked cancelled). A voucher with no line left is active again; when only its `used_line_id` line went, it moves to one that is left.
+ * The caller guarantees the bill is open. Returns how many were freed.
+ */
 export async function freeVouchersForLines(tx: Tx, actor: Actor, o: { lineIds: readonly string[]; pairingId: string | null; at: Date }): Promise<number> {
-  const used = await vouchersRepo.usedOn(tx, actor.orgId, { lineIds: o.lineIds });
-  if (used.length === 0) return 0;
-  const n = await vouchersRepo.freeUsed(tx, actor.orgId, { lineIds: o.lineIds });
-  await auditFreed(tx, actor, used, 'line_removed', o.at, o.pairingId);
+  let n = 0;
+  for (const v of await vouchersRepo.vouchersOfLines(tx, actor.orgId, o.lineIds)) {
+    if (v.liveLineIds.length === 0) {
+      n += await vouchersRepo.freeUsed(tx, actor.orgId, { voucherId: v.voucherId });
+      await auditFreed(tx, actor, [{ voucherId: v.voucherId, storeId: v.storeId, sessionId: v.sessionId, lineId: v.usedLineId }], 'line_removed', o.at, o.pairingId);
+    } else if (!v.liveLineIds.includes(v.usedLineId)) {
+      await vouchersRepo.moveUsedLine(tx, actor.orgId, v.voucherId, v.liveLineIds[0]!);
+    }
+  }
   return n;
 }
 

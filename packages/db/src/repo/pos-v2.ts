@@ -657,6 +657,8 @@ export interface NewReceipt {
   depositApplied?: Money;
   /** T-734: the loyalty rewards taken off the bill after the line discounts (total = subtotal - discountTotal - loyaltyDiscount). Absent = 0. */
   loyaltyDiscount?: Money;
+  /** T-801: the money voucher taken off (total = subtotal - discountTotal - voucherDiscount - loyaltyDiscount). Absent = 0. */
+  voucherDiscount?: Money;
 }
 export interface NewReceiptLine {
   id: string;
@@ -716,6 +718,7 @@ export async function insertReceipt(tx: Tx, r: NewReceipt): Promise<void> {
     ...(r.chargeTotal !== undefined ? { chargeTotal: r.chargeTotal } : {}),
     ...(r.depositApplied !== undefined ? { depositApplied: r.depositApplied } : {}),
     ...(r.loyaltyDiscount !== undefined ? { loyaltyDiscount: r.loyaltyDiscount } : {}),
+    ...(r.voucherDiscount !== undefined ? { voucherDiscount: r.voucherDiscount } : {}),
     customerName: r.customerName,
     customerTin: r.customerTin,
     customerAddress: r.customerAddress,

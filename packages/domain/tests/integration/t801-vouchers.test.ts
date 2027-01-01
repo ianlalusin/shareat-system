@@ -1,0 +1,306 @@
+import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
+import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
+import { config } from 'dotenv';
+import { afterAll, describe, expect, it } from 'vitest';
+
+/**
+ * T-801 - percent, peso and free-item vouchers with terms, on real PostgreSQL. docs/tasks/801-voucher-kinds-and-terms.md section 7. Sales go through the REAL domain (t531 fixture);
+ * raw SQL is the oracle.
+ */
+config({ path: '.env.local' });
+const url = process.env.TEST_DATABASE_URL;
+if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
+if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDbUrl(url)} - the database name must contain "_test".`);
+
+import { AuthorizationError } from '@shareat/auth';
+import { RefusalError } from '@shareat/db';
+import { toBusinessDate } from '@shareat/core/datetime';
+import {
+  addLineDiscount, cancelLine, checkVoucher, getSessionBill, issueVoucherBatch, markSoldOut, openStand, addLines, completeSale, redeemVoucher, removeVoucher, voidUnpaidSession,
+} from '../../src';
+import { actorOf, asOrg, closeAll, iso, RATES, sell, sql, uuid, world, type World } from './_fixtures/t531-day-close';
+
+afterAll(closeAll);
+
+const TODAY = toBusinessDate(new Date(Date.now() - 4 * 3_600_000));
+const inDays = (n: number) => new Date(Date.now() + n * 86400e3);
+
+/** A live world with a default room, 10 kg of the stock item at 100 per kg and "lower stock at each sale" On; pork = 0.2 kg, so a free pork costs 20.00. */
+async function stocked() {
+  const f = await world('live', TODAY);
+  const [t] = await sql<{ id: string }[]>`insert into location_types (org_id, code, name) values (${f.orgId}, 'STK', 'Stockroom') returning id`;
+  const [r] = await sql<{ id: string }[]>`
+    insert into stock_locations (org_id, store_id, code, name, type_id, role, is_default, created_by)
+    values (${f.orgId}, ${f.storeId}, 'MAIN', 'Main room', ${t!.id}, 'operating', true, ${f.personId}) returning id`;
+  const [m] = await sql<{ id: string }[]>`
+    insert into stock_movements (org_id, store_id, location_id, item_id, moved_at, quantity, kind, source_type, source_id, created_by)
+    values (${f.orgId}, ${f.storeId}, ${r!.id}, ${f.stockItemId}, now() - interval '3 days', 10, 'receipt', 'test', ${uuid()}, ${f.personId}) returning id`;
+  await sql`
+    insert into stock_layers (org_id, store_id, item_id, received_at, quantity, unit_cost, remaining_quantity, source, source_id, movement_id)
+    values (${f.orgId}, ${f.storeId}, ${f.stockItemId}, now() - interval '3 days', 10, 100, 10, 'delivery', ${uuid()}, ${m!.id})`;
+  await sql`insert into business_rule_values (org_id, key, value, effective_from, set_by, reason) values (${f.orgId}, 'stock.lower_at_each_sale', '1', '2000-01-01', ${f.adminId}, 'test')`;
+  const [o1] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${f.orgId}, 'Olive Owner') returning id`;
+  await sql`insert into person_roles (person_id, org_id, role) values (${o1!.id}, ${f.orgId}, 'super_admin')`;
+  return { f, owner: actorOf(f.orgId, o1!.id) };
+}
+type S = Awaited<ReturnType<typeof stocked>>;
+type Issue = Parameters<typeof issueVoucherBatch>[2];
+
+const base = { reason: 'promo' as const, name: 'Opening promo', storeIds: null, count: 1 };
+const issueOne = async (s: S, o: Partial<Issue> & Pick<Issue, 'gives'>): Promise<{ batchId: string; code: string }> => {
+  const { batchId } = await asOrg(s.f.orgId, (tx) => issueVoucherBatch(tx, s.owner, { ...base, expiresAt: inDays(30), ...o }));
+  const [c] = await sql<{ code: string }[]>`select code from vouchers where batch_id = ${batchId}`;
+  return { batchId, code: c!.code };
+};
+const percent = (s: S, value: string, o: Partial<Issue> = {}) => issueOne(s, { gives: 'percent', value, ...o });
+const fixed = (s: S, value: string, o: Partial<Issue> = {}) => issueOne(s, { gives: 'fixed', value, ...o });
+
+/** A table with `qty` pork at 250.00 each on it. */
+async function table(s: S, qty = 2): Promise<{ sessionId: string; lineId: string }> {
+  const stand = await s.f.stand();
+  const sessionId = uuid();
+  const lineId = uuid();
+  const at = iso(new Date());
+  await asOrg(s.f.orgId, (tx) => openStand(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId, mode: 'dine_in', standId: stand.id, headsCashier: 2, openedAtDevice: at }));
+  await asOrg(s.f.orgId, (tx) => addLines(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId, lines: [{ lineId, menuItemId: s.f.menu.pork.itemId, variantId: s.f.menu.pork.variantId, qty, addedAtDevice: at }] }));
+  return { sessionId, lineId };
+}
+const input = (s: S, sessionId: string, code: string) => ({ storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId, code });
+const use = (s: S, sessionId: string, code: string, who = s.f.counter) => asOrg(s.f.orgId, (tx) => redeemVoucher(tx, who, input(s, sessionId, code), RATES));
+const check = (s: S, sessionId: string, code: string, who = s.f.counter) => asOrg(s.f.orgId, (tx) => checkVoucher(tx, who, input(s, sessionId, code), RATES));
+const remove = (s: S, sessionId: string, who = s.f.counter) => asOrg(s.f.orgId, (tx) => removeVoucher(tx, who, { storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId }));
+const bill = (s: S, sessionId: string) => asOrg(s.f.orgId, (tx) => getSessionBill(tx, s.f.counter, { storeId: s.f.storeId, sessionId }, RATES));
+const senior = (s: S, lineId: string) =>
+  asOrg(s.f.orgId, (tx) => addLineDiscount(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, discountId: uuid(), lineId, kind: 'senior', qty: 1, dinerNo: 1, appliedAtDevice: iso(new Date()) }, RATES));
+
+async function sentenceOf(p: Promise<unknown>): Promise<string> {
+  const err = await p.then(() => null, (e: unknown) => e);
+  expect(err, 'expected a refusal, got success').not.toBeNull();
+  expect(err).toBeInstanceOf(RefusalError);
+  return (err as RefusalError).userMessage;
+}
+const voucher = async (code: string) => (await sql<Record<string, unknown>[]>`select status, used_session_id, used_line_id from vouchers where code = ${code}`)[0]!;
+const audits = (f: World, action: string) => sql<{ entity_id: string; after: Record<string, unknown> }[]>`select entity_id, after from audit_log where org_id = ${f.orgId} and action = ${action} order by recorded_at, id`;
+const receiptOf = async (sessionId: string) =>
+  (await sql<{ subtotal: string; voucher_discount: string; loyalty_discount: string; total: string; device_total: string }[]>`
+    select subtotal::text, voucher_discount::text, loyalty_discount::text, total::text, device_total::text from pos_sales_receipts where table_session_id = ${sessionId}`)[0]!;
+const snapshot = async (f: World) =>
+  JSON.stringify([await sql`select code, status, used_session_id from vouchers where org_id = ${f.orgId} order by code`, await sql`select count(*) from table_session_lines where org_id = ${f.orgId}`, await sql`select count(*) from audit_log where org_id = ${f.orgId} and action like 'voucher.%'`]);
+
+/** Pays an already open table with the server's own figure, as the tablet would. */
+async function pay(s: S, sessionId: string, o: { offline?: boolean; minutesAgo?: number; device?: { total: string }; pay?: boolean } = {}) {
+  const b = await bill(s, sessionId);
+  const p = b.pricing;
+  const at = new Date(Date.now() - (o.minutesAgo ?? 0) * 60_000);
+  const receiptId = uuid();
+  await asOrg(s.f.orgId, (tx) =>
+    completeSale(tx, s.f.counter, {
+      storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId, receiptId, terminalNo: 1, terminalSeq: Math.floor(Math.random() * 1_000_000) + 1, issuedAtDevice: iso(at), offline: o.offline === true,
+      device: { subtotal: p.subtotal, discountTotal: p.discountTotal, total: o.device?.total ?? p.total, lines: p.lines.map((l) => ({ lineId: l.lineId, gross: l.gross, discountTotal: l.discountTotal, net: l.net })) },
+      payments: o.pay === false ? [] : [{ tenderId: s.f.cash, amount: p.amountDue, toCheck: false }],
+      seniors: [],
+    }, RATES));
+  return receiptId;
+}
+
+describe('T-801 a percent or peso voucher on the bill', () => {
+  it('using it changes no line: the voucher is used with no line and the bill prices it; the till reads label and tail [kills: a free line, no amount]', async () => {
+    const s = await stocked();
+    const { code } = await percent(s, '10');
+    const { sessionId } = await table(s);
+    const got = await use(s, sessionId, code);
+    expect(got).toMatchObject({ gives: 'percent', lineId: null, lineName: 'Voucher: 10% off' });
+    expect(await voucher(code)).toMatchObject({ status: 'used', used_session_id: sessionId, used_line_id: null });
+    const b = await bill(s, sessionId);
+    expect([b.pricing.voucherDiscount, b.pricing.total, b.lines.length]).toEqual(['50.00', '450.00', 1]);
+    expect(b.voucher).toMatchObject({ label: 'Voucher: 10% off', codeTail: code.slice(-4), kind: 'percent' });
+    const everything = JSON.stringify(await sql`select before, after from audit_log where org_id = ${s.f.orgId}`);
+    expect(everything.includes(code)).toBe(false);
+  });
+
+  it('check answers what it gives and its terms, writes nothing and never logs the code', async () => {
+    const s = await stocked();
+    const { code } = await percent(s, '15', { maxOff: '300', minBill: '100', terms: 'Until {last day}.\nMinimum bill: {minimum}.' });
+    const { sessionId } = await table(s);
+    const before = await snapshot(s.f);
+    const got = await check(s, sessionId, code);
+    expect(got).toMatchObject({ gives: 'percent', words: '15% off, up to ₱300' });
+    expect(got.terms).toMatch(/^Until .+\.\nMinimum bill: ₱100\.00\.$/);
+    expect(await snapshot(s.f)).toBe(before);
+    expect(JSON.stringify(await sql`select before, after from audit_log where org_id = ${s.f.orgId}`).includes(code)).toBe(false);
+  });
+
+  it('refusals say why and change nothing: below the minimum, senior bill, a second voucher, a bad or used code', async () => {
+    const s = await stocked();
+    const min = await fixed(s, '50', { minBill: '600' });
+    const { sessionId, lineId } = await table(s);
+    const before = await snapshot(s.f);
+    expect(await sentenceOf(use(s, sessionId, min.code))).toBe('This voucher needs a bill of at least ₱600.00. This bill is ₱500.00.');
+    expect(await sentenceOf(check(s, sessionId, min.code))).toMatch(/at least ₱600.00/);
+    expect(await snapshot(s.f)).toBe(before);
+
+    const a = await fixed(s, '50');
+    const b = await percent(s, '10');
+    await senior(s, lineId);
+    expect(await sentenceOf(use(s, sessionId, a.code))).toBe("A voucher can't be used on a senior or PWD bill.");
+
+    const other = await table(s);
+    await use(s, other.sessionId, a.code);
+    expect(await sentenceOf(use(s, other.sessionId, b.code))).toBe('This bill already has a voucher. Remove it first.');
+    expect(await voucher(b.code)).toMatchObject({ status: 'active' });
+    expect(await sentenceOf(senior(s, other.lineId))).toBe("This bill has a voucher on it, and a voucher can't be used with a senior or PWD discount. Remove the voucher first.");
+    expect(await sentenceOf(use(s, (await table(s)).sessionId, a.code))).toMatch(/already used/);
+  });
+
+  it('two cashiers, one code; two vouchers, one bill; a senior discount and a voucher at once: one wins each time [kills: no lock]', async () => {
+    const s = await stocked();
+    const a = await fixed(s, '50');
+    const t1 = await table(s);
+    const t2 = await table(s);
+    const same = await Promise.allSettled([use(s, t1.sessionId, a.code), use(s, t2.sessionId, a.code)]);
+    expect(same.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+
+    const t3 = await table(s);
+    const [b, c] = [await fixed(s, '50'), await fixed(s, '60')];
+    const two = await Promise.allSettled([use(s, t3.sessionId, b.code), use(s, t3.sessionId, c.code)]);
+    expect(two.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const [n] = await sql<{ n: number }[]>`select count(*)::int n from vouchers where used_session_id = ${t3.sessionId}`;
+    expect(n!.n).toBe(1);
+
+    const t4 = await table(s);
+    const d = await fixed(s, '50');
+    const mixed = await Promise.allSettled([use(s, t4.sessionId, d.code), senior(s, t4.lineId)]);
+    expect(mixed.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  });
+
+  it('CAPABILITY: without record_sale, Check, Use and Remove are refused', async () => {
+    const s = await stocked();
+    const { code } = await fixed(s, '50');
+    const { sessionId } = await table(s);
+    for (const p of [() => check(s, sessionId, code, s.f.kitchen), () => use(s, sessionId, code, s.f.kitchen), () => remove(s, sessionId, s.f.kitchen)]) {
+      await expect(p()).rejects.toBeInstanceOf(AuthorizationError);
+    }
+    expect(await voucher(code)).toMatchObject({ status: 'active' });
+  });
+
+  it('Remove and an unpaid void give it back; Remove on a paid bill is refused and it stays used', async () => {
+    const s = await stocked();
+    const { code } = await fixed(s, '50');
+    const one = await table(s);
+    await use(s, one.sessionId, code);
+    expect(await remove(s, one.sessionId)).toEqual({ wrote: true });
+    expect(await voucher(code)).toMatchObject({ status: 'active', used_session_id: null });
+    expect((await audits(s.f, 'voucher.freed'))[0]!.after).toMatchObject({ why: 'removed' });
+    expect(await remove(s, one.sessionId)).toEqual({ wrote: false });
+
+    await use(s, one.sessionId, code);
+    await asOrg(s.f.orgId, (tx) => voidUnpaidSession(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId: one.sessionId, reason: 'Guest left early', voidedAtDevice: iso(new Date()), offline: true }));
+    expect(await voucher(code)).toMatchObject({ status: 'active' });
+
+    const two = await table(s);
+    await use(s, two.sessionId, code);
+    await pay(s, two.sessionId);
+    expect(await sentenceOf(remove(s, two.sessionId))).toMatch(/paid/);
+    expect(await voucher(code)).toMatchObject({ status: 'used', used_session_id: two.sessionId });
+  });
+});
+
+describe('T-801 paying a bill with a money voucher', () => {
+  it('the receipt carries the voucher and its identity holds; a tablet without the voucher is recorded at the server price and audited', async () => {
+    const s = await stocked();
+    const { code } = await percent(s, '10');
+    const { sessionId } = await table(s);
+    await use(s, sessionId, code);
+    await pay(s, sessionId, { device: { total: '500.00' } });
+    expect(await receiptOf(sessionId)).toEqual({ subtotal: '500.00', voucher_discount: '50.00', loyalty_discount: '0.00', total: '450.00', device_total: '500.00' });
+    expect((await audits(s.f, 'pos.sale_recompute_mismatch'))[0]!.after).toMatchObject({ total: '450.00', voucherDiscount: '50.00' });
+  });
+
+  it('a voucher covering the whole bill closes it with no payment and no change', async () => {
+    const s = await stocked();
+    const { code } = await fixed(s, '900');
+    const { sessionId } = await table(s);
+    await use(s, sessionId, code);
+    await pay(s, sessionId, { pay: false });
+    expect(await receiptOf(sessionId)).toMatchObject({ voucher_discount: '500.00', total: '0.00' });
+  });
+
+  it('below the minimum: paying is refused and nothing changes; a sale that sat in the offline queue is recorded and the voucher given back', async () => {
+    const s = await stocked();
+    const { code } = await fixed(s, '50', { minBill: '400' });
+    const { sessionId, lineId } = await table(s);
+    await use(s, sessionId, code);
+    await asOrg(s.f.orgId, (tx) => cancelLine(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, lineId, reason: 'Guest changed their mind' }));
+    await asOrg(s.f.orgId, (tx) => addLines(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, sessionId, lines: [{ lineId: uuid(), menuItemId: s.f.menu.pork.itemId, variantId: s.f.menu.pork.variantId, qty: 1, addedAtDevice: iso(new Date()) }] }));
+    const b = await bill(s, sessionId);
+    expect([b.pricing.voucherDiscount, b.pricing.voucherBelowMinimum]).toEqual(['0.00', true]);
+    expect(await sentenceOf(pay(s, sessionId))).toBe('This bill is below the ₱400.00 minimum for its voucher. Add to the bill or remove the voucher.');
+    expect(await voucher(code)).toMatchObject({ status: 'used' });
+    await pay(s, sessionId, { offline: true, minutesAgo: 10 });
+    expect(await receiptOf(sessionId)).toMatchObject({ voucher_discount: '0.00', total: '250.00' });
+    expect(await voucher(code)).toMatchObject({ status: 'active', used_session_id: null });
+    expect((await audits(s.f, 'voucher.freed')).at(-1)!.after).toMatchObject({ why: 'below_minimum' });
+  });
+});
+
+describe('T-801 free items', () => {
+  const two = (s: S) => issueOne(s, { gives: 'items', items: [{ menuItemId: s.f.menu.pork.itemId, qty: 2 }, { menuItemId: s.f.menu.cola.itemId, qty: 1 }] });
+
+  it('one 0.00 line per item with its quantity; one sold out refuses the whole voucher and names it', async () => {
+    const s = await stocked();
+    const { code } = await two(s);
+    const { sessionId } = await table(s);
+    await asOrg(s.f.orgId, (tx) => markSoldOut(tx, s.f.counter, { storeId: s.f.storeId, menuItemId: s.f.menu.cola.itemId }));
+    const before = await snapshot(s.f);
+    expect(await sentenceOf(use(s, sessionId, code))).toMatch(/Cola.*sold out/);
+    expect(await snapshot(s.f)).toBe(before);
+    await sql`delete from menu_sold_out where org_id = ${s.f.orgId}`;
+    const got = await use(s, sessionId, code);
+    expect(got.lineIds).toHaveLength(2);
+    const lines = await sql<{ qty: number; unit_price: string }[]>`select qty, unit_price::text from table_session_lines where session_id = ${sessionId} and voucher_id is not null order by qty`;
+    expect(lines).toEqual([{ qty: 1, unit_price: '0.00' }, { qty: 2, unit_price: '0.00' }]);
+  });
+
+  it('removing one line keeps it used (the pointer moves); removing the last gives it back', async () => {
+    const s = await stocked();
+    const { code } = await two(s);
+    const { sessionId } = await table(s);
+    const got = await use(s, sessionId, code);
+    const cancel = (lineId: string) => asOrg(s.f.orgId, (tx) => cancelLine(tx, s.f.counter, { storeId: s.f.storeId, pairingId: s.f.pairingId, lineId, reason: 'Guest changed their mind' }));
+    await cancel(got.lineIds[0]!);
+    expect(await voucher(code)).toMatchObject({ status: 'used', used_line_id: got.lineIds[1] });
+    await cancel(got.lineIds[1]!);
+    expect(await voucher(code)).toMatchObject({ status: 'active', used_line_id: null });
+  });
+
+  it('the cost of the free items goes to 6650 in one entry per voucher', async () => {
+    const s = await stocked();
+    const { code } = await two(s);
+    await sell(s.f, {
+      at: new Date(), items: [{ item: s.f.menu.pork, qty: 1 }], pay: [{ tenderId: s.f.cash, amount: '250.00' }],
+      afterLines: async (sessionId) => {
+        await use(s, sessionId, code);
+      },
+    });
+    const rows = await sql<{ n: number; debit: string }[]>`
+      select count(distinct je.id)::int n, sum(jl.debit)::text debit from journal_entries je join journal_lines jl on jl.entry_id = je.id join accounts a on a.id = jl.account_id
+       where je.org_id = ${s.f.orgId} and je.source_type = 'pos_voucher_usage' and a.code = '6650'`;
+    expect(rows[0]).toEqual({ n: 1, debit: '60.00' });
+  });
+});
+
+describe('T-801 issue and terms', () => {
+  it('a wrong shape or an unknown fill-in is refused in words and issues nothing', async () => {
+    const s = await stocked();
+    const bad: (Partial<Issue> & Pick<Issue, 'gives'>)[] = [
+      { gives: 'percent', value: '0' }, { gives: 'percent', value: '100.01' }, { gives: 'percent', value: '10.123' }, { gives: 'fixed', value: '0' }, { gives: 'fixed', value: '50', maxOff: '10' },
+      { gives: 'items', items: [] }, { gives: 'items', items: [{ menuItemId: s.f.menu.pork.itemId, qty: 11 }] },
+      { gives: 'items', items: [{ menuItemId: s.f.menu.pork.itemId, qty: 1 }, { menuItemId: s.f.menu.pork.itemId, qty: 1 }] },
+      { gives: 'items', items: [{ menuItemId: s.f.menu.pork.itemId, qty: 1 }], minBill: '10' }, { gives: 'fixed', value: '50', terms: 'Use at {store}.' }, { gives: 'fixed', value: '50', terms: 'x'.repeat(2001) },
+    ];
+    for (const o of bad) await expect(issueOne(s, o)).rejects.toHaveProperty('userMessage');
+    expect(await sentenceOf(issueOne(s, { gives: 'fixed', value: '50', terms: 'Use at {store}.' }))).toMatch(/\{store\}/);
+    const [n] = await sql<{ n: number }[]>`select count(*)::int n from voucher_batches where org_id = ${s.f.orgId}`;
+    expect(n!.n).toBe(0);
+  });
+});

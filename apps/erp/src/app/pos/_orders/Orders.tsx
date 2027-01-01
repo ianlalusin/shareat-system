@@ -173,6 +173,19 @@ export function Orders() {
     return () => clearInterval(t);
   }, []);
 
+  // T-801: after a voucher is used the table is read before the window closes, so Pay never opens on the old bill. A failed read keeps the last body, as the poll's does.
+  const readTable = async (id: string) => {
+    if (!storeId) return;
+    try {
+      const res = await fetch(`/api/pos/session/${id}?storeId=${encodeURIComponent(storeId)}`, { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const body = (await res.json()) as SessionBody;
+      setBodies((b) => ({ ...b, [id]: body }));
+    } catch (err) {
+      console.error('[pos orders] could not read table', id, err);
+    }
+  };
+
   // A table that left the open list takes its last-seen lines with it.
   useEffect(() => {
     const open = new Set(standKey.split(','));
@@ -475,7 +488,9 @@ export function Orders() {
             try {
               const r = await redeemVoucherAction({ storeId: storeId ?? '', sessionId: voucher.sessionId, code });
               if (isNavigating(r)) return null;
-              return r.ok ? null : r.error;
+              if (!r.ok) return r.error;
+              await readTable(voucher.sessionId);
+              return null;
             } catch (err) {
               return actionFailureSentence(err, pos.online);
             }
