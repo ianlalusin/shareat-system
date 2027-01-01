@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AiProviderError, errorFromStatus, triesNextProvider } from '../src/errors';
+import { AiProviderError } from '../src/errors';
 import { anthropicAdapter, googleAdapter, openaiAdapter } from '../src/adapters';
 import type { HttpClient, HttpRequest } from '../src/http';
 import { costMicroPesos } from '../src/pricing';
@@ -85,10 +85,10 @@ describe('T-640 Google adapter', () => {
 
   it('puts the key in a header and NEVER the URL, maps roles, and counts thinking tokens as output [kills: a key in the URL, a model that bills thinking for free]', async () => {
     const f = fake(200, reply);
-    const r = await googleAdapter.chat({ ...REQ, model: 'gemini-2.5-flash' }, KEY, f.http);
+    const r = await googleAdapter.chat({ ...REQ, model: 'gemini-helium' }, KEY, f.http);
     expect(r).toEqual({ text: 'Five.', toolCalls: [{ id: 'call_1', name: 'add', args: { a: 2 } }], tokensIn: 22, tokensOut: 65 });
     const sent = f.seen[0]!;
-    expect(sent.url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
+    expect(sent.url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent');
     expect(sent.url).not.toContain('key=');
     expect(sent.url).not.toContain(KEY);
     expect(sent.headers['x-goog-api-key']).toBe(KEY);
@@ -96,7 +96,7 @@ describe('T-640 Google adapter', () => {
     const body = JSON.parse(sent.body);
     expect(body.systemInstruction).toEqual({ parts: [{ text: 'Be brief.' }] });
     expect(body.contents.map((c: { role: string }) => c.role)).toEqual(['user', 'model', 'user']);
-    expect(body.generationConfig).toEqual({ maxOutputTokens: 100 });
+    expect(body.generationConfig).toEqual({ maxOutputTokens: 1124, thinkingConfig: { thinkingLevel: 'low' } });
     expect(body.tools[0].functionDeclarations[0]).toMatchObject({ name: 'add' });
   });
 });
@@ -131,12 +131,6 @@ describe('T-640 failures, for all three', () => {
       };
       await expect(a.chat(REQ, KEY, http)).rejects.toMatchObject({ kind: 'timeout' });
     }
-  });
-
-  it('every kind except a bad request moves on to the next model [kills: a walk that stops on a timeout, or retries a request that can never work]', () => {
-    for (const k of ['timeout', 'network', 'rate_limit', 'server', 'auth', 'bad_response'] as const) expect(triesNextProvider(k), k).toBe(true);
-    expect(triesNextProvider('bad_request')).toBe(false);
-    expect(errorFromStatus(429).kind).toBe('rate_limit');
   });
 });
 

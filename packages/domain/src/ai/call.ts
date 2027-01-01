@@ -18,7 +18,6 @@ import {
   costMicroPesos,
   errorCode,
   fetchHttpClient,
-  triesNextProvider,
   type AiProvider,
   type AiProviderError,
   type ChatMessage,
@@ -158,7 +157,7 @@ export async function callAi(run: TxRunner, actor: Actor, given: AiCallInput, de
   const planned = await run((tx) => plan(tx, actor, input, deps, g.request, g.sha256, groupRef));
   const http = deps.http ?? fetchHttpClient;
   const kinds: string[] = [];
-  let stop: AiProviderError | null = null;
+  let onlyRefused = true;
 
   for (const m of planned.models) {
     const t0 = performance.now();
@@ -207,13 +206,11 @@ export async function callAi(run: TxRunner, actor: Actor, given: AiCallInput, de
     }
     if (failure) {
       kinds.push(`${m.provider}:${failure.kind}`);
-      if (!triesNextProvider(failure.kind)) {
-        stop = failure;
-        break;
-      }
+      // every kind moves on to the next model: an account with no credit, or a retired model name, is a refusal by THIS provider only
+      if (failure.kind !== 'bad_request' && failure.kind !== 'auth') onlyRefused = false;
     }
   }
 
-  if (stop) throw refuse(`ai hub: ${kinds.join(', ')}`, 'The AI service did not accept this request. Please tell whoever looks after the system.');
+  if (onlyRefused) throw refuse(`ai hub: every model refused (${kinds.join(', ')})`, 'No AI service accepted the question. The AI account may be out of credit, or its key no longer works. A super admin can press Test in Settings > AI hub.');
   throw refuse(`ai hub: every model failed (${kinds.join(', ')})`, 'The AI service is not answering right now. Try again in a moment.');
 }

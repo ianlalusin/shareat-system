@@ -83,6 +83,13 @@ describe('T-641 tool turns, per provider', () => {
     expect((await googleAdapter.chat(REQ, KEY, without.http)).toolCalls[0]).toEqual({ id: 'call_0', name: 'costDrivers', args: {} });
   });
 
+  it('Google: calls made by another provider\'s model carry Google\'s stand-in signature, on the first call only [kills: a fallback to Gemini in the middle of a question that is refused with a 400]', async () => {
+    const f = fake({ candidates: [{ content: { parts: [{ text: 'Rent.' }] } }] });
+    await googleAdapter.chat({ ...REQ, messages: [TURNS[0]!, { role: 'assistant', content: '', toolCalls: [CALL, { ...CALL, id: 'call_b' }] }, TURNS[2]!] }, KEY, f.http);
+    const parts = JSON.parse(f.seen[0]!.body).contents[1].parts as { thoughtSignature?: string }[];
+    expect(parts.map((x) => x.thoughtSignature)).toEqual(['skip_thought_signature_validator', undefined]);
+  });
+
   it('a plain text conversation is sent exactly as before [kills: a change that touched the no-tool path]', async () => {
     const f = fake({ content: [{ type: 'text', text: 'hi' }] });
     await anthropicAdapter.chat({ model: 'm', messages: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }], maxOutputTokens: 5 }, KEY, f.http);

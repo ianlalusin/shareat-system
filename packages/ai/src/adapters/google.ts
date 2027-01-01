@@ -1,12 +1,16 @@
 /**
  * T-640 - Google Gemini `generateContent` over plain HTTPS (no SDK). The key goes in the `x-goog-api-key` header, NEVER in the URL
- * (a URL ends up in logs and proxies). Gemini 2.5 models bill their "thinking" tokens as output, so those are counted in `tokensOut`.
+ * (a URL ends up in logs and proxies). Gemini models bill their "thinking" tokens as output, so those are counted in `tokensOut`.
  */
 import type { AiAdapter, ChatMessage, ChatResult, ToolCall } from '../types';
 import { argsOf, asArray, asCount, asObject, asString, okJson } from './parse';
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 const DEFAULT_TIMEOUT_MS = 30_000;
+/** Gemini 4 always thinks, and its thinking eats into the output limit: without extra room a short answer comes back empty. shortcut: the cap's reservation does not count this room, the logged cost does. */
+const THINKING_ROOM = 1024;
+/** Google's own stand-in for a tool call that another provider's model made: Gemini 4 refuses (400) a step whose first call has no signature. */
+const FOREIGN_SIGNATURE = 'skip_thought_signature_validator';
 
 /** A model turn with calls carries functionCall parts (and the thought signature when Gemini sent one); our answers go back as functionResponse parts, matched by function name, in a user turn. */
 function wire(m: ChatMessage): { role: 'user' | 'model'; parts: unknown[] } {
@@ -14,7 +18,10 @@ function wire(m: ChatMessage): { role: 'user' | 'model'; parts: unknown[] } {
   if (m.role === 'assistant' && m.toolCalls && m.toolCalls.length > 0) {
     return {
       role: 'model',
-      parts: [...(m.content ? [{ text: m.content }] : []), ...m.toolCalls.map((c) => ({ functionCall: { name: c.name, args: c.args }, ...(c.thoughtSignature ? { thoughtSignature: c.thoughtSignature } : {}) }))],
+      parts: [...(m.content ? [{ text: m.content }] : []), ...m.toolCalls.map((c, i) => {
+        const thoughtSignature = c.thoughtSignature ?? (i === 0 ? FOREIGN_SIGNATURE : undefined);
+        return { functionCall: { name: c.name, args: c.args }, ...(thoughtSignature ? { thoughtSignature } : {}) };
+      })],
     };
   }
   return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] };
@@ -27,7 +34,7 @@ export const googleAdapter: AiAdapter = {
       ...(req.system ? { systemInstruction: { parts: [{ text: req.system }] } } : {}),
       contents: req.messages.map(wire),
       ...(req.tools && req.tools.length > 0 ? { tools: [{ functionDeclarations: req.tools.map((t) => ({ name: t.name, description: t.description, parameters: t.parameters })) }] } : {}),
-      generationConfig: { maxOutputTokens: req.maxOutputTokens },
+      generationConfig: { maxOutputTokens: req.maxOutputTokens + THINKING_ROOM, thinkingConfig: { thinkingLevel: 'low' } },
     };
     const res = await http({
       url: `${BASE}${encodeURIComponent(req.model)}:generateContent`,
