@@ -388,63 +388,66 @@ export default async function SalesDayDetailPage({
         </section>
       )}
 
-      {isFeedDay && day.status !== 'voided' && can.verify && storeLink && (
-        <form action={recheckPosDayAction} className="flex items-center text-sm">
-          {hiddenIds}
-          <SubmitButton variant="secondary" icon={null} title="Check POS again" aria-label="Check POS again">Check POS</SubmitButton>
-          <SignalTip kind="note" label="Check POS">
-            <span className="block">Asks POS what it says about this day now, and stores the answer.</span>
-            <span className="block">Nothing is posted by checking.</span>
-          </SignalTip>
-        </form>
-      )}
-
       {/* T-724 (was T-551): a day dated after the store's last day on v1 cannot be re-imported; say so instead of offering it. */}
       {unverified && can.edit && isFeedDay && feedStopped && v1LastDay && (
         <p className="text-sm text-neutral-600 dark:text-neutral-400">{v1LastDaySentence(v1LastDay)}</p>
       )}
 
-      {unverified && can.edit && isFeedDay && !feedStopped && (
-        <form action={reimportSalesDayAction} className="flex items-center text-sm">
-          {hiddenIds}
-          <SubmitButton variant="secondary" icon={null} title="Re-import from POS" aria-label="Re-import from POS">Re-import</SubmitButton>
-          <SignalTip kind="note" label="Re-import">
-            <span className="block">Brings in whatever POS says now.</span>
-            <span className="block">Platform sales you entered stay as they are.</span>
-          </SignalTip>
-        </form>
-      )}
+      {/* The day's quick actions share one row (Ian, 1 Jan 2027); empty when none applies. */}
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+        {isFeedDay && day.status !== 'voided' && can.verify && storeLink && (
+          <form action={recheckPosDayAction} className="flex items-center text-sm">
+            {hiddenIds}
+            <SubmitButton variant="secondary" icon={null} title="Check POS again" aria-label="Check POS again">Check POS</SubmitButton>
+            <SignalTip kind="note" label="Check POS">
+              <span className="block">Asks POS what it says about this day now, and stores the answer.</span>
+              <span className="block">Nothing is posted by checking.</span>
+            </SignalTip>
+          </form>
+        )}
 
-      {unverified && can.edit && !isFeedDay && !isPosReceiptsDay && !storeLink && (
-        <div>
-          <a
-            href={`/sales-days/${day.id}/edit?${carry.toString()}`}
-            className="inline-flex min-h-11 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"
+        {unverified && can.edit && isFeedDay && !feedStopped && (
+          <form action={reimportSalesDayAction} className="flex items-center text-sm">
+            {hiddenIds}
+            <SubmitButton variant="secondary" icon={null} title="Re-import from POS" aria-label="Re-import from POS">Re-import</SubmitButton>
+            <SignalTip kind="note" label="Re-import">
+              <span className="block">Brings in whatever POS says now.</span>
+              <span className="block">Platform sales you entered stay as they are.</span>
+            </SignalTip>
+          </form>
+        )}
+
+        {unverified && can.edit && !isFeedDay && !isPosReceiptsDay && !storeLink && (
+          <div>
+            <a
+              href={`/sales-days/${day.id}/edit?${carry.toString()}`}
+              className="inline-flex min-h-11 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"
+            >
+              Edit this day
+            </a>
+          </div>
+        )}
+
+        {unverified && can.edit && (
+          <EditableRecord
+            action={editSalesDayAction}
+            label="note"
+            editText="Edit note"
+            hidden={{ storeId: sp.store ?? '', salesDayId: day.id, noteOnly: '1' }}
+            typed={typedFor(sp, SALES_DAY_NOTE_EDIT, day.id, actor.personId)}
+            rules={SALES_DAY_EDIT_RULES}
           >
-            Edit this day
-          </a>
-        </div>
-      )}
-
-      {unverified && can.edit && (
-        <EditableRecord
-          action={editSalesDayAction}
-          label="note"
-          editText="Edit note"
-          hidden={{ storeId: sp.store ?? '', salesDayId: day.id, noteOnly: '1' }}
-          typed={typedFor(sp, SALES_DAY_NOTE_EDIT, day.id, actor.personId)}
-          rules={SALES_DAY_EDIT_RULES}
-        >
-          <FormGrid>
-            <Field label="Note" rule={SALES_DAY_EDIT_RULES.note}>
-              <Textarea {...nativeAttrs(SALES_DAY_EDIT_RULES.note)} defaultValue={day.note ?? ''} rows={2} className="w-full" />
-            </Field>
-          </FormGrid>
-        </EditableRecord>
-      )}
+            <FormGrid>
+              <Field label="Note" rule={SALES_DAY_EDIT_RULES.note}>
+                <Textarea {...nativeAttrs(SALES_DAY_EDIT_RULES.note)} defaultValue={day.note ?? ''} rows={2} className="w-full" />
+              </Field>
+            </FormGrid>
+          </EditableRecord>
+        )}
+      </div>
 
       {platformChannels.length > 0 && (
-        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
+        <section className={`${hasPlatformRows ? 'flex flex-wrap items-center gap-2' : 'space-y-4'} rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800`}>
           <h2 className="font-medium">
             Platform sales
             <SignalTip kind="note" label="Platform sales">
@@ -519,15 +522,17 @@ export default async function SalesDayDetailPage({
       )}
 
       {unverified && !isPosReceiptsDay && can.void && (
-        <CheckedForm rules={SALES_DAY_VOID_RULES} action={voidSalesDayAction} className="space-y-4 rounded-lg border border-danger p-4 text-sm">
+        <CheckedForm rules={SALES_DAY_VOID_RULES} action={voidSalesDayAction} className="flex flex-wrap items-center gap-4 rounded-lg border border-danger p-4 text-sm">
           {hiddenIds}
-          <h2 className="font-medium text-danger">Withdraw this unverified day</h2>
-          <p className="text-neutral-600 dark:text-neutral-400">
-            Nothing was posted for this day, so <strong>nothing is reversed</strong> — it is simply
-            taken off the books. Anything else attached to it (recorded wastage, a
-            counted handover) has to be undone first. A reason is required. A manager can enter this
-            date again afterwards.
-          </p>
+          <div className="min-w-[16rem] flex-1 space-y-2">
+            <h2 className="font-medium text-danger">Withdraw this unverified day</h2>
+            <p className="text-neutral-600 dark:text-neutral-400">
+              Nothing was posted for this day, so <strong>nothing is reversed</strong> — it is simply
+              taken off the books. Anything else attached to it (recorded wastage, a
+              counted handover) has to be undone first. A reason is required. A manager can enter this
+              date again afterwards.
+            </p>
+          </div>
           <div className="flex flex-wrap gap-2">
             <ConfirmDestructive
               tier="confirm"
@@ -541,13 +546,15 @@ export default async function SalesDayDetailPage({
       )}
 
       {day.status === 'verified' && !isPosReceiptsDay && can.void && (
-        <CheckedForm rules={SALES_DAY_VOID_RULES} action={voidSalesDayAction} className="space-y-4 rounded-lg border border-danger p-4 text-sm">
+        <CheckedForm rules={SALES_DAY_VOID_RULES} action={voidSalesDayAction} className="flex flex-wrap items-center gap-4 rounded-lg border border-danger p-4 text-sm">
           {hiddenIds}
-          <h2 className="font-medium text-danger">Void (reverses the posting)</h2>
-          <p className="text-neutral-600 dark:text-neutral-400">
-            A verified day is voided by <strong>reversing</strong> its entry — the original stays
-            visible and both sides remain in the ledger. A reason is required.
-          </p>
+          <div className="min-w-[16rem] flex-1 space-y-2">
+            <h2 className="font-medium text-danger">Void (reverses the posting)</h2>
+            <p className="text-neutral-600 dark:text-neutral-400">
+              A verified day is voided by <strong>reversing</strong> its entry — the original stays
+              visible and both sides remain in the ledger. A reason is required.
+            </p>
+          </div>
           <div className="flex flex-wrap gap-2">
             <ConfirmDestructive
               tier="admin-pin"
@@ -563,7 +570,7 @@ export default async function SalesDayDetailPage({
       {/* busiest-first: exempt (Ian 10 Dec: action at the bottom so the day is read before posting) */}
       <section className="grid gap-4 md:grid-cols-2">
         {day.status === 'open' && can.edit && (
-          <form action={submitSalesDayAction} className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
+          <form action={submitSalesDayAction} className="flex flex-wrap items-center gap-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
             {hiddenIds}
             <DraftMark personId={actor.personId} storeId={day.storeId} businessDate={day.businessDate} />
             <h2 className="font-medium">
@@ -588,9 +595,9 @@ export default async function SalesDayDetailPage({
         )}
 
         {day.status === 'submitted' && can.verify && !can.ownBlocked && (
-          <form action={verifySalesDayAction} className="flex flex-col justify-between gap-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
+          <form action={verifySalesDayAction} className="flex flex-wrap items-center gap-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
             {hiddenIds}
-            <div>
+            <div className="min-w-[16rem] flex-1">
               <h2 className="font-medium">Verify &amp; post</h2>
               <p className="mt-1 text-neutral-600 dark:text-neutral-400">
                 <strong>This is what counts the revenue.</strong> The entry is dated{' '}
@@ -598,10 +605,10 @@ export default async function SalesDayDetailPage({
               </p>
             </div>
             {closedMonth && (
-              <>
+              <div className="w-full">
                 <input type="hidden" name="salesDayDate" value={day.businessDate} />
                 <ClosedMonthOverride closedMonths={[closedMonth]} dateFieldName="salesDayDate" initialDate={day.businessDate} />
-              </>
+              </div>
             )}
             <SubmitButton variant="primary">
               Verify &amp; post
