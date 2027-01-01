@@ -46,7 +46,8 @@ afterAll(async () => {
 
 // A quantity no id, date or price would contain by accident.
 const RECORDED = '8765.432';
-const SECRET = /8765|8,765/;
+// The number standing alone: the clock and random ids in made-up names can hold the same four digits.
+const SECRET = /(?<![0-9a-f])8,?765(?![0-9a-f-])/;
 
 let f: T785;
 let counter: { orgId: string; personId: string };
@@ -109,7 +110,7 @@ describe('the counting person', () => {
       expect(html.length, name).toBeGreaterThan(200);
       // the one unit counted into the kitchen leaves 8764.432 waiting
       expect(html, name).not.toMatch(SECRET);
-      expect(html, name).not.toMatch(/8764|8,764/);
+      expect(html, name).not.toMatch(/(?<![0-9a-f])8,?764(?![0-9a-f-])/);
     }
   });
 
