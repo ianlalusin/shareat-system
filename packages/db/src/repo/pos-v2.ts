@@ -808,6 +808,8 @@ export interface ReceiptListRow {
   chargeTotal: string;
   /** T-734: the loyalty rewards taken off the bill after the line discounts (total = subtotal - discountTotal - loyaltyDiscount). */
   loyaltyDiscount: string;
+  /** T-801: the money voucher taken off the bill. */
+  voucherDiscount: string;
   offline: boolean;
   mode: 'dine_in' | 'take_out';
   /** The stand number, or null for take-out. */
@@ -839,6 +841,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
       total: posSalesReceipts.total,
       chargeTotal: posSalesReceipts.chargeTotal,
       loyaltyDiscount: posSalesReceipts.loyaltyDiscount,
+      voucherDiscount: posSalesReceipts.voucherDiscount,
       offline: posSalesReceipts.offline,
       mode: tableSessions.mode,
       standNumber: posStands.number,
@@ -874,6 +877,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
       posSalesReceipts.total,
       posSalesReceipts.chargeTotal,
       posSalesReceipts.loyaltyDiscount,
+      posSalesReceipts.voucherDiscount,
       posSalesReceipts.offline,
       tableSessions.mode,
       posStands.number,
@@ -1407,6 +1411,8 @@ export interface NewDayClose {
   grossTotal: Money;
   /** T-734: the loyalty rewards the Z's receipts took off. */
   loyaltyDiscount: Money;
+  /** T-801: the money vouchers the Z's receipts took off. */
+  voucherDiscount: Money;
   closedBy: string;
   approvedBy: string;
 }

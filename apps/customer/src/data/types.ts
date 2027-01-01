@@ -117,6 +117,8 @@ export interface Bill {
   discountTotal?: Money;
   /** T-734: loyalty rewards taken off the table's bill after the discounts (already inside the total). */
   loyalty?: { name: string; amount: Money }[];
+  /** T-801: the voucher taken off the table's bill after the discounts (already inside the total). */
+  voucher?: { label: string; amount: Money };
   charges?: { name: string; qty: number; amount: Money }[];
   chargeTotal?: Money;
   vatAmount?: Money;

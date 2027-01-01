@@ -82,6 +82,7 @@ export function formatReceipt(view: ReceiptView, layout: PrintLayout): string[] 
   out.push(rule(cols));
   out.push(...justify('SUBTOTAL', printAmount(view.subtotal), cols));
   if (!isZeroAmount(view.discountTotal)) out.push(...justify('DISCOUNTS', `-${printAmount(view.discountTotal)}`, cols));
+  if (view.voucher && !isZeroAmount(view.voucher.amount)) out.push(...justify(view.voucher.label, `-${printAmount(view.voucher.amount)}`, cols));
   // T-734: a loyalty reward is a bill-level discount after the line discounts: one line each, in the order they were applied.
   for (const r of view.loyalty?.rewards ?? []) out.push(...justify(`LOYALTY: ${r.name}`, `-${printAmount(r.amount)}`, cols));
   out.push(...justify('TOTAL', printAmount(view.total), cols));

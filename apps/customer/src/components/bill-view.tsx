@@ -63,6 +63,12 @@ export function BillView({ side = false }: { side?: boolean }) {
               <span className="tabular-nums">{peso(b.discountTotal)}</span>
             </div>
           ) : null}
+          {b.voucher ? (
+            <div className="mt-2 flex justify-between text-sm">
+              <span>{b.voucher.label}</span>
+              <span className="tabular-nums">{`-${peso(b.voucher.amount)}`}</span>
+            </div>
+          ) : null}
           {(b.loyalty ?? []).map((l, n) => (
             <div key={`${l.name}-${n}`} className="mt-2 flex justify-between text-sm">
               <span>{`Loyalty reward: ${l.name}`}</span>

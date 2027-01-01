@@ -64,6 +64,8 @@ export interface ProjectedBill {
   loyalty?: { redemptionId: string; name: string; kind: 'fixed' | 'percent'; value: string }[];
   /** T-734: the linked card, for the points the till prints on its own receipt (earned on the amount due; balance after = balance - the points the rewards spend + earned). Absent = no card. */
   loyaltyCard?: { name: string; maskedPhone: string; balance: number; pesosPerPoint: number; earning: boolean; spends: number };
+  /** T-801: the money voucher on the bill (server rows only; using it is online only), as the pricing function takes it plus the words to print. */
+  voucher?: NonNullable<SessionBody['voucher']>;
   /** A sentence when the bill cannot be priced yet (a price or a preset this tablet does not hold). Pay stays off. */
   problem: string | null;
   /** Pending bundle lines with extra heads whose server line id (`extraHeadsId`) the caller has not supplied yet: compute them (async) and call again. */
@@ -201,7 +203,7 @@ export function projectBill(i: { extraIds?: Readonly<Record<string, string>>; se
   const card = i.body?.loyalty?.card;
   const pts = i.body?.loyalty?.points;
   const loyaltyCard = card && pts ? { name: card.name, maskedPhone: card.maskedPhone, balance: pts.balance, pesosPerPoint: pts.pesosPerPoint, earning: pts.earning, spends: (i.body?.loyalty?.rewards ?? []).reduce((a, r) => a + r.pointsCost, 0) } : undefined;
-  return { lines, charges, ...(loyalty.length > 0 ? { loyalty } : {}), ...(loyaltyCard ? { loyaltyCard } : {}), problem, needsExtraFor };
+  return { lines, charges, ...(i.body?.voucher ? { voucher: i.body.voucher } : {}), ...(loyalty.length > 0 ? { loyalty } : {}), ...(loyaltyCard ? { loyaltyCard } : {}), problem, needsExtraFor };
 }
 
 /** T-734: the bill's loyalty rewards as the one pricing function takes them. */

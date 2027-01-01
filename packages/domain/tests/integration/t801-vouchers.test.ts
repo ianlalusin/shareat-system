@@ -13,12 +13,15 @@ if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
 if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDbUrl(url)} - the database name must contain "_test".`);
 
 import { AuthorizationError } from '@shareat/auth';
-import { RefusalError } from '@shareat/db';
+import { RefusalError, withDinerPrincipal } from '@shareat/db';
 import { toBusinessDate } from '@shareat/core/datetime';
 import {
-  addLineDiscount, cancelLine, checkVoucher, getSessionBill, issueVoucherBatch, markSoldOut, openStand, addLines, completeSale, redeemVoucher, removeVoucher, voidUnpaidSession,
+  addLineDiscount, cancelLine, checkVoucher, getSessionBill, issueVoucherBatch, markSoldOut, openStand, addLines, completeSale, recordRefund, redeemVoucher, removeVoucher, voidUnpaidSession,
 } from '../../src';
-import { actorOf, asOrg, closeAll, iso, RATES, sell, sql, uuid, world, type World } from './_fixtures/t531-day-close';
+import { issueDinerJoinCode, joinTableByCode, loadDinerBill } from '../../src/diner';
+import { receiptPaperOf, xReading } from '../../src/pos';
+import { verifySalesDay } from '../../src';
+import { actorOf, asOrg, close, closeAll, D1, iso, journalLines, manila, pinOf, RATES, salesDaysOf, sell, sql, uuid, world, type World } from './_fixtures/t531-day-close';
 
 afterAll(closeAll);
 
@@ -302,5 +305,65 @@ describe('T-801 issue and terms', () => {
     expect(await sentenceOf(issueOne(s, { gives: 'fixed', value: '50', terms: 'Use at {store}.' }))).toMatch(/\{store\}/);
     const [n] = await sql<{ n: number }[]>`select count(*)::int n from voucher_batches where org_id = ${s.f.orgId}`;
     expect(n!.n).toBe(0);
+  });
+});
+
+describe('T-801 a whole day with a percent voucher', () => {
+  it('sale, X, Z, sales day, journal (Dr 4920, balanced), reprint, a partial then the full refund, the frozen figure [kills: 4910 or 4900; a refund of 1,000.00; a Z without the figure]', async () => {
+    const s = await stocked();
+    await sql`update pos_stores set live_from = ${D1} where store_id = ${s.f.storeId}`;
+    const { code } = await percent(s, '10', { expiresAt: inDays(60) });
+    const at = manila(D1, '12:00');
+    const sale = await sell(s.f, {
+      at, items: [{ item: s.f.menu.pork, qty: 4 }], pay: [{ tenderId: s.f.cash, amount: '900.00' }], expectTotal: '900.00',
+      afterLines: async (sessionId) => {
+        await use(s, sessionId, code);
+      },
+    });
+    const paper = await asOrg(s.f.orgId, (tx) => receiptPaperOf(tx, s.f.counter, { storeId: s.f.storeId, receiptId: sale.receiptId }, RATES));
+    expect(paper.voucher).toEqual({ label: 'Voucher: 10% off', amount: '100.00' });
+    expect(paper.vat).not.toBeNull();
+
+    const x = await asOrg(s.f.orgId, (tx) => xReading(tx, s.f.counter, { storeId: s.f.storeId, terminalId: s.f.terminalId }, { ...RATES, now: () => manila(D1, '13:00') }));
+    expect([x.voucherDiscount, x.loyaltyDiscount, x.discountTotal, x.grossTotal]).toEqual(['100.00', '0.00', '0.00', '900.00']);
+
+    await close(s.f, manila(D1, '22:30'), await pinOf(s.f, s.f.managerId));
+    const [day] = await salesDaysOf(s.f);
+    const [row] = await sql<{ voucher_discount: string; loyalty_discount: string; other_discount: string; z: string }[]>`
+      select d.voucher_discount::text, d.loyalty_discount::text, d.other_discount::text, c.voucher_discount::text z from sales_days d join pos_day_closes c on c.id = d.pos_day_close_id where d.id = ${day!.id}`;
+    expect(row).toEqual({ voucher_discount: '100.00', loyalty_discount: '0.00', other_discount: '0.00', z: '100.00' });
+    await expect(sql`update sales_days set voucher_discount = 0 where id = ${day!.id}`).rejects.toThrow(/POS/);
+    const res = await asOrg(s.f.orgId, (tx) => verifySalesDay(tx, s.f.manager, day!.id));
+    expect((await journalLines(res.journalEntryId)).map((l) => [l.code, l.debit, l.credit])).toEqual([
+      ['1110', '900.00', '0.00'],
+      ['4150', '0.00', '1000.00'],
+      ['4920', '100.00', '0.00'],
+    ]);
+
+    const [line] = await sql<{ id: string }[]>`select id from pos_sales_receipt_lines where receipt_id = ${sale.receiptId}`;
+    const [payment] = await sql<{ id: string }[]>`select id from pos_sales_receipt_payments where receipt_id = ${sale.receiptId}`;
+    const refund = (qty: number, amount: string) =>
+      asOrg(s.f.orgId, (tx) => recordRefund(tx, s.f.manager, { storeId: s.f.storeId, pairingId: s.f.pairingId, requestId: uuid(), receiptId: sale.receiptId, lines: [{ receiptLineId: line!.id, qty }], payments: [{ paymentId: payment!.id, amount }], reason: 'Customer returned it' }));
+    expect((await refund(1, '225.00')).total).toBe('225.00');
+    expect((await refund(3, '675.00')).total).toBe('675.00');
+    expect(await voucher(code)).toMatchObject({ status: 'used', used_session_id: sale.sessionId });
+  });
+
+  it('the diner sees the same figure as the till, with the voucher on its own line and never the code', async () => {
+    const s = await stocked();
+    await sql`insert into business_rule_values (org_id, key, value, effective_from, reason) values (${s.f.orgId}, 'customer.app_enabled', '1', '2000-01-01', 'test')`;
+    await sql`update pos_stores set diner_app_enabled = true where org_id = ${s.f.orgId} and store_id = ${s.f.storeId}`;
+    const { code } = await percent(s, '10', { maxOff: '33' });
+    const { sessionId } = await table(s);
+    const issued = await asOrg(s.f.orgId, (tx) => issueDinerJoinCode(tx, s.f.counter, { storeId: s.f.storeId, sessionId, pairingId: null }, { secret: 'x'.repeat(40), baseUrl: 'https://diner.example.test' }));
+    const seat = await withDinerPrincipal(s.f.orgId, (tx) => joinTableByCode(tx, { orgId: s.f.orgId, deviceHash: 'phone-a', ipHash: 'ip' }, issued.code));
+    const phone = () => withDinerPrincipal(s.f.orgId, (tx) => loadDinerBill(tx, { orgId: s.f.orgId, sessionId, participantId: seat.participantId, version: seat.version }));
+    expect((await phone()).voucher).toBeNull();
+    await use(s, sessionId, code);
+    const got = await phone();
+    const till = await bill(s, sessionId);
+    expect(got.voucher).toEqual({ label: 'Voucher: 10% off', amount: '33.00' });
+    expect([got.total, got.amountDue]).toEqual([till.pricing.total, till.pricing.amountDue]);
+    expect(JSON.stringify(got).includes(code)).toBe(false);
   });
 });

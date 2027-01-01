@@ -89,6 +89,8 @@ export interface SessionBody {
   charges?: ServerCharge[];
   /** T-734: loyalty on the table. An older body has none. */
   loyalty?: ServerLoyalty;
+  /** T-801: the percent or peso voucher on the bill. Only a bill that has one carries it. */
+  voucher?: { label: string; codeTail: string; kind: 'percent' | 'fixed'; value: string; maxOff?: string | null; minBill?: string | null };
   /** T-778: only a website order's table has it. */
   online?: OnlinePayment;
 }

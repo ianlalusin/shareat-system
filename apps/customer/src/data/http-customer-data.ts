@@ -93,6 +93,8 @@ export interface WireBill {
   discountTotal: string;
   /** T-734: loyalty rewards on the table; an older server sends none. */
   loyalty?: { name: string; amount: string }[];
+  /** T-801: the percent or peso voucher on the table; an older server sends none. */
+  voucher?: { label: string; amount: string } | null;
   total: string;
   vatAmount: string;
   chargeTotal: string;
@@ -105,6 +107,7 @@ export function billFromWire(w: WireBill): Bill {
     subtotal: money(w.total),
     isEstimate: true,
     discountTotal: money(w.discountTotal),
+    ...(w.voucher ? { voucher: { label: w.voucher.label, amount: money(w.voucher.amount) } } : {}),
     ...(w.loyalty && w.loyalty.length > 0 ? { loyalty: w.loyalty.map((l) => ({ name: l.name, amount: money(l.amount) })) } : {}),
     charges: w.charges.map((c) => ({ name: c.name, qty: c.qty, amount: money(c.amount) })),
     chargeTotal: money(w.chargeTotal),

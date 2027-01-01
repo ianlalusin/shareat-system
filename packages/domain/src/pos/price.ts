@@ -29,7 +29,7 @@
  * T-776 percent charges (docs/tasks/776-percent-charges.md): a percent of `total` (after every discount and reward), half-up to the centavo. Every percent uses that one base,
  * so charges never compound and their order does not matter.
  */
-import { allocate, fromCentavos, money, toCentavos, type Money } from '@shareat/core/money';
+import { allocate, formatMoney, fromCentavos, money, toCentavos, type Money } from '@shareat/core/money';
 
 export interface PriceDiscountInput {
   readonly discountId: string;
@@ -175,6 +175,9 @@ export function givesWords(v: VoucherGivesWords): string {
   if (v.gives === 'fixed') return `${pesoWords(v.value)} off`;
   return `${trimPercent(v.value)}% off${v.maxOff ? `, up to ${pesoWords(v.maxOff)}` : ''}`;
 }
+
+/** Why Pay is off and why the server refuses, in the same words. */
+export const payBelowMinimumSentence = (minBill: string): string => `This bill is below the ${formatMoney(money(minBill))} minimum for its voucher. Add to the bill or remove the voucher.`;
 
 /** The bill's line for a money voucher: "Voucher: 10% off". The amount prints beside it. */
 export const voucherLabel = (v: Pick<PriceVoucherInput, 'kind' | 'value' | 'maxOff'>): string => `Voucher: ${givesWords({ gives: v.kind, value: v.value })}`;

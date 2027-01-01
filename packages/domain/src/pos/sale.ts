@@ -8,7 +8,7 @@
  */
 import { toBusinessDate } from '@shareat/core/datetime';
 import { readReceiptLookupDays } from '../business-rules/pos-rules';
-import { add, compare, decimal, formatMoney, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
+import { add, compare, decimal, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
 import { authorize, can, type Actor } from '@shareat/auth';
 import { advisoryLocksRepo, dinerServiceRepo, loyaltyRepo, posChangeRequestRepo, posV1Repo, posV2Repo, siteRepo, statutoryDiscountsRepo, type Tx } from '@shareat/db';
 import { refuse, gone } from '../shared/refusal';
@@ -264,7 +264,7 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   const voucher = await moneyVoucherOfBill(tx, actor.orgId, sessionId); // T-801
   const { priced, rules } = await priceFromDb(tx, actor, storeId, lines, charges, deps, issuedAt, loyalty, voucher?.price); // the day is the sale's own (its device time), not the replay's
   // T-801: as with the heads lock, a sale that really sat in the offline queue is recorded; the voucher took 0.00 and is given back below.
-  if (priced.voucherBelowMinimum && !reallyQueued) throw refuse('pos: below the voucher minimum', VOUCHER_SENTENCES.PAY_BELOW_MINIMUM(formatMoney(money(voucher!.price.minBill!))));
+  if (priced.voucherBelowMinimum && !reallyQueued) throw refuse('pos: below the voucher minimum', VOUCHER_SENTENCES.PAY_BELOW_MINIMUM(voucher!.price.minBill!));
   const dev = input.device;
   const devLines = new Map((dev?.lines ?? []).map((l) => [l.lineId, l]));
   const matches =
@@ -738,7 +738,7 @@ async function receiptsView(tx: Tx, actor: Actor, storeId: string, rows: Awaited
         refundedTotal: String(fromCentavos(refunds.filter((x) => x.parentReceiptId === r.receiptId).reduce((a, x) => a + toCentavos(money(x.total)), 0n))),
         /** The items, with how many can still be refunded and what each extra unit gives back (`amounts[q-1]` for q units), worked out here, never by the tablet. */
         lines: ((mineLines) => {
-          const paid = effectiveNets(mineLines, r.loyaltyDiscount); // T-734: after the bill-level reward
+          const paid = effectiveNets(mineLines, r.loyaltyDiscount, r.voucherDiscount); // T-734/T-801: after the voucher and the reward
           return mineLines.map((l) => {
             const done = refundLines.filter((x) => x.receiptLineId === l.id);
             const doneQty = done.reduce((a, x) => a + x.qty, 0);
