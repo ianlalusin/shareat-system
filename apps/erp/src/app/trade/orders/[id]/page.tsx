@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { packQuantityText } from '@shareat/domain/pack';
 import { notFound } from 'next/navigation';
 import { SHORTAGE_REASONS } from '@shareat/db/schema';
 import { add, compare, money, ZERO } from '@shareat/core/money';
@@ -246,9 +247,9 @@ export default async function TradeOrderPage({
                       <span className="ml-2 font-mono text-xs text-neutral-500">{l.itemCode}</span>
                     </td>
                     <td className="px-4 py-2 text-right tabular-nums">
-                      {l.quantity} {l.unit}
+                      {l.packSize ? packQuantityText(l.quantity, l.packSize, l.packUnit!, l.unit) : `${l.quantity} ${l.unit}`}
                     </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(l.rate)}</td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">{l.packRate ? `${peso(l.packRate)} per ${l.packUnit}` : peso(l.rate)}</td>
                     <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(l.lineTotal)}</td>
                     {isInternal && (
                       <td className="px-4 py-2 text-right font-mono tabular-nums text-neutral-500">

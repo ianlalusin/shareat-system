@@ -406,7 +406,7 @@ export async function addLines(tx: Tx, actor: Actor, input: { storeId: string; p
   const billed = billedHeads(session.headsCashier, session.headsServer);
   const covered = written.filter((l) => l.kind === 'package').reduce((a, l) => a + (l.bundleHeads ?? l.qty), 0);
   const raised = covered > 0 && covered < billed;
-  if (raised) await followHeads(tx, actor, { storeId: input.storeId, pairingId }, session, covered, billed, at, true);
+  if (raised) await followHeads(tx, actor, { storeId: input.storeId, pairingId }, session, covered, billed, at, { keepLines: true });
   await audit(tx, actor, 'pos.lines_added', { storeId: input.storeId, entityId: sessionId, pairingId, at, after: { lines: lineAudit(written), ...(raised ? { guestsRaisedTo: billed } : {}) } });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
   return { wrote: true };
@@ -416,6 +416,15 @@ export async function addLines(tx: Tx, actor: Actor, input: { storeId: string; p
 // R5 heads - and the package line that follows them
 // ---------------------------------------------------------------------------------------------------------------------
 const PACKAGE_SERVED = 'The package was already served. Void the table or keep the guest count.';
+const DISCOUNT_COVERS_TOO_MANY = 'A discount covers more guests than would be left. Remove it first.';
+
+/** T-800: asks for the manager's approval of a lower guest count after serving and answers who approved. Only approving a server's request passes it; every other caller keeps the refusal. */
+export type ApproveLower = () => Promise<string>;
+/** What such a lowering did, for the audit row. */
+interface Lowered {
+  approvedBy: string;
+  takenOff: { lineId: string; qty: number }[];
+}
 
 /**
  * T-527b: lines are ordered by (addedAtDevice, addedAt, id) in the database and (addedAtDevice, id) on the tablet. A re-made head line keeps the replaced line's
@@ -427,20 +436,23 @@ function sameSpotId(old: string): string | undefined {
 
 /**
  * The billed heads changed from `before` to `after`. The package line(s) follow (rulings 1 and 2): nothing served - the queued package lines are
- * cancelled (their discounts removed with them) and re-made at the new heads at the SAME prices; a served package line stays and an INCREASE
- * adds a new package line for the difference; a DECREASE is refused while any package line is served. `keepLines` adds the difference as for a served package.
+ * cancelled (their discounts removed with them) and re-made at the new heads at the SAME prices. Once any of the package is served (T-800) the lines stay and nothing goes to the kitchen:
+ * units still waiting are marked served; an INCREASE never needs a manager and writes an already-served line for what the lines do not cover yet (nothing inside a bundle); a DECREASE below what
+ * the lines cover needs `approveLower` (refused without it) and takes units no discount
+ * covers off the bill, newest line first. A bundle line is never touched: only its extra heads come off. `keepLines` adds the difference without re-making.
  */
-async function followHeads(tx: Tx, actor: Actor, ctx: { storeId: string; pairingId: string | null }, session: SessionRow, before: number, after: number, at: Date, keepLines = false): Promise<void> {
-  if (before === after) return;
+async function followHeads(tx: Tx, actor: Actor, ctx: { storeId: string; pairingId: string | null }, session: SessionRow, before: number, after: number, at: Date, o: { keepLines?: boolean; approveLower?: ApproveLower } = {}): Promise<Lowered | null> {
+  if (before === after) return null;
   const live = await loadLiveLines(tx, actor.orgId, ctx.storeId, session.id);
   const pkg = live.filter((l) => l.kind === 'package');
-  if (pkg.length === 0) return;
+  if (pkg.length === 0) return null;
   if (new Set(pkg.map((l) => l.menuItemVariantId)).size > 1) {
     throw refuse('pos: several packages', 'This table has more than one package. Void the table or keep the guest count.');
   }
   const covered = pkg.reduce((a, l) => a + (l.bundleHeads ?? l.qty), 0);
   const served = pkg.some((l) => l.kitchenStatus === 'served' || l.servedQty > 0);
-  if (served && after < covered) throw refuse('pos: package served, heads decreased', PACKAGE_SERVED);
+  const lower = served && after < covered && after < before;
+  if (lower && !o.approveLower) throw refuse('pos: package served, heads decreased', PACKAGE_SERVED);
   // Audit F2: seniors and PWDs on the package are guests at the table: never more of them than the new heads.
   const statutoryOnPackage = pkg.flatMap((l) => l.discounts).filter((d) => d.kind === 'senior' || d.kind === 'pwd').reduce((a, d) => a + d.qty, 0);
   if (after < before && statutoryOnPackage > after) {
@@ -491,7 +503,8 @@ async function followHeads(tx: Tx, actor: Actor, ctx: { storeId: string; pairing
   });
   const fresh: posV2Repo.NewSessionLine[] = [];
   let cancelled: string[] = [];
-  if (!served && !keepLines) {
+  let lowered: Lowered | null = null;
+  if (!served && !o.keepLines) {
     // Re-make: a per-head line is replaced whole; a bundle line stays (its price covers N heads) and only the extra-head line follows.
     cancelled = pkg.filter((l) => l.id !== bundle?.id).map((l) => l.id);
     if (bundle) {
@@ -501,13 +514,38 @@ async function followHeads(tx: Tx, actor: Actor, ctx: { storeId: string; pairing
       fresh.push(mk(perHead!, after, money(perHead!.unitPrice), perHead!.name, sameSpotId(perHead!.id), perHead!));
     }
   } else {
-    const diff = after - covered; // > 0 here (a decrease was refused above)
-    if (diff > 0) fresh.push(bundle ? extraLine(bundle, diff) : mk(perHead!, diff, money(perHead!.unitPrice), perHead!.name));
+    const takes: { lineId: string; qty: number; charged: number }[] = [];
+    let by = actor.personId;
+    if (lower) {
+      const droppable = pkg.filter((l) => l.id !== bundle?.id).reverse(); // newest first
+      let left = bundle ? Math.min(covered - after, droppable.reduce((a, l) => a + l.qty, 0)) : covered - after;
+      for (const l of droppable) {
+        const take = Math.min(left, l.qty - l.discounts.reduce((a, d) => a + d.qty, 0));
+        if (take <= 0) continue;
+        takes.push({ lineId: l.id, qty: take, charged: l.qty });
+        left -= take;
+      }
+      if (left > 0) throw refuse('pos: discount covers more guests than would be left', DISCOUNT_COVERS_TOO_MANY);
+      by = await o.approveLower!();
+      lowered = { approvedBy: by, takenOff: takes.map(({ lineId, qty }) => ({ lineId, qty })) };
+    }
+    if (served) {
+      for (const line of await posV2Repo.listQueuedLinesOfSession(tx, actor.orgId, ctx.storeId, session.id, { forUpdate: true })) {
+        if (line.kind === 'package' && toServe(line) > 0) await writeServe(tx, actor, { storeId: ctx.storeId, pairingId: ctx.pairingId, line, at, qty: toServe(line), via: 'count_change', by });
+      }
+    }
+    if (!(await posV2Repo.takeOffLines(tx, actor.orgId, ctx.storeId, takes))) throw refuse('pos: package line changed while taking off', 'This table changed. Try again.');
+    const diff = after - covered;
+    if (diff > 0) {
+      const extra = bundle ? extraLine(bundle, diff) : mk(perHead!, diff, money(perHead!.unitPrice), perHead!.name);
+      fresh.push(served ? { ...extra, servedBy: by } : extra);
+    }
   }
   const toRemove = live.filter((l) => cancelled.includes(l.id)).flatMap((l) => l.discounts.map((d) => d.id));
   await posV2Repo.removeLineDiscounts(tx, actor.orgId, ctx.storeId, toRemove, actor.personId, at);
   await posV2Repo.markLinesCancelled(tx, actor.orgId, ctx.storeId, cancelled);
   await posV2Repo.insertLines(tx, fresh);
+  return lowered;
 }
 
 async function changeHeads(
@@ -517,6 +555,7 @@ async function changeHeads(
   pairingId: string | null,
   change: { headsCashier?: number; headsServer?: number; headsConfirmedAt?: Date; headsConfirmedBy?: string },
   extraAfter: Record<string, unknown> = {},
+  approveLower?: ApproveLower,
 ): Promise<{ wrote: boolean }> {
   const sessionId = uuidInput(input.sessionId, 'The table id');
   const session = await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
@@ -525,12 +564,12 @@ async function changeHeads(
   if (next.headsCashier === session.headsCashier && next.headsServer === session.headsServer) return { wrote: false };
   const after = billedHeads(next.headsCashier, next.headsServer);
   const at = new Date();
-  await followHeads(tx, actor, { storeId: input.storeId, pairingId }, session, before, after, at);
+  const lowered = await followHeads(tx, actor, { storeId: input.storeId, pairingId }, session, before, after, at, approveLower ? { approveLower } : {});
   await posV2Repo.setSessionHeads(tx, actor.orgId, input.storeId, sessionId, change);
   await audit(tx, actor, 'pos.heads_changed', {
     storeId: input.storeId, entityId: sessionId, pairingId, at,
     before: { headsCashier: session.headsCashier, headsServer: session.headsServer, billed: before },
-    after: { headsCashier: next.headsCashier, headsServer: next.headsServer, billed: after, ...extraAfter },
+    after: { headsCashier: next.headsCashier, headsServer: next.headsServer, billed: after, ...extraAfter, ...lowered },
   });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
   return { wrote: true };
@@ -561,15 +600,16 @@ export async function confirmHeads(tx: Tx, actor: Actor, input: { storeId: strin
  * `record_sale` (the right that approves v1's change requests) and a reason of 8+ characters. It sets BOTH counts to the new number, so the billed heads (the higher count) may go UP or DOWN. Lowering
  * follows the same package rules as any heads change (`followHeads`): refused once the package is served below what it covers, and never fewer heads than senior/PWD discounts. Audited as
  * `pos.heads_changed` with before, after, the reason and who. A table nobody has counted is refused: use the manager unlock. The same number again is a no-op.
+ * T-800: only with `approveLower` may the count go below what a served package charges.
  */
-export async function correctHeads(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; sessionId: string; heads: number; reason: string }): Promise<{ wrote: boolean }> {
+export async function correctHeads(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; sessionId: string; heads: number; reason: string }, o: { approveLower?: ApproveLower } = {}): Promise<{ wrote: boolean }> {
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
   const heads = wholeNumber(input.heads, { what: 'The number of guests', min: 1, max: await headsMax(tx, actor.orgId) });
   const { reason } = assertFieldRules(POS_HEADS_CORRECTION_RULES, { reason: input.reason });
   const session = await lockOpenSession(tx, actor.orgId, input.storeId, uuidInput(input.sessionId, 'The table id'));
   if (session.headsServer === null) throw refuse('correctHeads: not counted yet', 'No server has counted this table yet. Use the manager unlock, or wait for the count.');
-  return changeHeads(tx, actor, input, pairingId, { headsCashier: heads, headsServer: heads }, { correction: true, reason, correctedBy: actor.personId });
+  return changeHeads(tx, actor, input, pairingId, { headsCashier: heads, headsServer: heads }, { correction: true, reason, correctedBy: actor.personId }, o.approveLower);
 }
 
 /**
@@ -702,13 +742,25 @@ const toServe = (l: { qty: number; servedQty: number; cancelledQty: number }): n
 /**
  * T-524 R5 + T-668: serve `qty` of a line (default: everything still to serve). Over-serving is refused in plain words; a line with nothing left to serve answers
  * `wrote: false` (a double tap, a replay). The line is served for good once served + cancelled reaches its qty.
+ * T-800: a dine-in package is one group's one order: `qty` is ignored and every package line of that table and variant is served whole.
  */
 export async function serveLine(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; lineId: string; servedAtDevice: string | Date; qty?: number }): Promise<{ wrote: boolean }> {
   await authorize(tx, actor, 'serve_pos_ticket', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
   const at = deviceTime(input.servedAtDevice, 'The serving time');
-  const line = await posV2Repo.getLine(tx, actor.orgId, input.storeId, uuidInput(input.lineId, 'The line id'));
+  let line = await posV2Repo.getLine(tx, actor.orgId, input.storeId, uuidInput(input.lineId, 'The line id'));
   if (!line) throw gone('pos: line not found', 'line');
+  const session = line.kind === 'package' ? await posV2Repo.lockSession(tx, actor.orgId, input.storeId, line.sessionId) : undefined;
+  // Read again: a swap may have cancelled the line while this waited for the table.
+  if (session) line = (await posV2Repo.getLine(tx, actor.orgId, input.storeId, line.id))!;
+  if (session?.mode === 'dine_in') {
+    const variant = line.menuItemVariantId;
+    const waiting = (await posV2Repo.listQueuedLinesOfSession(tx, actor.orgId, input.storeId, line.sessionId, { forUpdate: true })).filter((l) => l.kind === 'package' && l.menuItemVariantId === variant && toServe(l) > 0);
+    // A count change may have re-made the line under a kitchen screen that has not polled yet: what now waits is served.
+    if (waiting.length === 0 && line.kitchenStatus === 'cancelled') throw refuse('pos: line cancelled', 'That line was cancelled.');
+    for (const l of waiting) await writeServe(tx, actor, { storeId: input.storeId, pairingId, line: l, at, qty: toServe(l) });
+    return { wrote: waiting.length > 0 };
+  }
   if (line.kitchenStatus === 'cancelled') throw refuse('pos: line cancelled', 'That line was cancelled.');
   const left = toServe(line);
   if (left <= 0) return { wrote: false };
@@ -720,11 +772,12 @@ export async function serveLine(tx: Tx, actor: Actor, input: { storeId: string; 
 
 /**
  * T-524 R5 + T-671 S4: the ONE place a serve is written - the conditional update, the `pos.line_served` audit, the state bump. The kitchen's tap (`serveLine`) and the payment that
- * clears the table's leftover tickets (`serveLeftoverLines`) both go through here, so the two leave the same trail. `via: 'payment'` is the only difference in the audit body.
+ * clears the table's leftover tickets (`serveLeftoverLines`) both go through here, so the two leave the same trail. `via` is the only difference in the audit body, and marks a serve the
+ * kitchen did not make (`paid_cleared_qty`). T-800: `count_change` marks what still waited when the guests of a served package changed; its caller bumps the state once.
  */
-async function writeServe(tx: Tx, actor: Actor, o: { storeId: string; pairingId: string | null; line: Awaited<ReturnType<typeof posV2Repo.getLine>> & object; at: Date; qty: number; via?: 'payment' }): Promise<boolean> {
+async function writeServe(tx: Tx, actor: Actor, o: { storeId: string; pairingId: string | null; line: Awaited<ReturnType<typeof posV2Repo.getLine>> & object; at: Date; qty: number; via?: 'payment' | 'count_change'; by?: string }): Promise<boolean> {
   const { line, qty, at } = o;
-  if (!(await posV2Repo.markLineServed(tx, actor.orgId, o.storeId, line.id, actor.personId, at, qty, { byPayment: o.via === 'payment' }))) {
+  if (!(await posV2Repo.markLineServed(tx, actor.orgId, o.storeId, line.id, o.by ?? actor.personId, at, qty, { byPayment: o.via !== undefined }))) {
     // A payment never fails because the kitchen got there first: that line is already served, nothing is left to clear.
     if (o.via === 'payment') return false;
     // Another tap took the last of it between the read and the write.
@@ -736,7 +789,7 @@ async function writeServe(tx: Tx, actor: Actor, o: { storeId: string; pairingId:
     after: { status: line.servedQty + qty + line.cancelledQty === line.qty ? 'served' : 'queued', name: line.name, qty, servedQty: line.servedQty + qty, ...(o.via ? { via: o.via } : {}) },
   });
   // A payment is ONE write to the polling counter (completeSale bumps it once), however many tickets it clears.
-  if (o.via !== 'payment') await posV2Repo.bumpStateVersion(tx, actor.orgId, o.storeId);
+  if (!o.via) await posV2Repo.bumpStateVersion(tx, actor.orgId, o.storeId);
   return true;
 }
 

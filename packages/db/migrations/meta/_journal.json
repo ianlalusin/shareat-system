@@ -2290,6 +2290,20 @@
       "when": 1818214307084,
       "tag": "0372_t797_kept_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 373,
+      "version": "7",
+      "when": 1818300707084,
+      "tag": "0373_t800_taken_off_qty",
+      "breakpoints": true
+    },
+    {
+      "idx": 374,
+      "version": "7",
+      "when": 1818387107084,
+      "tag": "0374_t795_order_line_pack",
+      "breakpoints": true
     }
   ]
 }

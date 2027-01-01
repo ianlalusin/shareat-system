@@ -113,6 +113,7 @@ const ROWS: Record<string, Row> = {
   'items.rejectItemRequest.note': req('Say why, so the requester knows what to do instead.'),
   'items.renameItem.name': req('Give the item a name people will recognise.'),
   'items.renameItem.code': req('Give the item a code.'),
+  'items.setItemPack.packSize': { ok: '6', bad: [['abc', 'The pack size must be a number of 0.001 or more.'], ['0', 'The pack size must be a number of 0.001 or more.']] }, // T-795
   'items.changeItemUnit.baseUnit': req('Choose the unit this item is measured in: pcs, kg, g, ltr, ml or roll.'),
   // T-638: three figures apply only `when` the pricing rule names them, so each row hands over the rule that switches it on.
   'items.setItemPricing.pricingMode': req('Choose how the price to stores is worked out.'),

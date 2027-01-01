@@ -6,8 +6,9 @@
  *
  * All three figure boxes stay in the form (a refused save puts the typing back by name); only the chosen way's is shown, and the action reads only that one.
  */
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { PRICE_SET_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import type { Pack } from '@shareat/domain/pack';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, useFormValues, useLookupCheck } from '@/components/forms';
 import { DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
@@ -19,6 +20,9 @@ export interface RateItemOption {
   name: string;
   code: string;
   baseUnit: string;
+  pack: Pack | null;
+  /** The item's row on this list is priced per pack today, so the form opens that way. */
+  perPack?: boolean;
 }
 
 type Mode = 'fixed' | 'fixed_markup' | 'percent_markup';
@@ -30,8 +34,8 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
   return (
     <CheckedForm rules={PRICE_SET_RULES} action={setPriceAction} className="space-y-4">
       <input type="hidden" name="priceListId" value={listId} />
-      <LiveMode>
-        {(mode) => (
+      <LiveMode items={items}>
+        {(mode, item, unit, setUnit) => (
           <FormGrid>
             <Field label="Item" width="long" hint="From the item master. Item not listed? Add it under Items first." rule={PRICE_SET_RULES.itemId}>
               <Select {...nativeAttrs(PRICE_SET_RULES.itemId)} defaultValue="" className="w-full">
@@ -40,7 +44,7 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
                 </option>
                 {items.map((it) => (
                   <option key={it.id} value={it.id}>
-                    {it.name} ({it.code}) — priced per {it.baseUnit}
+                    {it.name} ({it.code}) — priced per {it.perPack && it.pack ? it.pack.unit : it.baseUnit}
                   </option>
                 ))}
               </Select>
@@ -61,9 +65,18 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
             <Field hidden={mode !== 'percent_markup'} label="Percent over the cost (%)" width="short" rule={PRICE_SET_RULES.markupPercent}>
               <Input {...nativeAttrs(PRICE_SET_RULES.markupPercent)} inputMode="decimal" className="w-full" />
             </Field>
-            <Field label="Unit" width="short" hint="Optional.">
-              <Input name="unit" placeholder="kg" className="w-full" />
-            </Field>
+            {/* T-795: the unit is sent as a value, never blank: `upsertPriceListItem` keeps the old one when given none. */}
+            {item?.pack && (
+              <Field label="Price is" width="short">
+                <Select name="unit" value={unit} onChange={(e) => setUnit(e.target.value)} className="w-full">
+                  <option value={item.baseUnit}>Per {item.baseUnit}</option>
+                  <option value={item.pack.unit}>
+                    Per {item.pack.unit} ({item.pack.size} {item.baseUnit})
+                  </option>
+                </Select>
+              </Field>
+            )}
+            {item && !item.pack && <input type="hidden" name="unit" value={item.baseUnit} />}
           </FormGrid>
         )}
       </LiveMode>
@@ -77,19 +90,23 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
 }
 
 /** Hooks need to sit INSIDE the form: watches it, hands the chosen way to the controls, then draws the live line. */
-function LiveMode({ children }: { children: (mode: Mode) => ReactNode }) {
+function LiveMode({ items, children }: { items: RateItemOption[]; children: (mode: Mode, item: RateItemOption | undefined, unit: string, setUnit: (unit: string) => void) => ReactNode }) {
   const values = useFormValues(NAMES);
   const mode = (values?.pricingMode || 'fixed') as Mode;
   const itemId = values?.itemId ?? '';
+  const item = items.find((i) => i.id === itemId);
+  // The preview and the save must judge the same unit, so it is held here and not read back from a box that appears after the item is picked.
+  const [chosen, setChosen] = useState<{ itemId: string; unit: string } | null>(null);
+  const unit = chosen?.itemId === itemId ? chosen.unit : item?.perPack && item.pack ? item.pack.unit : (item?.baseUnit ?? '');
   const inputs = useMemo(
-    () => (values && itemId && mode !== 'fixed' ? { itemId, pricingMode: mode, markupAmount: values.markupAmount ?? '', markupPercent: values.markupPercent ?? '' } : null),
-    [values, itemId, mode],
+    () => (values && itemId && mode !== 'fixed' ? { itemId, pricingMode: mode, markupAmount: values.markupAmount ?? '', markupPercent: values.markupPercent ?? '', unit } : null),
+    [values, itemId, mode, unit],
   );
   const preview = useLookupCheck(previewListRateAction, inputs);
 
   return (
     <div className="space-y-4">
-      {children(mode)}
+      {children(mode, item, unit, (next) => setChosen({ itemId, unit: next }))}
       {mode !== 'fixed' && (
         <p aria-live="polite" className="text-sm text-neutral-700 dark:text-neutral-300">
           {!itemId
@@ -99,7 +116,7 @@ function LiveMode({ children }: { children: (mode: Mode) => ReactNode }) {
               : preview.cost === null
                 ? 'No delivery yet: this item has no price until its first delivery.'
                 : preview.price !== null
-                  ? `Delivery cost ${peso(preview.cost)}, price ${peso(preview.price)}`
+                  ? `Delivery cost ${peso(preview.cost)}, price ${peso(preview.price)}${preview.packPrice && item?.pack ? `, ${peso(preview.packPrice)} per ${item.pack.unit} (${item.pack.size} ${item.baseUnit})` : ''}`
                   : `Delivery cost ${peso(preview.cost)}. Type the figure to see the price.`}
         </p>
       )}

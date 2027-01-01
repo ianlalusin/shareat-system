@@ -29,7 +29,13 @@ export interface KitchenTicket {
   isSide?: boolean;
   /** T-775: the counts and note, on the table's first ticket only (an older body has none). */
   seating?: { counts: SeatingCount[]; note: string | null } | null;
+  /** T-800: on a dine-in package line only: the billed guests, and the key of the table's one order of that package. */
+  guests?: number;
+  groupKey?: string;
 }
+/** T-800: what one row of the board is (and what the sound remembers): a table's package order, else the line. */
+export const rowKeyOf = (t: Pick<KitchenTicket, 'lineId' | 'groupKey'>): string => t.groupKey ?? t.lineId;
+const packageNameOf = (name: string): string => name.replace(/( - extra head| \(extra head\))$/, '').replace(/ \(up to \d+\)$/, '');
 /** The words the kitchen reads for a table's counts and note, one line each. */
 export const seatingLines = (s: { counts?: readonly SeatingCount[] | null; note?: string | null } | null | undefined): string[] => [seatingCountsText(s?.counts), s?.note ?? ''].filter((x) => x !== '');
 export interface KitchenCardLine {
@@ -41,6 +47,8 @@ export interface KitchenCardLine {
   stationId: string | null;
   /** T-670: false for a refill, whose name already reads "Pork - Bulgogi" (a meat) or "Rice 3" (a side). */
   qtyShown: boolean;
+  /** T-800: every line behind a package row. */
+  lineIds?: string[];
 }
 export interface KitchenCard {
   sessionId: string;
@@ -60,6 +68,17 @@ export const byId = (x: string, y: string): number => (x === y ? 0 : [x, y].sort
 
 const byAge = (a: KitchenTicket, b: KitchenTicket) => Date.parse(a.addedAtDevice) - Date.parse(b.addedAtDevice) || byId(a.lineId, b.lineId);
 
+/** The rows of the board, each with its oldest line first. */
+function rowsOf(sorted: readonly KitchenTicket[]): [KitchenTicket, ...KitchenTicket[]][] {
+  const rows = new Map<string, [KitchenTicket, ...KitchenTicket[]]>();
+  for (const t of sorted) {
+    const row = rows.get(rowKeyOf(t));
+    if (row) row.push(t);
+    else rows.set(rowKeyOf(t), [t]);
+  }
+  return [...rows.values()];
+}
+
 export function buildKitchenCards(
   tickets: readonly KitchenTicket[],
   o: { stations: readonly Pick<MenuMetaStation, 'id' | 'slaMinutes'>[]; nowMs: number; stationId?: string | null; hiddenLineIds?: ReadonlySet<string> },
@@ -77,7 +96,8 @@ export function buildKitchenCards(
     .map((lines) => {
       const first = lines[0]!;
       const ageMinutes = Math.max(0, Math.floor((o.nowMs - Date.parse(first.addedAtDevice)) / 60_000));
-      const late = lines.some((l) => {
+      const rows = rowsOf(lines);
+      const late = rows.some(([l]) => {
         const limit = l.stationId ? sla.get(l.stationId) : undefined;
         return limit !== undefined && (o.nowMs - Date.parse(l.addedAtDevice)) / 60_000 > limit;
       });
@@ -92,7 +112,12 @@ export function buildKitchenCards(
         ageMinutes,
         ageLabel: `${ageMinutes} min`,
         late,
-        lines: lines.map((l) => {
+        lines: rows.map((row) => {
+          const l = row[0];
+          if (l.groupKey !== undefined) {
+            const guests = l.guests ?? 0;
+            return { lineId: l.lineId, lineIds: row.map((x) => x.lineId), name: `${packageNameOf(l.name)}, ${guests} ${guests === 1 ? 'guest' : 'guests'}`, qty: 1, note: row.find((x) => x.note)?.note ?? null, tag: null, stationId: l.stationId, qtyShown: false };
+          }
           const refill = l.kind === 'refill';
           return { lineId: l.lineId, name: refill ? refillText({ name: l.name, qty: l.qty, isSide: l.isSide === true }) : l.name, qty: l.qty, note: l.note, tag: refill ? ('Refill' as const) : null, stationId: l.stationId, qtyShown: !refill };
         }),
@@ -119,8 +144,7 @@ export function stationCounts(
   const all: StationCounts = { count: 0, late: 0 };
   const map = new Map<string | null, StationCounts>([[null, all]]);
   for (const s of o.stations) map.set(s.id, { count: 0, late: 0 });
-  for (const t of tickets) {
-    if (o.hiddenLineIds?.has(t.lineId)) continue;
+  for (const [t] of rowsOf(tickets.filter((x) => !o.hiddenLineIds?.has(x.lineId)).sort(byAge))) {
     const limit = t.stationId ? sla.get(t.stationId) : undefined;
     const isLate = limit !== undefined && (o.nowMs - Date.parse(t.addedAtDevice)) / 60_000 > limit;
     all.count += 1;

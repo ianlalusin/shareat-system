@@ -115,6 +115,7 @@ export interface BillLineRow {
   readonly qty: number;
   readonly cancelledQty: number;
   readonly servedQty: number;
+  readonly takenOffQty: number;
   /** A decimal string, as stored. */
   readonly unitPrice: string;
   readonly bundleHeads: number | null;
@@ -123,7 +124,7 @@ export interface BillLineRow {
 export async function billLines(tx: Tx, orgId: string, sessionId: string): Promise<BillLineRow[]> {
   return rowsOf(
     await tx.execute(sql`
-      select id, kind, name, qty, cancelled_qty, served_qty, unit_price::text as unit_price, bundle_heads
+      select id, kind, name, qty, cancelled_qty, served_qty, taken_off_qty, unit_price::text as unit_price, bundle_heads
         from diner_bill_lines where org_id = ${orgId} and session_id = ${sessionId}
        order by added_at_device, added_at, id`),
   ).map((r) => ({
@@ -133,6 +134,7 @@ export async function billLines(tx: Tx, orgId: string, sessionId: string): Promi
     qty: Number(r.qty),
     cancelledQty: Number(r.cancelled_qty),
     servedQty: Number(r.served_qty),
+    takenOffQty: Number(r.taken_off_qty),
     unitPrice: String(r.unit_price),
     bundleHeads: r.bundle_heads === null ? null : Number(r.bundle_heads),
   }));

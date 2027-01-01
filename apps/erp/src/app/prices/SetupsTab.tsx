@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { can, type Actor } from '@shareat/auth';
 import { customersRepo, type PriceListItemRow, type PriceListRow, type Tx } from '@shareat/db';
 import { costBasisReader, priceOfRow } from '@shareat/domain';
+import { isPackUnit, packOf, type Pack } from '@shareat/domain/pack';
 import { PRICE_SETUP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -30,6 +31,8 @@ export interface SetupRow {
   row: PriceListItemRow;
   cost: string | null;
   final: string | null;
+  /** T-795: the price of one pack, when the item has one. */
+  packFinal: { rate: string; pack: Pack } | null;
 }
 
 export interface SetupsData {
@@ -38,7 +41,7 @@ export interface SetupsData {
   mayRows: boolean;
   setups: SetupSummary[];
   open: { list: PriceListRow; rows: SetupRow[] } | null;
-  items: { id: string; name: string; code: string; baseUnit: string }[];
+  items: { id: string; name: string; code: string; baseUnit: string; pack: Pack | null; perPack: boolean }[];
 }
 
 /** Reads only. Cost comes from `costBasisFor` and the price from the shared resolvers (`priceOfRow`); nothing is computed here. */
@@ -53,9 +56,15 @@ export async function loadSetups(tx: Tx, actor: Actor, setupId: string | undefin
   const costOf = costBasisReader(tx, actor.orgId);
   const rows: SetupRow[] = [];
   for (const row of await customersRepo.listPriceListItems(tx, actor.orgId, picked.id)) {
-    rows.push({ row, cost: (await costOf(row.itemId)) ?? null, final: (await priceOfRow(row, costOf))?.rate ?? null });
+    const priced = await priceOfRow(row, costOf);
+    const packFinal = priced?.packRate && priced.pack ? { rate: priced.packRate, pack: priced.pack } : null;
+    rows.push({ row, cost: (await costOf(row.itemId)) ?? null, final: priced?.rate ?? null, packFinal });
   }
-  const items = mayRows ? (await listItems(actor.orgId, false, undefined, true)).map((it) => ({ id: it.id, name: it.name, code: it.code, baseUnit: it.baseUnit })) : [];
+  const rowUnits = new Map(rows.map((r) => [r.row.itemId, r.row.unit]));
+  const items = mayRows ? (await listItems(actor.orgId, false, undefined, true)).map((it) => {
+    const pack = packOf(it);
+    return { id: it.id, name: it.name, code: it.code, baseUnit: it.baseUnit, pack, perPack: pack !== null && rowUnits.get(it.id) === pack.unit };
+  }) : [];
   return { mayRule, mayRows, setups, open: { list: picked, rows }, items };
 }
 
@@ -69,7 +78,9 @@ function rowView(l: SetupRow) {
   return {
     base: l.row.pricingMode === 'fixed' ? '-' : l.cost === null ? 'No cost yet' : peso(l.cost),
     rule: rowRuleText(l.row),
-    final: l.final === null ? 'No cost yet' : peso(l.final),
+    // T-795: a per-pack row whose item lost its pack has no price for that reason, not for want of a cost.
+    final: l.final !== null ? peso(l.final) : isPackUnit(l.row.unit) && packOf(l.row)?.unit !== l.row.unit ? 'No pack on the item' : 'No cost yet',
+    packLine: l.packFinal ? `${peso(l.packFinal.rate)} per ${l.packFinal.pack.unit} (${l.packFinal.pack.size} ${l.row.baseUnit})` : null,
     cost: hasCost(l.cost) ? peso(l.cost) : 'No cost yet',
     margin: m ? `${peso(m.amount)} (${m.percent}%)` : '-',
     negative: m?.negative === true,
@@ -279,7 +290,10 @@ function SetupDetail({ data, open, errorText, typed }: { data: SetupsData; open:
                       <Td className="align-top font-medium">{l.row.itemName}</Td>
                       <Td className="align-top text-right tabular-nums">{v.base}</Td>
                       <Td className="align-top">{v.rule}</Td>
-                      <Td className="align-top text-right tabular-nums">{v.final}</Td>
+                      <Td className="align-top text-right tabular-nums">
+                        {v.final}
+                        {v.packLine && <span className="block whitespace-nowrap text-xs text-muted">{v.packLine}</span>}
+                      </Td>
                       <Td className="align-top text-right tabular-nums">{v.cost}</Td>
                       <Td className={`align-top text-right tabular-nums ${v.negative ? 'text-danger' : ''}`}>{v.margin}</Td>
                     </tr>
@@ -297,7 +311,11 @@ function SetupDetail({ data, open, errorText, typed }: { data: SetupsData; open:
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                     <dt className="text-muted">Base</dt><dd className="text-right tabular-nums">{v.base}</dd>
                     <dt className="text-muted">Rule</dt><dd className="text-right">{v.rule}</dd>
-                    <dt className="text-muted">Final price</dt><dd className="text-right tabular-nums">{v.final}</dd>
+                    <dt className="text-muted">Final price</dt>
+                    <dd className="text-right tabular-nums">
+                      {v.final}
+                      {v.packLine && <span className="block text-xs text-muted">{v.packLine}</span>}
+                    </dd>
                     <dt className="text-muted">Cost</dt><dd className="text-right tabular-nums">{v.cost}</dd>
                     <dt className="text-muted">Margin</dt><dd className={`text-right tabular-nums ${v.negative ? 'text-danger' : ''}`}>{v.margin}</dd>
                   </dl>

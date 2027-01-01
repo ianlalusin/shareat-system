@@ -24,6 +24,7 @@ import type { CustomerTreatment, TradeOrderStatus } from '@shareat/db/schema';
 import { AuthorizationError, can, type Actor } from '@shareat/auth';
 import { branchPriceFor, costBasisReader, previewCreditExposure, priceOfDefault, priceOfRow } from '@shareat/domain';
 import { compare, money, subtract, ZERO } from '@shareat/core/money';
+import { packOf, type Pack } from '@shareat/domain/pack';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { listStores, withOrgPrincipal, type StoreOption } from '../../expenses/lib';
 import { scopedStores } from '../../reports/lib';
@@ -71,6 +72,14 @@ export interface ItemOption {
   code: string;
   name: string;
   baseUnit: string;
+  /** T-795: the item's pack; an outside buyer may be sold by it. */
+  pack?: Pack | null;
+}
+
+/** T-795: what one pack costs a customer by default, and whether their row is marked per pack (the line then starts on Pack). */
+export interface PackQuote {
+  rate: string;
+  perPack: boolean;
 }
 
 export interface OrderFormData {
@@ -86,6 +95,8 @@ export interface OrderFormData {
   quotes: Record<string, Record<string, string>>;
   /** T-719: customerId -> the list that prices them (null: an internal customer, or no list applies). The form lists only items quoted on it. */
   appliedLists: Record<string, AppliedPriceList | null>;
+  /** T-795: customerId -> itemId -> the pack price, for items with a pack. */
+  packQuotes: Record<string, Record<string, PackQuote>>;
   /** The branch price per item, for the items that carry a pricing rule — an INTERNAL order's default. */
   branchPrices: Record<string, string>;
 }
@@ -107,13 +118,20 @@ export async function orderFormData(orgId: string, storeIds: readonly string[] =
     // shortcut: one cost read (two queries) per distinct markup item across the lists in use; upgrade to a batched cost read if lists grow past a few hundred markup rows.
     const costOf = costBasisReader(tx, orgId);
     const ratesByList = new Map<string, Record<string, string>>();
+    const packRatesByList = new Map<string, Record<string, PackQuote>>();
     const ratesOf = async (listId: string) => {
       const known = ratesByList.get(listId);
       if (known) return known;
       const rates: Record<string, string> = {};
+      const packRates: Record<string, PackQuote> = {};
+      packRatesByList.set(listId, packRates);
+      const add = (itemId: string, priced: Awaited<ReturnType<typeof priceOfRow>>) => {
+        if (!priced) return;
+        rates[itemId] = priced.rate;
+        if (priced.packRate !== null) packRates[itemId] = { rate: priced.packRate, perPack: priced.perPack };
+      };
       for (const row of await customersRepo.listPriceListItems(tx, orgId, listId)) {
-        const priced = await priceOfRow(row, costOf);
-        if (priced) rates[row.itemId] = priced.rate;
+        add(row.itemId, await priceOfRow(row, costOf));
       }
       // T-701 S3: an item with no row of its own is priced by the list's DEFAULT rule (an item row, even one that cannot be priced today, beats it). shortcut: one cost read per item for a cost rule; batch if the catalogue grows.
       const list = allLists.find((l) => l.id === listId);
@@ -121,8 +139,7 @@ export async function orderFormData(orgId: string, storeIds: readonly string[] =
         const hasRow = new Set((await customersRepo.listPriceListItems(tx, orgId, listId)).map((r) => r.itemId));
         for (const it of itemRows) {
           if (hasRow.has(it.id)) continue;
-          const priced = await priceOfDefault(list, it.id, costOf);
-          if (priced) rates[it.id] = priced.rate;
+          add(it.id, await priceOfDefault(list, it, costOf));
         }
       }
       ratesByList.set(listId, rates);
@@ -148,10 +165,14 @@ export async function orderFormData(orgId: string, storeIds: readonly string[] =
 
     const quotes: Record<string, Record<string, string>> = {};
     const appliedLists: Record<string, AppliedPriceList | null> = {};
+    const packQuotes: Record<string, Record<string, PackQuote>> = {};
     for (const c of customers) {
       // An internal customer is charged the branch price below, never a list.
       const listId = c.treatment === 'internal' ? null : (c.priceListId ?? defaultList?.id ?? null);
-      if (listId) quotes[c.id] = await ratesOf(listId);
+      if (listId) {
+        quotes[c.id] = await ratesOf(listId);
+        packQuotes[c.id] = packRatesByList.get(listId) ?? {};
+      }
       appliedLists[c.id] = listId ? { id: listId, name: listName.get(listId) ?? 'its price list' } : null;
     }
 
@@ -172,7 +193,8 @@ export async function orderFormData(orgId: string, storeIds: readonly string[] =
 
     return {
       customers,
-      items: itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, baseUnit: i.baseUnit })),
+      items: itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, baseUnit: i.baseUnit, pack: packOf(i) })),
+      packQuotes,
       wholesaleItemIds,
       quotes,
       appliedLists,
