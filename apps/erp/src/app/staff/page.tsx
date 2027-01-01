@@ -8,7 +8,7 @@ import { Page, PageHeader } from '@/components/shell/Page';
 import { ActionGate } from '@/components/ActionGate';
 import { canAct } from '@/lib/action-access';
 import { FilterRow } from '@/components/FilterRow';
-import { Field, FlashBanner, FormGrid, Input, EmptyNote } from '@/components/ui';
+import { Field, FlashBanner, FormGrid, Input, SignalTip, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { IssueAdminPinConfirm } from './IssueAdminPinConfirm';
 import { STAFF_PIN_RULES, STAFF_POSITION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -149,10 +149,13 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
 
       {view === 'positions' ? (
       <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-        <h2 className="font-medium">Positions</h2>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          The six standard positions are shared by every store and cannot be renamed here. A store may add its own.
-        </p>
+        <h2 className="font-medium">
+          Positions
+          <SignalTip kind="note" label="Positions">
+            <span className="block">The six standard positions are shared by every store and cannot be renamed here.</span>
+            <span className="block">A store may add its own.</span>
+          </SignalTip>
+        </h2>
         <ul className="space-y-2 text-sm">
           {positions.map((p) => {
             const holders = positionHolders(roster, p.id);
@@ -218,11 +221,13 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
 
       {adminPins && adminPins.length > 0 && (
         <section className="space-y-3 rounded-[20px] border border-surface-border bg-surface p-4">
-          <h2 className="font-semibold">Administrator PINs</h2>
-          <p className="text-xs text-muted">
-            An administrator approves a void, a reversal, a delete or an opening-balances step with their own
-            6-digit PIN. One who signs in by email only has no PIN until one is issued here.
-          </p>
+          <h2 className="font-semibold">
+            Administrator PINs
+            <SignalTip kind="note" label="Administrator PINs">
+              <span className="block">An administrator approves a void, a reversal, a delete or an opening-balances step with their own 6-digit PIN.</span>
+              <span className="block">One who signs in by email only has no PIN until one is issued here.</span>
+            </SignalTip>
+          </h2>
           <ul className="divide-y divide-surface-border text-sm">
             {adminPins.map((a) => (
               <li key={a.personId} className="flex flex-wrap items-center justify-between gap-3 py-3">

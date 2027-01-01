@@ -19,7 +19,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Banner, Button, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, Select, statusLabel, EmptyNote } from '@/components/ui';
+import { Banner, Button, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, Select, SignalTip, statusLabel, EmptyNote } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ActionGate } from '@/components/ActionGate';
 import { actionsAllowed } from '@/lib/action-access';
@@ -288,6 +288,10 @@ function StartAnchor({ day, locked }: { day: Day; locked: boolean }) {
       <Ident day={day} />
       <h3 className="text-sm font-medium">
         Paid from
+        <SignalTip kind="note" label="Paid from">
+          <span className="block">This sets the start the day is paid from.</span>
+          <span className="block">The tap itself does not move.</span>
+        </SignalTip>
         {day.hasStartAnchor && (
           <span className="ml-2 text-xs font-normal text-success">
             decided
@@ -295,8 +299,7 @@ function StartAnchor({ day, locked }: { day: Day; locked: boolean }) {
         )}
       </h3>
       <p className="text-xs text-neutral-500">
-        Currently {asClock(day.anchorMinute)} ({day.anchorMode}). This sets the start the day is
-        PAID from. The tap itself does not move.
+        Currently {asClock(day.anchorMinute)} ({day.anchorMode}).
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Minute of shift day" rule={ATTENDANCE_START_ANCHOR_RULES.chosenAnchorMinute} className="basis-40 flex-1">
@@ -358,6 +361,9 @@ function EarlyOut({ day, locked }: { day: Day; locked: boolean }) {
       <Ident day={day} />
       <h3 className="text-sm font-medium">
         Paid until
+        <SignalTip kind="note" label="Paid until">
+          <span className="block">Approving an early out pays to the scheduled end, not to the actual tap.</span>
+        </SignalTip>
         {day.hasEarlyOut && (
           <span className="ml-2 text-xs font-normal text-success">
             decided
@@ -365,8 +371,7 @@ function EarlyOut({ day, locked }: { day: Day; locked: boolean }) {
         )}
       </h3>
       <p className="text-xs text-neutral-500">
-        Currently {asClock(day.endMinute)}. Approving an early out pays to the scheduled end rather
-        than to the actual tap.
+        Currently {asClock(day.endMinute)}.
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Minute of shift day" rule={ATTENDANCE_EARLY_OUT_RULES.effectiveOutMinute} className="basis-40 flex-1">
@@ -387,11 +392,14 @@ function WorkedAs({ day, locked }: { day: Day; locked: boolean }) {
       <Ident day={day} />
       <h3 className="text-sm font-medium">
         Worked as
+        <SignalTip kind="note" label="Worked as">
+          <span className="block">A slicer day pays nothing from the daily rate. The pay is the slicing, per kg.</span>
+          <span className="block">A regular day pays the daily rate.</span>
+        </SignalTip>
         {day.hasWorkedAs && <span className="ml-2 text-xs font-normal text-success">corrected</span>}
       </h3>
       <p className="text-xs text-neutral-500">
-        Currently <strong>{day.workedAs === 'slicer' ? 'slicer' : 'regular staff'}</strong>. A slicer day pays nothing from the daily rate; the pay is the slicing, per kg.
-        A regular day pays the daily rate.
+        Currently <strong>{day.workedAs === 'slicer' ? 'slicer' : 'regular staff'}</strong>.
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1 text-xs uppercase tracking-wide text-neutral-500">
@@ -419,6 +427,9 @@ function HalfDay({ day, locked }: { day: Day; locked: boolean }) {
       <Ident day={day} />
       <h3 className="text-sm font-medium">
         Half day
+        <SignalTip kind="note" label="Half day">
+          <span className="block">A half day pays half the daily rate, never the hours covered.</span>
+        </SignalTip>
         {day.hasHalfDayOverride && (
           <span className="ml-2 text-xs font-normal text-success">
             overridden
@@ -426,8 +437,7 @@ function HalfDay({ day, locked }: { day: Day; locked: boolean }) {
         )}
       </h3>
       <p className="text-xs text-neutral-500">
-        Currently <strong>{day.isHalfDay ? 'yes' : 'no'}</strong>. A half day pays half the daily
-        rate, never the hours covered.
+        Currently <strong>{day.isHalfDay ? 'yes' : 'no'}</strong>.
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1 text-xs uppercase tracking-wide text-neutral-500">
@@ -461,13 +471,15 @@ function VerifyVoid({ day, locked, canVoid }: { day: Day; locked: boolean; canVo
 
       <form action={verifyDayAction} className="space-y-1">
         <Ident day={day} />
-        <p className="text-xs text-neutral-500">
-          Verifying is the <strong>only</strong> thing that can make a flagged day payable — a
-          recompute deliberately will not.
-        </p>
-        <SubmitButton variant="secondary" disabled={locked || day.status === 'verified'}>
-          {day.status === 'verified' ? 'Verified' : 'Verify'}
-        </SubmitButton>
+        <div className="flex items-center">
+          <SubmitButton variant="secondary" disabled={locked || day.status === 'verified'}>
+            {day.status === 'verified' ? 'Verified' : 'Verify'}
+          </SubmitButton>
+          <SignalTip kind="note" label="Verify">
+            <span className="block">Verifying is the only thing that can make a flagged day payable.</span>
+            <span className="block">A recompute deliberately will not.</span>
+          </SignalTip>
+        </div>
       </form>
 
       <ActionGate allowed={canVoid}>

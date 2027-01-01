@@ -250,7 +250,7 @@ describe('waiting too long', () => {
     const feed = await asOrg(f.orgId, (tx) => listFindings(tx, f.orgId, { period: TODAY.slice(0, 7) }));
     const found = feed.findings.find((x) => x.kind === 'goodsWaitingTooLong');
     expect(found).toMatchObject({ storeId: f.storeId, key: `goodsWaitingTooLong:${f.storeId}` });
-    expect(found!.detail).not.toMatch(/8765|8,765/);
+    expect(found!.detail).not.toMatch(/(?<![0-9a-f])8,?765(?![0-9a-f-])/);
   });
 });
 

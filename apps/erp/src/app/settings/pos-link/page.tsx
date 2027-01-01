@@ -39,7 +39,7 @@ import { Page } from '@/components/shell/Page';
 import { ChevronIcon } from '@/components/shell/icons';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_POS_LINK_RULES, SETTINGS_PAYMENT_OPTION_RULES, SETTINGS_POS_UNLINK_RULES, SETTINGS_V1_ERP_LINK_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Td, Th, NumTd, Textarea, EmptyNote } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SignalTip, SwitchTrack, Table, Td, Th, NumTd, Textarea, EmptyNote } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Old POS (v1) link — Shareat System' };
@@ -541,17 +541,20 @@ function PaymentOptionsSection({ options, flash, actorId }: { options: readonly 
   return (
     <details id="payment-options" open className="group scroll-mt-4 rounded-[20px] border border-surface-border bg-surface">
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2 [&::-webkit-details-marker]:hidden">
-        <span className="font-medium">Payment options (all stores)</span>
+        <span className="font-medium">
+          Payment options (all stores)
+          <SignalTip kind="note" label="Payment options">
+            <span className="block">One list for the whole company, so &quot;GCash&quot; is the same payment option at every store.</span>
+            <span className="block">Each store switches the ones it takes below, in its own card.</span>
+          </SignalTip>
+        </span>
         <span className="flex items-center gap-2">
           <Badge tone="success" label={`${usedAtAStore} of ${active.length} used at a store`} />
           <ChevronIcon className="size-4 text-muted transition group-open:rotate-180" />
         </span>
       </summary>
       <div className="space-y-4 border-t border-surface-border px-4 py-4 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="max-w-prose text-xs text-neutral-600 dark:text-neutral-400">
-            One list for the whole company, so &quot;GCash&quot; is the same payment option at every store. Each store switches the ones it takes below, in its own card.
-          </p>
+        <div className="flex flex-wrap items-center justify-end gap-4">
           <FormModal trigger="+ Payment option" triggerLabel="Payment option (add one)" title="Add a payment option" size="md">
             <CheckedForm rules={SETTINGS_PAYMENT_OPTION_RULES} action={createPaymentOptionAction} autoComplete="off" className="space-y-4">
               <FormGrid>
@@ -790,10 +793,15 @@ async function PosMethodsMapping({
   const mapping = tenderMapping(methods, t.tenders, t.accounts);
   return (
     <div className="space-y-2">
-      <h4 className="text-xs font-medium text-neutral-700 dark:text-neutral-300">How POS&apos;s payment methods land</h4>
+      <h4 className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+        How POS&apos;s payment methods land
+        <SignalTip kind="note" label="How POS's payment methods land">
+          <span className="block">Make each tender&apos;s POS name exactly what POS shows.</span>
+        </SignalTip>
+      </h4>
       {!linked && (
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          POS&apos;s payment methods are listed here once {storeName} is linked. Make each tender&apos;s POS name exactly what POS shows.
+          POS&apos;s payment methods are listed here once {storeName} is linked.
         </p>
       )}
       {linked && methods === null && (
