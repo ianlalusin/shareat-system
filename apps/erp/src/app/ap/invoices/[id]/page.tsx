@@ -435,10 +435,11 @@ return (
           <h2 className="font-medium">
             What verifying will post
             <SignalTip kind="note" label="What verifying will post">
-              <span className="block">Verifying confirms the paper is genuine and posts these draft expenses straight away.</span>
+              <span className="block">Verifying also confirms the paper is genuine.</span>
               <span className="block">Check each category too: food, supplies and owner&rsquo;s drawings are taxed differently.</span>
             </SignalTip>
           </h2>
+          <p className="text-xs text-neutral-600 dark:text-neutral-400">Verifying posts these draft expenses straight away.</p>
           {/* The kit Table names the phone card (title, subtitle, two figures); a raw table collapsed to one-letter columns at 390. */}
           <Table label="What verifying will post" card={{ title: 'Category', subtitle: 'Particulars', keys: ['Amount', 'Running total'] }}>
               <thead>
