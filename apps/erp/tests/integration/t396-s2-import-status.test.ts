@@ -170,7 +170,8 @@ describe('S2-3 / S2-4 cadence', () => {
     await insertRun(g, { startedAt: new Date(Date.now() - 25 * HOUR) });
     const quiet = await loadSchedulerStatus({ orgId: g.orgId, job: 'pos_day_import', label: 'Morning POS import', cadence: 'daily' });
     expect(quiet.banner).toBeNull();
-    expect(quiet.line).toMatch(/^Import: ran (today|yesterday), no new days, no errors$/);
+    // 25 h ago is the day before yesterday when this runs in the first hour after midnight.
+    expect(quiet.line).toMatch(/^Import: ran (yesterday|[A-Z][a-z]{2} \d{1,2}(, \d{4})?), no new days, no errors$/);
   }, 30_000);
 
   it('monthly default is unchanged: last month is quiet, 100 days ago is stale (props exactly as fixed-assets passes them) - kills: changes the default', async () => {
@@ -262,7 +263,8 @@ describe('T-802 the status card', () => {
     expect(all).toContain('Store Alpha');
     expect(all).toContain('Store Bravo');
     expect(all).toContain('Dec 1, 2020 is not verified');
-    expect(all.lastIndexOf('Import: ran today, 1 new day, no errors')).toBeGreaterThan(all.indexOf('Store Bravo'));
+    // The run is an hour old, so it was yesterday just after midnight.
+    expect(all.search(/Import: ran (today|yesterday), 1 new day, no errors/)).toBeGreaterThan(all.indexOf('Store Bravo'));
     const html = await renderPageAs(f, f.managerA);
     expect(card(html)).toContain('Store Alpha');
     expect(card(html)).not.toContain('Store Bravo');

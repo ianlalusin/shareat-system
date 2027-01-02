@@ -19,7 +19,6 @@ export function testRequest(model: string): ChatRequest {
       },
     ],
     maxOutputTokens: 256,
-    timeoutMs: 20_000,
   };
 }
 
