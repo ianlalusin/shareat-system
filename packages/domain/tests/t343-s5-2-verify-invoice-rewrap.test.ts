@@ -29,6 +29,7 @@ vi.mock('../src/expenses/approve', () => ({
   lockApprovalPairs: vi.fn(async () => undefined), // DEF-943: the cascade locks every draft's store pairs before approving; this test mocks the approval
 }));
 
+vi.mock('../src/budgets/block', () => ({ lockBudgetsForExpenses: vi.fn(async () => undefined) })); // T-808: the cascade locks every draft's cap row too
 // DEF-533: ap/index.ts reads this list at import time, so the mock must carry it.
 vi.mock('../src/expenses/create', () => ({ createExpense: vi.fn(), CREATE_EXPENSE_CAPABILITIES: ['create_expense'] }));
 vi.mock('../src/expenses/void', () => ({ voidExpense: vi.fn() }));

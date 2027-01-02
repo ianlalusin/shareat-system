@@ -109,15 +109,18 @@ function CapLine({ cap, periodKey, monthLabel, entered }: { cap: BudgetCap; peri
           This expense leaves <strong>{peso(after)}</strong>.
         </>
       )}
-      {after < 0 &&
-        (cap.blocks ? (
-          <div className="mt-1">This goes over the limit and will be refused. A manager can raise the limit in Budgets.</div>
-        ) : (
-          <div className="mt-1">
-            That is over the cap. <strong>It will still save</strong>. This is a warning, not a
-            block. Tell whoever set the cap.
-          </div>
-        ))}
+      {after < 0 && (
+        <div className="mt-1">
+          {cap.blocks ? (
+            'This goes over the limit and will be refused. A manager can raise the limit in Budgets.'
+          ) : (
+            <>
+              That is over the cap. <strong>It will still save</strong>. This is a warning, not a
+              block. Tell whoever set the cap.
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
