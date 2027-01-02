@@ -76,6 +76,8 @@ export const expenseBudgets = pgTable(
     amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
     autoReissue: boolean('auto_reissue').notNull().default(false),
     reissueInterval: text('reissue_interval', { enum: REISSUE_INTERVALS }),
+    /** T-808: an expense that goes over this cap is refused. Off = warn only. */
+    blockOver: boolean('block_over').notNull().default(false),
     /** Provenance: which row the reissue job cloned this one from. Null for a hand-set cap. */
     reissuedFromId: uuid('reissued_from_id').references((): AnyPgColumn => expenseBudgets.id, {
       onDelete: 'restrict',
@@ -108,6 +110,11 @@ export const expenseBudgets = pgTable(
     check(
       'expense_budgets_reissue_interval_check',
       sql`${t.autoReissue} = false or ${t.reissueInterval} is not null`,
+    ),
+    /** T-808: blocking judges a calendar month, so only a one-month or Monthly cap may carry it. */
+    check(
+      'expense_budgets_block_over_interval_check',
+      sql`not ${t.blockOver} or ${t.reissueInterval} is null or ${t.reissueInterval} = 'monthly'`,
     ),
     check('expense_budgets_amount_finite_check', sql`${t.amount} > '-Infinity'::numeric and ${t.amount} < 'Infinity'::numeric`),
     // T-398 S1 / DEF-491, migration 0194 - same-org twins of the single-column persons/stores FKs

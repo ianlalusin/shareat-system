@@ -1107,6 +1107,7 @@ export async function runBudgetReissue(
                   amount: money(from.amount), // R4: a database value re-written is re-minted, never passed through
                   autoReissue: from.autoReissue,
                   reissueInterval: from.reissueInterval,
+                  blockOver: from.blockOver,
                   reissuedFromId: from.id,
                   createdBy: null,
                 }),

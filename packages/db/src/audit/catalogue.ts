@@ -688,6 +688,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('expense.rejected', 'money', 'normal', 'store', 'expenses', 'T-402', RES),
   def('expense.voided', 'money', 'normal', 'store', 'expenses', 'T-402'),
   def('expense.batch_recorded', 'money', 'normal', 'store', 'expenses', 'T-502'),
+  def('expense_budget.set', 'money', 'normal', 'store', 'expense_budgets', 'T-808'),
+  def('expense_budget.removed', 'money', 'normal', 'store', 'expense_budgets', 'T-808'),
   def('sales_day.submitted', 'money', 'normal', 'store', 'sales_days', 'T-402'),
   def('sales_day.verified', 'money', 'normal', 'store', 'sales_days', 'T-402'),
   def('sales_day.reopened', 'money', 'normal', 'store', 'sales_days', 'T-402', RES),

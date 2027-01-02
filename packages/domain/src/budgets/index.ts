@@ -6,12 +6,10 @@
  * the whole feature cheap. If a future change starts to feel expensive, this is the line to
  * re-read before adding a posting.
  *
- * ⛔ **And a cap never refuses an expense.** T-175 settled the pattern for this codebase — *a
- * finding replaces v1's block: nag whoever can act, never block whoever cannot.* A cashier who
- * cannot buy gas because a cap was set wrong buys it with their own money, and then the expense
- * leaves the system entirely. Warning is the control; blocking is the failure.
+ * A cap only warns (T-175) unless it is set to block (T-808): then `./block.ts` refuses the
+ * expense that goes over it.
  */
-import { budgetsRepo, type Tx } from '@shareat/db';
+import { auditLogRepo, budgetsRepo, type Tx } from '@shareat/db';
 import type { ReissueInterval } from '@shareat/db/schema';
 import { authorize, type Actor } from '@shareat/auth';
 import { compare, ZERO } from '@shareat/core/money';
@@ -28,6 +26,15 @@ export interface SetBudgetInput {
   amount: string;
   autoReissue?: boolean;
   reissueInterval?: ReissueInterval | null;
+  /** T-808: refuse an expense that goes over. One-month or Monthly caps only. */
+  blockOver?: boolean;
+}
+
+export const BLOCK_INTERVAL_SENTENCE = 'Blocking works only for a cap that is for one month or renews Monthly.';
+
+function auditShape(b: { categoryId: string; periodKey: string; amount: string; autoReissue: boolean; reissueInterval: ReissueInterval | null; blockOver: boolean }) {
+  const { categoryId, periodKey, amount, autoReissue, reissueInterval, blockOver } = b;
+  return { categoryId, periodKey, amount, autoReissue, reissueInterval, blockOver };
 }
 
 /**
@@ -73,7 +80,13 @@ export async function setExpenseBudget(
       );
     }
 
-    return budgetsRepo.setBudget(trx, {
+    const blockOver = input.blockOver === true;
+    if (blockOver && reissueInterval !== null && reissueInterval !== 'monthly') {
+      throw refuse(`setExpenseBudget: a blocking cap cannot renew ${reissueInterval}`, BLOCK_INTERVAL_SENTENCE);
+    }
+
+    const before = await budgetsRepo.getByEnvelope(trx, actor.orgId, input.storeId, input.categoryId, input.periodKey);
+    const saved = await budgetsRepo.setBudget(trx, {
       orgId: actor.orgId,
       storeId: input.storeId,
       categoryId: input.categoryId,
@@ -81,8 +94,19 @@ export async function setExpenseBudget(
       amount,
       autoReissue,
       reissueInterval,
+      blockOver,
       createdBy: actor.personId,
     });
+    await auditLogRepo.append(trx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'expense_budget.set',
+      storeId: input.storeId,
+      entityId: saved.id,
+      before: before ? auditShape(before) : null,
+      after: auditShape({ categoryId: input.categoryId, periodKey: input.periodKey, amount, autoReissue, reissueInterval, blockOver }),
+      source: 'web',
+    });
+    return saved;
   };
   return run(tx);
 }
@@ -105,6 +129,15 @@ export async function removeExpenseBudget(
     if (!budget) throw new Error('removeExpenseBudget: that budget does not exist.');
     await authorize(trx, actor, 'manage_expense_budgets', { storeId: budget.storeId });
     await budgetsRepo.removeBudget(trx, actor.orgId, input.budgetId);
+    await auditLogRepo.append(trx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'expense_budget.removed',
+      storeId: budget.storeId,
+      entityId: input.budgetId,
+      before: auditShape(budget),
+      after: null,
+      source: 'web',
+    });
   };
   return run(tx);
 }

@@ -21,7 +21,7 @@ import type { SafeInsert } from './numeric-input';
 
 /** T-371 C2: the writer's input — every numeric column a branded `Decimal`; `amount` is (14,2). */
 type BudgetInsert = SafeInsert<typeof expenseBudgets>;
-type BudgetKeys = 'orgId' | 'storeId' | 'categoryId' | 'periodKey' | 'autoReissue' | 'reissueInterval';
+type BudgetKeys = 'orgId' | 'storeId' | 'categoryId' | 'periodKey' | 'autoReissue' | 'reissueInterval' | 'blockOver';
 
 export interface ExpenseBudgetRow {
   id: string;
@@ -32,6 +32,7 @@ export interface ExpenseBudgetRow {
   amount: string;
   autoReissue: boolean;
   reissueInterval: ReissueInterval | null;
+  blockOver: boolean;
   reissuedFromId: string | null;
   lastResetAt: Date | null;
 }
@@ -86,7 +87,7 @@ export async function listForStorePeriod(
   const rows = (await tx.execute(sql`
     select b.id, b.org_id, b.store_id, b.category_id, b.period_key,
            b.amount::text as amount, b.auto_reissue, b.reissue_interval,
-           b.reissued_from_id, b.last_reset_at,
+           b.block_over, b.reissued_from_id, b.last_reset_at,
            c."group" as category_group, c.category, c.account_code,
            coalesce((
              select sum(e.total_amount)
@@ -117,6 +118,7 @@ export async function listForStorePeriod(
       amount,
       autoReissue: r.auto_reissue === true,
       reissueInterval: (r.reissue_interval as ReissueInterval | null) ?? null,
+      blockOver: r.block_over === true,
       reissuedFromId: r.reissued_from_id ? String(r.reissued_from_id) : null,
       lastResetAt: r.last_reset_at ? new Date(String(r.last_reset_at)) : null,
       categoryGroup: String(r.category_group),
@@ -183,18 +185,35 @@ export async function getById(tx: Tx, orgId: string, id: string): Promise<Expens
   return row as ExpenseBudgetRow | undefined;
 }
 
+export async function getByEnvelope(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  categoryId: string,
+  periodKey: string,
+): Promise<ExpenseBudgetRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(expenseBudgets)
+    .where(and(eq(expenseBudgets.orgId, orgId), eq(expenseBudgets.storeId, storeId), eq(expenseBudgets.categoryId, categoryId), eq(expenseBudgets.periodKey, periodKey)))
+    .limit(1);
+  return row as ExpenseBudgetRow | undefined;
+}
+
 /**
  * Set or replace one envelope.
  *
  * ⭐ `ON CONFLICT` on the unique envelope, so re-setting a cap for a period that already has one
  * is an EDIT rather than a duplicate-key error a screen would have to explain. ⚠️ `last_reset_at`
- * is deliberately NOT touched here — editing an amount mid-week must not silently restart the
- * window and forgive the week's spending.
+ * is deliberately NOT touched for a reset interval: editing an amount mid-week must not silently
+ * restart the window and forgive the week's spending. A one-month or month-or-longer cap clears
+ * it (T-808), or a cap moved from weekly would keep counting from the old week.
  */
 export async function setBudget(
   tx: Tx,
   input: Required<Pick<BudgetInsert, BudgetKeys>> & { amount: Money; createdBy: string },
 ): Promise<{ id: string }> {
+  const windowed = ['daily', 'weekly', 'bi_weekly'].includes(input.reissueInterval ?? '');
   const [row] = await tx
     .insert(expenseBudgets)
     .values(input)
@@ -204,6 +223,8 @@ export async function setBudget(
         amount: input.amount,
         autoReissue: input.autoReissue,
         reissueInterval: input.reissueInterval,
+        blockOver: input.blockOver,
+        ...(windowed ? {} : { lastResetAt: null }),
         updatedAt: sql`now()`,
       },
     })
