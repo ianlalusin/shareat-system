@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { printLines, printerMode } from './adapter';
-import { forPrinter, installPrinterBridge, printViaPlugin, printerErrorMessage, type SavedPrinter, type ThermalPrinterPlugin } from './native';
+import { createFakeIdb } from '../../../tests/helpers/fake-idb';
+import { NO_PRINTER_CHOSEN, forPrinter, installPrinterBridge, printViaPlugin, printerErrorMessage, savePrinter, type SavedPrinter, type ThermalPrinterPlugin } from './native';
 import { testSlipLines } from './test-slip';
 
 /** T-532 S1 — the native bridge, against a fake window.Capacitor.Plugins.ThermalPrinter. */
@@ -22,6 +23,7 @@ function fake(over: { printReceipt?: ReturnType<typeof vi.fn<ThermalPrinterPlugi
 afterEach(() => {
   delete w.Capacitor;
   delete w.ShareatPrinter;
+  vi.unstubAllGlobals();
 });
 
 describe('printer bridge (T-532 S1)', () => {
@@ -56,6 +58,19 @@ describe('printer bridge (T-532 S1)', () => {
     expect(p.printReceipt.mock.calls[0]?.[0].text).toBe('TOTAL P10.00');
     expect(p.printReceipt.mock.calls[0]?.[0]).toMatchObject({ widthMm: 58, encoding: 'CP437', font: 'normal' });
     expect(forPrinter('₱1')).toBe('P1');
+  });
+
+  it('a page that never opened the POS (ERP receipts) still prints on the thermal printer, not the browser', async () => {
+    vi.stubGlobal('indexedDB', createFakeIdb());
+    await savePrinter(SAVED);
+    const p = fake(); // no installPrinterBridge() here: only the POS shell calls it
+    expect(await printLines(['A'], { copies: 1 })).toBe('printed');
+    expect(p.connectBluetoothPrinter).toHaveBeenCalledWith({ address: 'AA:BB' });
+    expect(p.printReceipt).toHaveBeenCalledTimes(1);
+  });
+
+  it('no printer chosen says so, in those words', () => {
+    expect(printerErrorMessage(new Error(NO_PRINTER_CHOSEN))).toBe(NO_PRINTER_CHOSEN);
   });
 
   it("printerMode() is 'browser' without the plugin and 'plugin' once installed", () => {

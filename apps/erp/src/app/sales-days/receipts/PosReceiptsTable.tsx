@@ -13,7 +13,7 @@ import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { Dialog, NumTd, Table, Td, Th } from '@/components/ui';
 // Imported from the file itself (not the barrel) so the touch-target census can read the class statically.
 import { ROW_LINK_STRETCH } from '@/components/ui/Table';
-import { printLines, type PrintResult } from '@/lib/pos-print/adapter';
+import { printFailedNotice, printLines, type PrintResult } from '@/lib/pos-print/adapter';
 import { useDeviceLayout } from '@/lib/pos-print/device-layout';
 import type { PrintLayout } from '@/lib/pos-print/types';
 import { receiptLinesFromPaper } from '../../pos/receipts/receipt-paper-view';
@@ -193,7 +193,7 @@ function SalesDayReceiptDialog({
         return;
       }
       const result = await (print ?? printLines)(shown.lines, { copies: 1 });
-      setNotice(result === 'failed' ? REPRINT_FAILED : null);
+      setNotice(result === 'failed' ? printFailedNotice(REPRINT_FAILED) : null);
     } catch (err) {
       setNotice(`${actionFailureSentence(err, true)} Nothing was printed.`);
     } finally {
