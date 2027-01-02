@@ -6,7 +6,7 @@ import { BellRing, Flame } from 'lucide-react';
 import { Button, Card, ErrorLine } from '@/components/ui';
 import { useCustomerData, useSession } from '@/data/provider';
 import type { CallReason, ServiceRequest, ServiceState } from '@/data/types';
-import { newId } from '@/lib/ids';
+import { newUuid } from '@/lib/ids';
 import { peso } from '@/lib/format';
 import { useLive } from '@/lib/use-live';
 import { useSheetA11y } from '@/lib/use-sheet-a11y';
@@ -54,7 +54,7 @@ export function ServicePanel() {
     if (!sessionId) return;
     setBusy(true);
     setError(null);
-    requestIds.current.call ??= newId('call');
+    requestIds.current.call ??= newUuid();
     const r = await data.callStaff(sessionId, requestIds.current.call, reason);
     setBusy(false);
     if (!r.ok) return setError(r.reason);
@@ -67,7 +67,7 @@ export function ServicePanel() {
     if (!sessionId) return;
     setBusy(true);
     setError(null);
-    requestIds.current.griller ??= newId('griller');
+    requestIds.current.griller ??= newUuid();
     const r = await data.requestGriller(sessionId, requestIds.current.griller);
     setBusy(false);
     if (!r.ok) return setError(r.reason);
