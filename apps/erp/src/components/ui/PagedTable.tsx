@@ -166,7 +166,8 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
       else next.set(k, v);
     }
     const out = next.toString();
-    window.history.replaceState(window.history.state, '', out ? `${pathname}?${out}` : pathname);
+    // null, never window.history.state: Next ignores a call that carries its own mark, and the table would not change.
+    window.history.replaceState(null, '', out ? `${pathname}?${out}` : pathname);
   }
 
   // The search box: typing is debounced; the URL is the state.

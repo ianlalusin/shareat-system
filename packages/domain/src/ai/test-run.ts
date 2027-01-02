@@ -18,7 +18,7 @@ export interface TestRun {
 }
 
 /** Sends the tiny prompt. No transaction is open while the provider thinks. */
-export async function runTestCall(provider: AiProvider, model: string, key: string, price: ModelPrice, pesosPerUsdHundredths: number, deps: HubDeps): Promise<TestRun> {
+export async function callTestModel(provider: AiProvider, model: string, key: string, price: ModelPrice, pesosPerUsdHundredths: number, deps: HubDeps): Promise<TestRun> {
   const g = guarded(testRequest(model));
   const t0 = performance.now();
   let reply: ChatResult | null = null;
