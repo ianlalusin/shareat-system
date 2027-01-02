@@ -183,7 +183,7 @@ export async function loadTabletsPage(actor: Actor, stores: readonly { id: strin
           pairedAt: r.pairedAt,
           pairedByName: r.pairedByName,
           signedIn: signedByTablet.get(r.id) ?? null,
-          register: t ? { terminalId: t.id, terminalNo: t.terminalNo, copies: t.receiptCopies, autoPrint: t.autoPrintReceipt } : null,
+          register: t ? { terminalId: t.id, terminalNo: t.terminalNo, copies: t.receiptCopies, autoPrint: t.autoPrintReceipt, tableQr: t.autoPrintTableCode } : null,
         };
       })
       .sort((a, b) => a.tabletNo - b.tabletNo);

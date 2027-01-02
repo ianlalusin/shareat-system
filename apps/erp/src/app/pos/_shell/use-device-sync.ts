@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { countPending, drain, isSnapshotUsable, listPending, listVerifiers, readSnapshot, type CachedSnapshot, type PosEvent, type PosEventResult } from '@/lib/pos-device';
-import { POS_DRAIN_INTERVAL_MS, POS_OFFLINE_ACTOR_KEY, POS_OFFLINE_SNAPSHOT_MAX_AGE_MS, POS_POLL_INTERVAL_MS, POS_SNAPSHOT_REFRESH_MS } from './constants';
+import { POS_DRAIN_INTERVAL_MS, POS_OFFLINE_ACTOR_KEY, POS_OFFLINE_SNAPSHOT_MAX_AGE_MS, POS_POLL_INTERVAL_MS, POS_SNAPSHOT_REFRESH_EVENT, POS_SNAPSHOT_REFRESH_MS } from './constants';
 import { makePosSend } from './drain-send';
 import { heldSalesCount, nextHeldMessage, nextHeldOrigins, sendableEvents } from './held-sales';
 import { POS_STATE_REFRESH_EVENT } from './use-pos-state';
@@ -253,7 +253,10 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
     refreshRef.current = run;
     void run();
     const timer = setInterval(run, POS_SNAPSHOT_REFRESH_MS);
+    const asked = () => void run();
+    document.addEventListener(POS_SNAPSHOT_REFRESH_EVENT, asked);
     return () => {
+      document.removeEventListener(POS_SNAPSHOT_REFRESH_EVENT, asked);
       stopped = true;
       refreshRef.current = null;
       clearInterval(timer);

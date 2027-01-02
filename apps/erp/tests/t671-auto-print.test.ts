@@ -26,6 +26,14 @@ describe('T-671 S3 the snapshot reader', () => {
   });
 });
 
+describe('T-805 the snapshot reader, the table QR switch', () => {
+  it('is ON when an older cached snapshot says nothing; only false turns it off [kills: defaulting to off]', () => {
+    expect(paymentPartOf(body({}))!.store.autoPrintTableCode).toBe(true);
+    expect(paymentPartOf(body({ autoPrintTableCode: true }))!.store.autoPrintTableCode).toBe(true);
+    expect(paymentPartOf(body({ autoPrintTableCode: false }))!.store.autoPrintTableCode).toBe(false);
+  });
+});
+
 describe('T-671 S3 the receipt screen', () => {
   const screen = (printed?: boolean) => renderToStaticMarkup(createElement(ReceiptScreen, { lines: ['x'], receiptNo: 'T1-000001', notice: null, onReprint: () => undefined, onDone: () => undefined, ...(printed === undefined ? {} : { printed }) }));
   it('says Print receipt when nothing was printed at payment, Reprint when it was [kills: one label for both]', () => {

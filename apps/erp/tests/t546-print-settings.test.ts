@@ -48,7 +48,7 @@ const body = (store: Record<string, unknown> = {}): Record<string, unknown> => (
 describe('paymentPartOf: the cached snapshot must carry the till\'s printer settings', () => {
   it('a current snapshot gives store.receiptCopies as sent (no paper: that is the tablet\'s own, W-05)', async () => {
     const { paymentPartOf } = await part();
-    expect(paymentPartOf(body({ receiptCopies: 2 }))?.store).toEqual({ storeId: id(1), name: 'Lipa', terminalNo: 2, vatRegistered: true, receiptCopies: 2, autoPrintReceipt: false, mode: 'live' });
+    expect(paymentPartOf(body({ receiptCopies: 2 }))?.store).toEqual({ storeId: id(1), name: 'Lipa', terminalNo: 2, vatRegistered: true, receiptCopies: 2, autoPrintReceipt: false, autoPrintTableCode: true, mode: 'live' });
     expect(paymentPartOf(body())?.store).toMatchObject({ receiptCopies: 1 });
   });
 

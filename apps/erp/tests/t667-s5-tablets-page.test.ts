@@ -57,7 +57,7 @@ const staff = (over: Partial<StaffRowView> = {}): StaffRowView => ({
 });
 const tablet = (over: Record<string, unknown> = {}) => ({
   id: 'tab-1', tabletNo: 1, posEnabled: true, clockOn: false, stockroomEnabled: false, label: 'Counter 1', state: 'ready' as const, lastUsedAt: new Date('2026-12-01T01:12:00Z'), pairedAt: new Date('2026-11-01T01:00:00Z'), pairedByName: 'Admin', signedIn: null as { name: string; since: Date } | null,
-  register: { terminalId: 'reg-1', terminalNo: 1, copies: 1, autoPrint: false }, ...over,
+  register: { terminalId: 'reg-1', terminalNo: 1, copies: 1, autoPrint: false, tableQr: true }, ...over,
 });
 const store = (over: Partial<StoreTabletsView> = {}): StoreTabletsView => ({
   store: STORE, tablets: [tablet()], earlier: [], staff: [staff()], tills: { terminals: [], freePairings: [] } as never, cashierLimit: 1, canSetLimit: true, clock: null, canClock: true, ...over,
@@ -181,6 +181,18 @@ describe('S5 the page', () => {
     expect(html).not.toContain('name="paperSent"');
   });
 
+  it('T-805: its Edit has both print switches, each showing the saved value, and the marker that says the second one was sent', async () => {
+    H.view = view([store({ tablets: [tablet({ register: { terminalId: 'reg-1', terminalNo: 1, copies: 1, autoPrint: false, tableQr: true } })] })]);
+    const html = await render();
+    const box = (name: string) => html.match(new RegExp('<input[^>]*name="' + name + '"[^>]*/>'))![0];
+    expect(box('autoPrintReceipt')).not.toContain('checked');
+    expect(box('autoPrintTableCode')).toContain('checked');
+    expect(html).toContain('name="autoPrintTableCodeSent"');
+    expect(text(html)).toContain('Print table QR when a table starts');
+    const action = read('apps/erp/src/app/settings/tablets/actions.ts');
+    expect(action).toContain("fd.has('autoPrintTableCodeSent') ? { autoPrintTableCode: str(fd, 'autoPrintTableCode') === 'on' } : {}");
+  });
+
   it('Who can sign in here: one short row - Employee ID bold and plain (7, not SE-007), name and the Cashier chip', async () => {
     const html = await render();
     expect(html).toMatch(/font-semibold[^>]*aria-label="Employee ID 7"[^>]*>7</);
@@ -265,7 +277,7 @@ describe('S5 the page', () => {
 
 describe('T-676 R7 the page shows who is signed in on each tablet, and the per-store limit', () => {
   it('each tablet says "Signed in now: <name> since <time>" or "Nobody"', async () => {
-    H.view = view([store({ tablets: [tablet({ id: 'tab-1', label: 'Tablet 1', signedIn: { name: 'Ana Reyes', since: new Date('2026-12-01T03:05:00Z') } }), tablet({ id: 'tab-2', label: 'Tablet 2', register: { terminalId: 'reg-2', terminalNo: 2, copies: 1, autoPrint: false } })] })]);
+    H.view = view([store({ tablets: [tablet({ id: 'tab-1', label: 'Tablet 1', signedIn: { name: 'Ana Reyes', since: new Date('2026-12-01T03:05:00Z') } }), tablet({ id: 'tab-2', label: 'Tablet 2', register: { terminalId: 'reg-2', terminalNo: 2, copies: 1, autoPrint: false, tableQr: true } })] })]);
     const html = await render();
     const rows = html.split('data-signed-in').slice(1).map((r) => text(r.slice(0, r.indexOf('</p>'))));
     expect(rows, 'mutant: the line is not drawn per tablet').toHaveLength(2);

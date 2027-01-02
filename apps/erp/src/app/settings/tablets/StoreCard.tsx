@@ -104,7 +104,7 @@ function TabletsTable({ tablets, storeName, canClock }: { tablets: TabletRowView
                             {t.register ? (
                               <>
                                 <input type="hidden" name="paperSent" value="1" />
-                                <PaperFields copies={t.register.copies} autoPrint={t.register.autoPrint} />
+                                <PaperFields copies={t.register.copies} autoPrint={t.register.autoPrint} tableQr={t.register.tableQr} />
                               </>
                             ) : null}
                             <DialogActions>
@@ -136,8 +136,8 @@ function TabletsTable({ tablets, storeName, canClock }: { tablets: TabletRowView
   );
 }
 
-/** Copies and print-at-payment (paper is the tablet's own, W-05); `setTerminalPrinter` authorizes `pair_pos_tablet` at the store and owns every rule. */
-function PaperFields({ copies, autoPrint }: { copies: number; autoPrint: boolean }) {
+/** Copies, print-at-payment and the table QR (paper is the tablet's own, W-05); `setTerminalPrinter` authorizes `pair_pos_tablet` at the store and owns every rule. */
+function PaperFields({ copies, autoPrint, tableQr }: { copies: number; autoPrint: boolean; tableQr: boolean }) {
   return (
     <>
       <label className="inline-flex items-center gap-2 text-sm text-ink">
@@ -152,6 +152,10 @@ function PaperFields({ copies, autoPrint }: { copies: number; autoPrint: boolean
       </label>
       <span className="inline-flex items-center">
         <SwitchField name="autoPrintReceipt" defaultOn={autoPrint} label="Print automatically at payment" />
+      </span>
+      <span className="inline-flex items-center">
+        <input type="hidden" name="autoPrintTableCodeSent" value="1" />
+        <SwitchField name="autoPrintTableCode" defaultOn={tableQr} label="Print table QR when a table starts" />
       </span>
     </>
   );
