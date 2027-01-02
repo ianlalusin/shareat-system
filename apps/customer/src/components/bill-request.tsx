@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { Button, ErrorLine, Strip } from '@/components/ui';
 import { useCustomerData, useSession } from '@/data/provider';
 import type { ServiceState } from '@/data/types';
-import { newId } from '@/lib/ids';
+import { newUuid } from '@/lib/ids';
 import { useLive } from '@/lib/use-live';
 
 /**
@@ -28,7 +28,7 @@ export function BillRequest() {
     if (!sessionId) return;
     setBusy(true);
     setError(null);
-    requestId.current ??= newId('bill');
+    requestId.current ??= newUuid();
     const r = await data.requestBill(sessionId, requestId.current);
     setBusy(false);
     if (!r.ok) return setError(r.reason);
