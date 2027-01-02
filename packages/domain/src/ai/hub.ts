@@ -83,7 +83,7 @@ export interface AiUsageLine {
 }
 export interface AiHubView {
   masterKey: MasterKeyState;
-  /** The latest time any provider's model list was read. */
+  /** The latest time any provider's model list was read in full; a failed read does not count. */
   lastCheckedAt: Date | null;
   providers: AiProviderView[];
   models: AiModelView[];
@@ -154,7 +154,7 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
   const line = (r: { label: string; calls: number; costMicroPhp: number }): AiUsageLine => ({ label: r.label, calls: r.calls, costText: pesosText(r.costMicroPhp) });
   return {
     masterKey: masterKeyOf(deps).state,
-    lastCheckedAt: keys.reduce<Date | null>((latest, k) => (k.modelsCheckedAt && (!latest || k.modelsCheckedAt > latest) ? k.modelsCheckedAt : latest), null),
+    lastCheckedAt: keys.reduce<Date | null>((latest, k) => (k.modelsReadAt && (!latest || k.modelsReadAt > latest) ? k.modelsReadAt : latest), null),
     providers,
     models,
     order,

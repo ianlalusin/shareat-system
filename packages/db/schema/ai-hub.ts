@@ -40,6 +40,8 @@ export const aiProviderKeys = pgTable(
     keyLast4: text('key_last4').notNull(),
     /** When the provider's model list was last read (or the read was last claimed). NULL: never. Cleared when the key is replaced. T-807. */
     modelsCheckedAt: timestamp('models_checked_at', { withTimezone: true }),
+    /** When the provider's model list was last read in full. NULL: never. T-807. */
+    modelsReadAt: timestamp('models_read_at', { withTimezone: true }),
     setBy: uuid('set_by')
       .notNull()
       .references(() => persons.id, { onDelete: 'restrict' }),

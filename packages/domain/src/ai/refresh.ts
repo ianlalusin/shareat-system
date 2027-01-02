@@ -15,6 +15,7 @@ export interface RefreshResult {
 export async function refreshProviderModels(tx: Tx, orgId: string, provider: AiProvider, list: ProviderList, now: Date = new Date()): Promise<RefreshResult> {
   const found: string[] = [];
   if (!list.complete) return { found };
+  await aiHubRepo.markModelsRead(tx, orgId, provider, now);
   const stored = new Map((await aiHubRepo.listModels(tx, orgId)).filter((m) => m.provider === provider).map((m) => [m.model, m]));
   const raw = new Set(list.rawIds);
   const retiredIds = new Set(list.retiredIds);

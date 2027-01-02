@@ -24,12 +24,13 @@ export interface KeyListRow {
   updatedAt: Date | null;
   createdAt: Date;
   modelsCheckedAt: Date | null;
+  modelsReadAt: Date | null;
 }
 
 /** Every key of the org, WITHOUT the ciphertext: the provider, the last four characters, who set it and when. */
 export async function listKeys(tx: Tx, orgId: string): Promise<KeyListRow[]> {
   return tx
-    .select({ provider: aiProviderKeys.provider, keyLast4: aiProviderKeys.keyLast4, setByName: persons.displayName, updatedAt: aiProviderKeys.updatedAt, createdAt: aiProviderKeys.createdAt, modelsCheckedAt: aiProviderKeys.modelsCheckedAt })
+    .select({ provider: aiProviderKeys.provider, keyLast4: aiProviderKeys.keyLast4, setByName: persons.displayName, updatedAt: aiProviderKeys.updatedAt, createdAt: aiProviderKeys.createdAt, modelsCheckedAt: aiProviderKeys.modelsCheckedAt, modelsReadAt: aiProviderKeys.modelsReadAt })
     .from(aiProviderKeys)
     .innerJoin(persons, eq(persons.id, aiProviderKeys.setBy))
     .where(eq(aiProviderKeys.orgId, orgId))
@@ -57,7 +58,7 @@ export async function upsertKey(tx: Tx, input: { orgId: string; provider: AiProv
     .values(input)
     .onConflictDoUpdate({
       target: [aiProviderKeys.orgId, aiProviderKeys.provider],
-      set: { keyEnvelope: input.keyEnvelope, keyLast4: input.keyLast4, setBy: input.setBy, updatedAt: sql`now()`, modelsCheckedAt: null },
+      set: { keyEnvelope: input.keyEnvelope, keyLast4: input.keyLast4, setBy: input.setBy, updatedAt: sql`now()`, modelsCheckedAt: null, modelsReadAt: null },
     })
     .returning({ id: aiProviderKeys.id });
   return { id: row!.id };
@@ -200,6 +201,13 @@ export async function claimModelsCheck(tx: Tx, orgId: string, provider: AiProvid
     )
     .returning({ id: aiProviderKeys.id });
   return rows.length === 1;
+}
+
+export async function markModelsRead(tx: Tx, orgId: string, provider: AiProviderName, at: Date): Promise<void> {
+  await tx
+    .update(aiProviderKeys)
+    .set({ modelsReadAt: at })
+    .where(and(eq(aiProviderKeys.orgId, orgId), eq(aiProviderKeys.provider, provider)));
 }
 
 export async function setModelPrice(tx: Tx, orgId: string, provider: AiProviderName, model: string, centsIn: number, centsOut: number): Promise<void> {

@@ -3,7 +3,7 @@
 --
 -- WHY: a retired model must never need a code change. The app stores what each provider's list says about a model (name, family, release, retirement),
 -- a typed price (both or neither; NULL means the screen still asks), what a model replaced, whether it may replace a retired one by itself (on by default),
--- and when each provider's list was last read (so two questions at once read it once). No new table, no backfill: every new column is NULL or has a default.
+-- and when each provider's list was last claimed (so two questions at once read it once) and last actually read (what the screen shows). No new table, no backfill: every new column is NULL or has a default.
 -- GRANTS (ADR-012 s5 4a): column-level UPDATE only, as 0284 did. Nothing existing is altered but these added columns.
 
 SET LOCAL lock_timeout = '5s';
@@ -25,10 +25,11 @@ ALTER TABLE "ai_models"
 --> statement-breakpoint
 ALTER TABLE "ai_settings" ADD COLUMN "auto_replace" boolean DEFAULT true NOT NULL;
 --> statement-breakpoint
-ALTER TABLE "ai_provider_keys" ADD COLUMN "models_checked_at" timestamp with time zone;
+ALTER TABLE "ai_provider_keys" ADD COLUMN "models_checked_at" timestamp with time zone,
+	ADD COLUMN "models_read_at" timestamp with time zone;
 --> statement-breakpoint
 GRANT UPDATE ("label", "family", "released_at", "found_at", "retired_at", "cents_in", "cents_out", "replaces_model", "replaced_at") ON "ai_models" TO "shareat_app";
 --> statement-breakpoint
 GRANT UPDATE ("auto_replace") ON "ai_settings" TO "shareat_app";
 --> statement-breakpoint
-GRANT UPDATE ("models_checked_at") ON "ai_provider_keys" TO "shareat_app";
+GRANT UPDATE ("models_checked_at", "models_read_at") ON "ai_provider_keys" TO "shareat_app";
