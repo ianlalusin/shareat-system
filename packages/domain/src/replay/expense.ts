@@ -232,6 +232,8 @@ export const expenseKind: ReplayKind = {
       particulars,
       payments: mapped,
       requireItemised: false,
+      // T-808: copied from v1, so it already happened; a cap never refuses it.
+      budgetBlock: false,
     });
 
     // Post in the same transaction when the invoice is verified. PERSONAL spending names no owner in v1: it stays a draft until a person picks one (Ian, Q5).
@@ -239,7 +241,7 @@ export const expenseKind: ReplayKind = {
     let status: 'posted' | 'draft' = 'draft';
     if (invoice.status === 'verified' && !needsOwner) {
       try {
-        await approveExpense(tx, actor, made.id);
+        await approveExpense(tx, actor, made.id, { budgetBlock: false });
         status = 'posted';
       } catch (e) {
         // The domain's own sentence is the refusal (closed month, overdraft, unmapped category ...); the whole record rolls back.

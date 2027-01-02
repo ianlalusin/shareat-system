@@ -38,7 +38,13 @@ export interface InvoicePartsPickerProps {
   /** The form's rule for the particulars box. Omit on a form that has none (the draft editor): the box is then plain. */
   particularsRule?: FieldRule;
   /** Present on a form that records payments (not on the draft editor). */
-  payments?: { moneyLines: PaymentProps; invoices: Record<string, InvoiceSupplierOption>; creditFirst?: boolean };
+  payments?: {
+    moneyLines: PaymentProps;
+    invoices: Record<string, InvoiceSupplierOption>;
+    creditFirst?: boolean;
+    /** The rows of a refused save, shown while that bill and `initialPartKey` are still picked. */
+    kept?: { invoiceId: string; lines: NonNullable<MoneyLinesProps['initialLines']> };
+  };
   /** Edit mode: start on this part and these particulars. */
   initialPartKey?: string;
   initialPickedCategoryId?: string;
@@ -73,7 +79,7 @@ export function InvoicePartsPicker({
       setPartKey('');
       setPickedCategory('');
     };
-    sync();
+    setPicked(field.value); // on mount the part is kept: a refused save reopens on it
     field.addEventListener('change', sync);
     return () => field.removeEventListener('change', sync);
   }, [invoiceField, fixedInvoiceId]);
@@ -94,6 +100,8 @@ export function InvoicePartsPicker({
     const next = view?.parts.find((p) => p.key === key);
     if (next) setParticulars(particularsOf(next));
   };
+
+  const keptLines = payments?.kept && payments.kept.invoiceId === picked && partKey === (initialPartKey ?? '') ? payments.kept.lines : undefined;
 
   const offered = useMemo(() => categories.filter((c) => c.isActive), [categories]);
   const method = payments?.creditFirst && payments.invoices[picked]?.creditTermsDays != null ? 'credit' : 'cash';
@@ -198,7 +206,7 @@ export function InvoicePartsPicker({
             {...payments.moneyLines}
             invoices={payments.invoices}
             invoiceField={fixedInvoiceId ? 'supplierInvoiceId' : invoiceField}
-            initialLines={part && hasLeft(part.left) ? [{ method, amount: part.left, moneyAccountId: null }] : undefined}
+            initialLines={keptLines ?? (part && hasLeft(part.left) ? [{ method, amount: part.left, moneyAccountId: null }] : undefined)}
           />
         </div>
       )}

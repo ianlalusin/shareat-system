@@ -9,7 +9,7 @@ import { vi } from 'vitest';
  *
  * CONTRACT PINNED HERE (spec silent; the builder matches):
  *  - record id = the cap's category id (the page is already one store + one period, so the category is unique on it).
- *  - allow-list = amount, autoReissue, reissueInterval. NOT storeId, periodKey, categoryId.
+ *  - allow-list = amount, autoReissue, reissueInterval, blockOver (T-808). NOT storeId, periodKey, categoryId.
  *  - SPEC GAP (same as S1's supplier): each cap's form sits inside its own closed <details>. A reopened (or dropped)
  *    cap must be VISIBLE, so the page opens THAT cap's <details> when it has a typed view; the other cap stays closed.
  *  - the refusal puts the person back on the same store + period (nav keys store, period), so the page can find the cap.

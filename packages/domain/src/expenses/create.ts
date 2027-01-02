@@ -45,6 +45,7 @@ import { assertLivePaymentMethod, type ExpensePaymentMethod } from './routing';
 import { buildInvoiceParts, NOT_ITEMISED_SENTENCE, partsRefusal } from './parts';
 import { refuse, gone } from '../shared/refusal';
 import { parseDecimalInput } from '../shared/money-input';
+import { assertWithinBudget } from '../budgets/block';
 import {
   amountWithinRemainingCheck,
   buildNewExpenseFacts,
@@ -108,6 +109,8 @@ export interface CreateExpenseInput {
    * recurring-expense job) and for legacy fixtures. This input is the ONE place the option lives.
    */
   requireItemised?: boolean;
+  /** T-808: `false` skips the blocking budget cap. Only the v1 replay and the recurring job pass it. */
+  budgetBlock?: false;
 }
 
 export interface CreateExpenseResult {
@@ -238,6 +241,10 @@ async function runCreateExpense(tx: Tx, actor: Actor, input: CreateExpenseInput)
       `createExpense: ${supplier.name} is cash-on-delivery (credit_terms_days is null) — a credit payment cannot be recorded against it`,
       needsTerms.sentence,
     );
+  }
+
+  if (input.budgetBlock !== false) {
+    await assertWithinBudget(tx, actor.orgId, { storeId: input.storeId, categoryId: input.categoryId, businessDate: invoice.invoiceDate }, totalAmount, 'save');
   }
 
   const { id } = await expensesRepo.insertExpense(tx, {

@@ -922,6 +922,23 @@ describe('T-655 table names', () => {
   });
 });
 
+// T-808: the domain refuses this first, so it goes straight to SQL.
+describe('T-808 blocking caps', () => {
+  it('expense_budgets_block_over_interval_check', async () => {
+    const code = uid('t808-cap');
+    const [o] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
+    const [st] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${o!.id}, ${uid('store')}, 'Store') returning id`;
+    const [c] = await sql<{ id: string }[]>`insert into expense_categories (org_id, "group", category) values (${o!.id}, 'OPEX', 'Employee Food') returning id`;
+    const err = await provoke(
+      () => sql`insert into expense_budgets (org_id, store_id, category_id, period_key, amount, auto_reissue, reissue_interval, block_over)
+                values (${o!.id}, ${st!.id}, ${c!.id}, '202701', 100, true, 'weekly', true)`,
+    );
+    const row = record('expense_budgets_block_over_interval_check', err);
+    expect(row.constraintName).toBe('expense_budgets_block_over_interval_check');
+    expect(row.message).toBe(CONSTRAINT_MESSAGES.expense_budgets_block_over_interval_check);
+  });
+});
+
 it('sanity: every CONSTRAINT_MESSAGES key was exercised above', () => {
   const exercised = new Set(rows.map((r) => r.key));
   const missing = Object.keys(CONSTRAINT_MESSAGES).filter((k) => !exercised.has(k));
@@ -931,5 +948,5 @@ it('sanity: every CONSTRAINT_MESSAGES key was exercised above', () => {
   // T-193: 50 -> 53, three real statutory payment errors above.
   // T-502: 53 -> 72, fourteen real item-catalog errors plus five sub-category errors above (re-measured).
   // T-502 section 13 (A6): 72 -> 74, the two service-not-a-variation CHECK keys (re-measured).
-  expect(rows.length).toBe(81); // T-785: +stock_locations_receiving_not_default_check. T-660 amendment: +store_attendance_config_short_confirm_threshold_check; T-598 DEF-507 suppliers_org_name_key; T-502 S4: +items_org_name_key; T-592: +2 (the two sales_channels store-code keys); T-655: +pos_stands_store_active_name_key
+  expect(rows.length).toBe(82); // T-808: +expense_budgets_block_over_interval_check. T-785: +stock_locations_receiving_not_default_check. T-660 amendment: +store_attendance_config_short_confirm_threshold_check; T-598 DEF-507 suppliers_org_name_key; T-502 S4: +items_org_name_key; T-592: +2 (the two sales_channels store-code keys); T-655: +pos_stands_store_active_name_key
 });

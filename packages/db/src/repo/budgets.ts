@@ -13,7 +13,7 @@
  * `budgets.test.ts` case 2 is that exact scenario, and it is the one test that catches a wrong
  * implementation. (DEF-193 records the same collision from the other direction.)
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { expenseBudgets, type ReissueInterval } from '../../schema/expense-budgets';
 import { compare, money, subtract, type Money } from '@shareat/core/money';
@@ -21,7 +21,7 @@ import type { SafeInsert } from './numeric-input';
 
 /** T-371 C2: the writer's input — every numeric column a branded `Decimal`; `amount` is (14,2). */
 type BudgetInsert = SafeInsert<typeof expenseBudgets>;
-type BudgetKeys = 'orgId' | 'storeId' | 'categoryId' | 'periodKey' | 'autoReissue' | 'reissueInterval';
+type BudgetKeys = 'orgId' | 'storeId' | 'categoryId' | 'periodKey' | 'autoReissue' | 'reissueInterval' | 'blockOver';
 
 export interface ExpenseBudgetRow {
   id: string;
@@ -32,6 +32,7 @@ export interface ExpenseBudgetRow {
   amount: string;
   autoReissue: boolean;
   reissueInterval: ReissueInterval | null;
+  blockOver: boolean;
   reissuedFromId: string | null;
   lastResetAt: Date | null;
 }
@@ -86,7 +87,7 @@ export async function listForStorePeriod(
   const rows = (await tx.execute(sql`
     select b.id, b.org_id, b.store_id, b.category_id, b.period_key,
            b.amount::text as amount, b.auto_reissue, b.reissue_interval,
-           b.reissued_from_id, b.last_reset_at,
+           b.block_over, b.reissued_from_id, b.last_reset_at,
            c."group" as category_group, c.category, c.account_code,
            coalesce((
              select sum(e.total_amount)
@@ -117,6 +118,7 @@ export async function listForStorePeriod(
       amount,
       autoReissue: r.auto_reissue === true,
       reissueInterval: (r.reissue_interval as ReissueInterval | null) ?? null,
+      blockOver: r.block_over === true,
       reissuedFromId: r.reissued_from_id ? String(r.reissued_from_id) : null,
       lastResetAt: r.last_reset_at ? new Date(String(r.last_reset_at)) : null,
       categoryGroup: String(r.category_group),
@@ -183,18 +185,35 @@ export async function getById(tx: Tx, orgId: string, id: string): Promise<Expens
   return row as ExpenseBudgetRow | undefined;
 }
 
+export async function getByEnvelope(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  categoryId: string,
+  periodKey: string,
+): Promise<ExpenseBudgetRow | undefined> {
+  const [row] = await tx
+    .select()
+    .from(expenseBudgets)
+    .where(and(eq(expenseBudgets.orgId, orgId), eq(expenseBudgets.storeId, storeId), eq(expenseBudgets.categoryId, categoryId), eq(expenseBudgets.periodKey, periodKey)))
+    .limit(1);
+  return row as ExpenseBudgetRow | undefined;
+}
+
 /**
  * Set or replace one envelope.
  *
  * ⭐ `ON CONFLICT` on the unique envelope, so re-setting a cap for a period that already has one
  * is an EDIT rather than a duplicate-key error a screen would have to explain. ⚠️ `last_reset_at`
- * is deliberately NOT touched here — editing an amount mid-week must not silently restart the
- * window and forgive the week's spending.
+ * is deliberately NOT touched for a reset interval: editing an amount mid-week must not silently
+ * restart the window and forgive the week's spending. A one-month or month-or-longer cap clears
+ * it (T-808), or a cap moved from weekly would keep counting from the old week.
  */
 export async function setBudget(
   tx: Tx,
   input: Required<Pick<BudgetInsert, BudgetKeys>> & { amount: Money; createdBy: string },
 ): Promise<{ id: string }> {
+  const windowed = ['daily', 'weekly', 'bi_weekly'].includes(input.reissueInterval ?? '');
   const [row] = await tx
     .insert(expenseBudgets)
     .values(input)
@@ -204,6 +223,8 @@ export async function setBudget(
         amount: input.amount,
         autoReissue: input.autoReissue,
         reissueInterval: input.reissueInterval,
+        blockOver: input.blockOver,
+        ...(windowed ? {} : { lastResetAt: null }),
         updatedAt: sql`now()`,
       },
     })
@@ -212,18 +233,128 @@ export async function setBudget(
 }
 
 /** ⚠️ Removing a cap is not the same as setting it to zero — it means "no cap", so the row goes. */
+/**
+ * Stop the caps of earlier months from rolling forward. Each month's row keeps its own renewal switch, so without this a manager who
+ * ends the newest one leaves last month's still renewing, and the cap comes back (T-808).
+ */
+export async function stopEarlierRenewals(tx: Tx, b: Pick<ExpenseBudgetRow, 'orgId' | 'storeId' | 'categoryId' | 'periodKey'>): Promise<void> {
+  await tx
+    .update(expenseBudgets)
+    .set({ autoReissue: false, updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(expenseBudgets.orgId, b.orgId),
+        eq(expenseBudgets.storeId, b.storeId),
+        eq(expenseBudgets.categoryId, b.categoryId),
+        eq(expenseBudgets.autoReissue, true),
+        lt(expenseBudgets.periodKey, b.periodKey),
+      ),
+    );
+}
+
 export async function removeBudget(tx: Tx, orgId: string, id: string): Promise<void> {
   await tx.delete(expenseBudgets).where(and(eq(expenseBudgets.id, id), eq(expenseBudgets.orgId, orgId)));
 }
 
-/** Every auto-reissuing budget in an org, newest period first — the job's input. */
-export async function listAutoReissuing(tx: Tx, orgId: string): Promise<ExpenseBudgetRow[]> {
+/** Every auto-reissuing budget in an org (or of one store and category), newest period first — the job's input. */
+export async function listAutoReissuing(
+  tx: Tx,
+  orgId: string,
+  envelope?: { storeId: string; categoryId: string },
+): Promise<ExpenseBudgetRow[]> {
   const rows = await tx
     .select()
     .from(expenseBudgets)
-    .where(and(eq(expenseBudgets.orgId, orgId), eq(expenseBudgets.autoReissue, true)))
+    .where(
+      and(
+        eq(expenseBudgets.orgId, orgId),
+        eq(expenseBudgets.autoReissue, true),
+        envelope ? and(eq(expenseBudgets.storeId, envelope.storeId), eq(expenseBudgets.categoryId, envelope.categoryId)) : undefined,
+      ),
+    )
     .orderBy(sql`period_key desc`);
   return rows as ExpenseBudgetRow[];
+}
+
+/**
+ * The row each store and category rolls forward from: the first seen, given rows newest first. The one rule the renewal job and a
+ * blocking cap for a month with no row of its own both use (T-808).
+ */
+export function newestPerEnvelope(rows: readonly ExpenseBudgetRow[]): Map<string, ExpenseBudgetRow> {
+  const newest = new Map<string, ExpenseBudgetRow>();
+  for (const b of rows) {
+    const key = `${b.storeId}:${b.categoryId}`;
+    if (!newest.has(key)) newest.set(key, b);
+  }
+  return newest;
+}
+
+/** The cap row that blocks this month, or null: the month's own row, else the Monthly one the job would roll forward to it. */
+export async function blockingCapIdFor(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  categoryId: string,
+  periodKey: string,
+): Promise<string | null> {
+  let row = await getByEnvelope(tx, orgId, storeId, categoryId, periodKey);
+  if (!row) {
+    const [source] = [...newestPerEnvelope(await listAutoReissuing(tx, orgId, { storeId, categoryId })).values()];
+    // Never backwards: a month before the renewing row has no limit.
+    if (source && source.reissueInterval === 'monthly' && source.periodKey < periodKey) row = source;
+  }
+  return row?.blockOver ? row.id : null;
+}
+
+/** Categories that have ever had a blocking cap at this store: the only ones a month can be blocked for. */
+export async function categoriesWithBlockingCap(tx: Tx, orgId: string, storeId: string): Promise<string[]> {
+  const rows = await tx
+    .selectDistinct({ categoryId: expenseBudgets.categoryId })
+    .from(expenseBudgets)
+    .where(and(eq(expenseBudgets.orgId, orgId), eq(expenseBudgets.storeId, storeId), eq(expenseBudgets.blockOver, true)));
+  return rows.map((r) => r.categoryId);
+}
+
+/** Lock cap rows, in id order. */
+export async function lockBudgetRows(tx: Tx, orgId: string, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await tx
+    .select({ id: expenseBudgets.id })
+    .from(expenseBudgets)
+    .where(and(eq(expenseBudgets.orgId, orgId), inArray(expenseBudgets.id, [...ids])))
+    .orderBy(expenseBudgets.id)
+    .for('update');
+}
+
+/**
+ * The blocking cap of one store, category and month, with what is posted and what waits against it (T-808), or null when no cap
+ * blocks. `lock` takes the row `FOR UPDATE` first, so the sums that follow see whatever committed while it waited.
+ */
+export async function blockingCapFor(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  categoryId: string,
+  periodKey: string,
+  options: { lock: boolean; exceptExpenseId?: string },
+): Promise<{ budgetId: string; cap: Money; posted: Money; drafts: Money } | null> {
+  const id = await blockingCapIdFor(tx, orgId, storeId, categoryId, periodKey);
+  if (!id) return null;
+  const query = tx
+    .select({ amount: expenseBudgets.amount, blockOver: expenseBudgets.blockOver })
+    .from(expenseBudgets)
+    .where(and(eq(expenseBudgets.orgId, orgId), eq(expenseBudgets.id, id)));
+  const [row] = options.lock ? await query.for('update') : await query;
+  if (!row?.blockOver) return null;
+  const except = options.exceptExpenseId ? sql`and e.id <> ${options.exceptExpenseId}` : sql``;
+  const [sums] = (await tx.execute(sql`
+    select coalesce(sum(e.total_amount) filter (where e.status = 'posted'), 0)::text as posted,
+           coalesce(sum(e.total_amount) filter (where e.status = 'draft' ${except}), 0)::text as drafts
+    from expenses e
+    where e.org_id = ${orgId} and e.store_id = ${storeId} and e.category_id = ${categoryId}
+      and to_char(e.business_date, 'YYYYMM') = ${periodKey}
+  `)) as unknown as Record<string, string>[];
+  return { budgetId: id, cap: money(row.amount), posted: money(sums!.posted!), drafts: money(sums!.drafts!) };
 }
 
 /**
