@@ -33,9 +33,12 @@ beforeEach(() => {
   replaced.length = 0;
   // The table updates the URL with history.replaceState (no server round-trip); this fake keeps `query` in step like Next's useSearchParams does.
   (window as unknown as { happyDOM: { setURL(u: string): void } }).happyDOM.setURL('http://localhost/x');
+  // Next marks its own history entries with __NA and does not re-render for a call that carries the mark.
+  realReplaceState.call(window.history, { __NA: true }, '', window.location.href);
   vi.spyOn(window.history, 'replaceState').mockImplementation((st, t, url) => {
-    realReplaceState.call(window.history, st, t, url);
+    realReplaceState.call(window.history, { ...st, __NA: true }, t, url);
     replaced.push(String(url));
+    if (st?.__NA) return;
     query = String(url).includes('?') ? String(url).split('?')[1]! : '';
   });
   vi.useFakeTimers();
