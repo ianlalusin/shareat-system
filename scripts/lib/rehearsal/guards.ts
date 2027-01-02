@@ -29,13 +29,25 @@ export function resolveTargetUrl(env: Env): string | undefined {
   return v !== undefined && v.trim() !== '' ? v.trim() : undefined;
 }
 
+/** The driver and libpq take these from the query string over the name and user that were checked. */
+const OVERRIDE_KEYS = ['database', 'db', 'dbname', 'user'];
+
+export function overridesDatabaseOrUser(raw: string | undefined): boolean {
+  if (!raw) return false;
+  try {
+    return [...new URL(raw).searchParams.keys()].some((k) => OVERRIDE_KEYS.includes(k.toLowerCase()));
+  } catch {
+    return false;
+  }
+}
+
 /** Host (lower case) and database name of a URL, or null when it does not parse. Never throws, never echoes the URL. */
 export function parseDbUrl(raw: string | undefined): { host: string; database: string } | null {
   if (!raw) return null;
   try {
     const u = new URL(raw);
     // A comma means a multi-host URL (libpq tries each), and ?host= / ?hostaddr= override the authority: neither is a single known host.
-    if (!u.hostname || u.hostname.includes(',') || u.searchParams.has('host') || u.searchParams.has('hostaddr')) return null;
+    if (!u.hostname || u.hostname.includes(',') || u.searchParams.has('host') || u.searchParams.has('hostaddr') || overridesDatabaseOrUser(raw)) return null;
     return { host: u.hostname.toLowerCase().replace(/\.+$/, ''), database: decodeURIComponent(u.pathname.replace(/^\//, '')) };
   } catch {
     return null;
@@ -58,6 +70,10 @@ export function databaseRefusals(raw: string | undefined, env: Env, label: strin
 } {
   const refusals: string[] = [];
   const parsed = parseDbUrl(raw);
+  if (overridesDatabaseOrUser(raw)) {
+    refusals.push(`${label}: the address carries database=, db=, dbname= or user=, which would override the checked database or user`);
+    return { refusals, parsed: null };
+  }
   if (!parsed) {
     refusals.push(`${label}: no usable database URL`);
     return { refusals, parsed: null };
@@ -74,6 +90,7 @@ export function databaseRefusals(raw: string | undefined, env: Env, label: strin
     ...alsoDistinctFrom.map((u, i): [string, string | undefined] => [`the target (${i + 1})`, u]),
   ];
   for (const [name, other] of others) {
+    if (overridesDatabaseOrUser(other)) refusals.push(`${label}: ${name} carries database=, db=, dbname= or user=, which would override the checked database or user`);
     const o = parseDbUrl(other);
     if (o && o.host === parsed.host && o.database === parsed.database) {
       refusals.push(`${label}: same host and database as ${name}`);

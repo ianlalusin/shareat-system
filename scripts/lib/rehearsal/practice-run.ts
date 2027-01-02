@@ -6,11 +6,11 @@ import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { authorize, type Actor } from '@shareat/auth';
 import { addDays, parseBusinessDate } from '@shareat/core/datetime';
-import { closeDb, fiscalPeriodsRepo, masterLinksRepo, moneyAccountsRepo, v1ReplayRepo, withOrgPrincipal } from '@shareat/db';
-import { livePorts, loadMatch, postEntry, REPLAY_KINDS, replayRun, wipeReplay, type ReplayContext, type V1Lister } from '@shareat/domain';
+import { closeDb, fiscalPeriodsRepo, masterLinksRepo, moneyAccountsRepo, salesDaysRepo, v1ReplayRepo, withOrgPrincipal } from '@shareat/db';
+import { livePorts, loadMatch, postEntry, RefusalError, REPLAY_KINDS, replayRun, submitSalesDay, verifySalesDay, wipeReplay, type ReplayContext, type V1Lister } from '@shareat/domain';
 import { parseDbUrl, productionHosts, REHEARSAL_DB_RE } from './guards';
 import { writeSecret } from './journal';
-import { PRACTICE_KINDS, scrubSentence, type ChildInput, type ChildResult, type KindRow, type WipeResult } from './practice';
+import { doubledEntries, PRACTICE_KINDS, scrubSentence, type ChildInput, type ChildResult, type KindRow, type LedgerEntryRef, type WipeResult } from './practice';
 
 const PRACTICE_PESOS = 10_000_000n;
 const EQUITY = '3900';
@@ -73,7 +73,7 @@ async function openMonths(sql: postgres.Sql, from: string, to: string): Promise<
 }
 
 /** Made-up money in the drawer, the safe and each linked online account, against opening equity, once per store. */
-async function postPracticeOpening(actor: Actor, storeId: string, date: string): Promise<ChildResult['opening']> {
+async function postPracticeOpening(actor: Actor, storeId: string, date: string): Promise<Omit<ChildResult['opening'], 'date'>> {
   return withOrgPrincipal(actor.orgId, async (tx) => {
     await authorize(tx, actor, 'run_cutover', {});
     const linked = new Set((await masterLinksRepo.linksFor(tx, actor.orgId, 'money_account')).map((l) => l.v2Id));
@@ -103,18 +103,59 @@ async function postPracticeOpening(actor: Actor, storeId: string, date: string):
         ...equity,
       ],
     });
-    return { date, posted: created, accounts: accounts.length };
+    return { posted: created, accounts: accounts.length };
   });
 }
 
 const linksOfOrg = (orgId: string) => withOrgPrincipal(orgId, (tx) => v1ReplayRepo.listLinks(tx, orgId));
 const landedOfOrg = async (orgId: string) => (await linksOfOrg(orgId)).filter((l) => l.state === 'landed');
 
+/** Every name and v1 id the copy knows, for the scrubber. */
+async function knownNames(sql: postgres.Sql, into: Set<string>): Promise<Set<string>> {
+  for (const r of await sql<{ n: string }[]>`
+    select display_name as n from persons union select name from suppliers union select name from customers
+    union select name from money_accounts union select name from stores union select v1_id from v1_master_links
+    union select v1_erp_store_id from pos_v1_store_links where v1_erp_store_id is not null union select pos_store_id from pos_v1_store_links`) into.add(r.n);
+  return into;
+}
+
+/** The landed sales days of the range: submitted by the --by person and verified by the verifier, one transaction per day, through the domain's own rules. */
+async function verifyLandedDays(input: ChildInput, submitter: Actor, verifier: Actor, notes: string[]): Promise<{ now: number; already: number; refused: string[] }> {
+  const out = { now: 0, already: 0, refused: [] as string[] };
+  const days = (await linksOfOrg(input.orgId)).filter(
+    (l) => l.kind === 'sales_day' && l.state === 'landed' && l.storeId === input.storeId && l.businessDate !== null && l.businessDate >= input.from && l.businessDate <= input.to,
+  );
+  for (const link of days) {
+    try {
+      await withOrgPrincipal(input.orgId, async (tx) => {
+        const day = await salesDaysRepo.getById(tx, input.orgId, link.v2Id!);
+        if (!day || day.status === 'voided') return;
+        if (day.status === 'verified') {
+          out.already += 1;
+          return;
+        }
+        if (day.status === 'open') await submitSalesDay(tx, submitter, day.id);
+        await verifySalesDay(tx, verifier, day.id);
+        out.now += 1;
+      });
+    } catch (e) {
+      // The transaction is rolled back, so the day stays as it was.
+      if (e instanceof RefusalError) out.refused.push(e.userMessage);
+      else notes.push(`verify sales day ${link.businessDate}: ${e instanceof Error ? e.message : 'error'}`);
+    }
+  }
+  return out;
+}
+
 async function run(input: ChildInput, sql: postgres.Sql, lister: V1Lister, ctx: ReplayContext): Promise<ChildResult> {
   const actor: Actor = { orgId: input.orgId, personId: input.operatorId };
   const sensitive = new Set<string>();
   const monthsOpened = await openMonths(sql, input.from, input.to);
-  const opening = await postPracticeOpening(actor, input.storeId, addDays(parseBusinessDate(input.from), -1));
+  const wanted = addDays(parseBusinessDate(input.from), -1);
+  const posted = await postPracticeOpening(actor, input.storeId, wanted);
+  // A rerun keeps the opening it finds, so the date printed is the entry's own.
+  const [entry] = await sql<{ d: string }[]>`select entry_date::text as d from journal_entries where idempotency_key = ${'practice-opening:' + input.storeId}`;
+  const opening = { date: entry?.d ?? wanted, ...posted };
   const ports = livePorts({ lister: remembering(lister, sensitive), ctx });
   const notes: string[] = [];
   const replay = async (kind: string, to: string) => {
@@ -124,15 +165,23 @@ async function run(input: ChildInput, sql: postgres.Sql, lister: V1Lister, ctx: 
   };
 
   const rows: KindRow[] = [];
+  let verified = { now: 0, already: 0, refused: [] as string[] };
+  let verifyErrors = 0;
   for (const kind of PRACTICE_KINDS) {
+    if (kind === 'remittance') {
+      const failed: string[] = [];
+      verified = await verifyLandedDays(input, actor, { orgId: input.orgId, personId: input.verifierId ?? input.operatorId }, failed);
+      verifyErrors = failed.length;
+      notes.push(...failed);
+    }
     const c = await replay(kind, input.to);
     rows.push({ kind, read: c.seen, landed: c.landed, refused: c.refused, already: c.alreadyLanded + c.changedInV1, errors: c.errors });
   }
 
-  for (const r of await sql<{ n: string }[]>`
-    select display_name as n from persons union select name from suppliers union select name from customers
-    union select name from money_accounts union select name from stores union select v1_id from v1_master_links`) sensitive.add(r.n);
-  const refusedLinks = (await linksOfOrg(input.orgId)).filter((l) => l.state === 'refused' && l.storeId === input.storeId && PRACTICE_KINDS.includes(l.kind));
+  await knownNames(sql, sensitive);
+  const refusedLinks = (await linksOfOrg(input.orgId)).filter(
+    (l) => l.state === 'refused' && l.storeId === input.storeId && PRACTICE_KINDS.includes(l.kind) && l.businessDate !== null && l.businessDate >= input.from && l.businessDate <= input.to,
+  );
   const grouped = new Map<string, ChildResult['refusals'][number]>();
   for (const l of refusedLinks) {
     const sentence = scrubSentence(l.reason ?? '', sensitive);
@@ -146,7 +195,16 @@ async function run(input: ChildInput, sql: postgres.Sql, lister: V1Lister, ctx: 
 
   const third = addDays(parseBusinessDate(input.from), 2);
   const secondTo = third < input.to ? third : input.to;
-  const entries = async (): Promise<number> => (await sql<{ n: number }[]>`select count(*)::int as n from journal_entries where org_id = ${input.orgId}`)[0]!.n;
+  for (const reason of verified.refused) {
+    const sentence = scrubSentence(reason, sensitive);
+    const key = `verification|${sentence}`;
+    const g = grouped.get(key) ?? { kind: 'sales day verification', sentence, count: 0 };
+    g.count += 1;
+    grouped.set(key, g);
+  }
+  const entries = async (): Promise<LedgerEntryRef[]> => [
+    ...(await sql<LedgerEntryRef[]>`select id::text as id, source_type || '|' || source_id as source from journal_entries where org_id = ${input.orgId}`),
+  ];
   const before = await landedOfOrg(input.orgId);
   const entriesBefore = await entries();
   let landedAgain = 0;
@@ -160,8 +218,7 @@ async function run(input: ChildInput, sql: postgres.Sql, lister: V1Lister, ctx: 
   const idOf = new Map(after.map((l) => [`${l.kind}|${l.v1Path}`, l.v2Id]));
   const moved = before.filter((l) => idOf.get(`${l.kind}|${l.v1Path}`) !== l.v2Id).length;
   const shared = after.length - new Set(after.map((l) => `${l.kind}|${l.v2Id}`)).size;
-  // With nothing newly landed, a new journal entry can only be a second copy.
-  const posted = landedAgain === 0 && (await entries()) !== entriesBefore ? 1 : 0;
+  const doubled = doubledEntries(entriesBefore, await entries(), landedAgain);
 
   writeSecret(
     input.fullFile,
@@ -179,12 +236,13 @@ async function run(input: ChildInput, sql: postgres.Sql, lister: V1Lister, ctx: 
   return {
     envNames: Object.keys(process.env).sort(),
     monthsOpened,
+    verified: { now: verified.now, already: verified.already },
     opening,
-    rows,
+    rows: rows.map((r) => (r.kind === 'sales_day' ? { ...r, errors: r.errors + verifyErrors } : r)),
     refusals: [...grouped.values()].sort((a, b) => PRACTICE_KINDS.indexOf(a.kind) - PRACTICE_KINDS.indexOf(b.kind) || b.count - a.count),
     errorNotes: [...new Set(notes.map((n) => scrubSentence(n.replace(/^stores\/[^ ]+: /, ''), sensitive)))],
     compare: PRACTICE_KINDS.map((kind) => ({ kind, days: differing.filter((m) => m.kind === kind).map((m) => m.businessDate) })),
-    secondRun: { from: input.from, to: secondTo, landedTwice: moved + shared + posted, landedAfterRefusal: landedAgain, errors: secondErrors },
+    secondRun: { from: input.from, to: secondTo, landedTwice: moved + shared + doubled, landedAfterRefusal: landedAgain, errors: secondErrors },
   };
 }
 
@@ -193,6 +251,7 @@ async function wipe(input: ChildInput, sql: postgres.Sql, lister: V1Lister): Pro
   const ports = livePorts({ lister });
   let wiped = 0;
   const notes: string[] = [];
+  const names = await knownNames(sql, new Set<string>());
   for (const { orgId, personId } of input.operators) {
     // Up to three rounds: a record kept because something later still stood on it goes on the next.
     for (let round = 0; round < 3; round += 1) {
@@ -207,14 +266,14 @@ async function wipe(input: ChildInput, sql: postgres.Sql, lister: V1Lister): Pro
         const from = back > first ? back : first;
         const { counts } = await wipeReplay({ orgId, operatorId: personId, kinds, from, to }, ports);
         wiped += counts.wiped;
-        notes.push(...counts.errorNotes.map((n) => scrubSentence(n.replace(/^stores\/[^ ]+ /, ''), [])));
+        notes.push(...counts.errorNotes.map((n) => scrubSentence(n.replace(/^stores\/[^ ]+ /, ''), names)));
         if (from === first) break;
         to = addDays(parseBusinessDate(from), -1);
       }
     }
   }
   const [left] = await sql<{ n: number }[]>`select count(*)::int as n from v1_replay_links where state = 'landed'`;
-  return { wiped, left: left!.n, errorNotes: [...new Set(notes)].slice(0, 10) };
+  return { envNames: Object.keys(process.env).sort(), wiped, left: left!.n, errorNotes: [...new Set(notes)].slice(0, 10) };
 }
 
 export async function runPracticeChild(lister: V1Lister | null, ctx: ReplayContext = {}): Promise<void> {
@@ -233,5 +292,5 @@ export async function runPracticeChild(lister: V1Lister | null, ctx: ReplayConte
 
 export function reportChildFailure(err: unknown): void {
   const message = err instanceof Error ? ((err as Error & { userMessage?: string }).userMessage ?? err.message) : String(err);
-  console.error(`practice child failed: ${scrubSentence(message.replace(/postgres(ql)?:\/\/[^ ]+/gi, '<url>'), [])}`);
+  console.error(`practice child failed: ${scrubSentence(message, [])}`);
 }

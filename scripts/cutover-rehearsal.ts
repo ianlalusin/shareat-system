@@ -5,7 +5,7 @@
  *   start | migrate | predump | purge --by <personId> | mark <step> start|end [--by] | app-env-check --env-file <path> |
  *   rollback-check --against <ENV_NAME> | verify [--after-post] | report [--out-dir <dir>]   (verify / report: T-394 S2)
  *
- *   practice --store <id> --from <date> --to <date> --by <personId> [--dry-run]   (T-809: lib/rehearsal/practice.ts)
+ *   practice --store <id> --from <date> --to <date> --by <personId> [--verify-by <personId>] [--without-sales] [--dry-run]   (T-809: lib/rehearsal/practice.ts)
  *
  * Every subcommand except app-env-check re-runs the target guards (R3) BEFORE the first write; `start` and `purge` also require that
  * no other session is connected. The tool has no purge SQL: `purge` runs the real scripts/cutover-purge.ts three times.
@@ -16,6 +16,9 @@ import path from 'node:path';
 import { config } from 'dotenv';
 import postgres from 'postgres';
 
+// T-809: the practice hands its child the POS settings of the person's own window only, so they are read before .env.local fills them in.
+const windowEnv = { POS_API_URL: process.env.POS_API_URL, POS_API_KEY: process.env.POS_API_KEY };
+
 config({ path: '.env.local' });
 
 import { computeFingerprint, type Fingerprint } from './lib/backup/fingerprint';
@@ -24,7 +27,7 @@ import {
   checkBypassRls,
   checkFiscalCoverage,
   checkLiveness,
-  checkPostPurge,
+  checkPurged,
   checkRollback,
   snapshotStart,
 } from './lib/rehearsal/checks';
@@ -144,12 +147,13 @@ async function main(argv: string[]): Promise<void> {
     return;
   }
   if (sub === 'practice') {
-    const code = await runPractice(argv, { env, repoRoot: process.cwd(), spawn: realSpawn, say });
-    if (code !== 0) throw new Exit(code, code === 2 ? 'practice: refused' : 'FAILED. practice');
+    const code = await runPractice(argv, { env, windowEnv, repoRoot: process.cwd(), spawn: realSpawn, say });
+    // The last line is the practice's own; only the exit code is added here.
+    if (code !== 0) throw new Exit(code, '');
     return;
   }
   if (!['start', 'migrate', 'predump', 'purge', 'mark', 'rollback-check', 'verify', 'report'].includes(sub ?? '')) {
-    return fail('usage: cutover-rehearsal <start|migrate|predump|purge --by <id>|mark <step> start|end|app-env-check --env-file <p>|rollback-check --against <ENV>|verify [--after-post]|report [--out-dir <d>]|practice --store <id> --from <d> --to <d> --by <id> [--dry-run]> --confirm-database <db>');
+    return fail('usage: cutover-rehearsal <start|migrate|predump|purge --by <id>|mark <step> start|end|app-env-check --env-file <p>|rollback-check --against <ENV>|verify [--after-post]|report [--out-dir <d>]|practice --store <id> --from <d> --to <d> --by <id> [--verify-by <id>] [--without-sales] [--dry-run]> --confirm-database <db>');
   }
 
   const { url, database } = targetOf(argv);
@@ -252,16 +256,12 @@ async function main(argv: string[]): Promise<void> {
       const [clk] = await sql<{ t: Date }[]>`select clock_timestamp() as t`;
       j.purgeCommittedAt = (clk?.t ?? new Date()).toISOString();
       writeJournal(dir, j);
-      const post = await checkPostPurge(sql, start, { conversionDate: KEEP_FROM });
-      const noC2 = await sql<{ id: string }[]>`
-        select o.id::text as id from organizations o
-        where not exists (select 1 from cutover_steps c where c.org_id = o.id and c.step_code = 'C2')`;
-      for (const f of post.failures) say(`post-purge ${f.check}: ${f.detail}`);
-      if (noC2.length > 0) say(`post-purge c2_recorded: no C2 row for organisation(s) ${noC2.map((o) => o.id).join(', ')}`);
+      const post = await checkPurged(sql, start, { conversionDate: KEEP_FROM });
+      for (const line of post.lines) say(line);
       const jp = readJournal(dir, database) ?? j;
-      recordCheck(jp, 'post_purge', post.ok && noC2.length === 0, post.failures.map((f) => `${f.check}: ${f.detail}`).join(' | ') || 'ok', new Date());
+      recordCheck(jp, 'post_purge', post.ok, post.detail, new Date());
       writeJournal(dir, jp);
-      if (!post.ok || noC2.length > 0) return fail('post-purge checks failed');
+      if (!post.ok) return fail('post-purge checks failed');
       say('purge: pass (dry run, rehearse, apply; post-conditions hold)');
     } finally {
       await sql.end({ timeout: 5 });
@@ -440,7 +440,7 @@ main(process.argv.slice(2)).then(
   () => process.exit(0),
   (e: unknown) => {
     if (e instanceof Exit) {
-      console.error(e.message);
+      if (e.message) console.error(e.message);
       process.exit(e.code);
     }
     console.error(`FAILED. ${e instanceof Error ? e.message.replace(/postgres(ql)?:\/\/\S+/gi, '<url>') : String(e)}`);

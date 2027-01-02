@@ -4,16 +4,16 @@
  * This file only guards, orders and prints. The start/migrate/predump/purge steps are the existing subcommands, run as they are; every domain write (months, opening,
  * wipe, replay) happens in `practice-child.ts`, whose environment is built from scratch and which loads no `.env.local`.
  */
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import postgres from 'postgres';
 import { addDays, parseBusinessDate } from '../../../packages/core/src/datetime';
 import { normalizeDecimal } from '../backup/fingerprint';
-import { checkBypassRls, checkLiveness, snapshotStart } from './checks';
-import type { SpawnFn } from './children';
+import { checkBypassRls, checkLiveness, checkPurged, snapshotStart } from './checks';
+import { KEEP_FROM, type SpawnFn } from './children';
 import { checkTargetGuards, resolveTargetUrl } from './guards';
-import { readJournal, rehearsalDir, writeJournal, writeSecret, type Journal } from './journal';
+import { readJournal, recordCheck, rehearsalDir, writeJournal, writeSecret, type Journal } from './journal';
 
 type Env = Record<string, string | undefined>;
 
@@ -36,6 +36,8 @@ export interface ChildInput {
   orgId: string;
   storeId: string;
   operatorId: string;
+  /** Who verifies the landed sales days: --verify-by, or the --by person. */
+  verifierId?: string;
   /** One operator per organisation, for the wipe of another company's links. */
   operators: { orgId: string; personId: string }[];
   from: string;
@@ -57,6 +59,7 @@ export interface KindRow {
 export interface ChildResult {
   envNames: string[];
   monthsOpened: number;
+  verified: { now: number; already: number };
   opening: { date: string; posted: boolean; accounts: number };
   rows: KindRow[];
   refusals: { kind: string; sentence: string; count: number }[];
@@ -66,13 +69,19 @@ export interface ChildResult {
 }
 
 export interface WipeResult {
+  envNames: string[];
   wiped: number;
   left: number;
   errorNotes: string[];
 }
 
-/** The replay child's whole environment: what the OS needs, the copy, the v1 key and a secret nobody else has. Nothing else is inherited. */
-export function practiceChildEnv(parent: Env, target: string, keyPath: string, repoRoot: string): Env {
+export interface PosSettings {
+  POS_API_URL: string;
+  POS_API_KEY: string;
+}
+
+/** The replay child's whole environment: what the OS needs, the copy, the v1 key, a secret nobody else has and, for sales days, the POS settings. Nothing else is inherited. */
+export function practiceChildEnv(parent: Env, target: string, keyPath: string, repoRoot: string, posSettings?: PosSettings): Env {
   const env: Env = {};
   for (const name of ['PATH', 'Path', 'SystemRoot', 'SYSTEMDRIVE', 'TEMP', 'TMP', 'HOME', 'USERPROFILE']) {
     if (parent[name] !== undefined) env[name] = parent[name];
@@ -83,25 +92,54 @@ export function practiceChildEnv(parent: Env, target: string, keyPath: string, r
   env.V1_ERP_FIRESTORE_KEY_PATH = path.resolve(keyPath);
   env.SESSION_SECRET = randomBytes(32).toString('hex');
   env.TSX_TSCONFIG_PATH = path.join(repoRoot, 'tsconfig.json');
+  // The domain's log lines carry v1 paths and raw database messages; that detail stays in the full list in REHEARSAL_DIR.
+  env.LOG_LEVEL = 'fatal';
+  if (posSettings) {
+    env.POS_API_URL = posSettings.POS_API_URL;
+    env.POS_API_KEY = posSettings.POS_API_KEY;
+  }
   return env;
 }
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+/** v1 document paths, then any other path: collection/id/collection, or a Windows file path. */
+const PATHS = /(?<![A-Za-z0-9])stores\/[^\s:,;)]+|(?:[A-Za-z0-9_-]+\/){2,}[A-Za-z0-9_.-]+|[A-Za-z]:\\[^\s:,;)]+/g;
+const HOSTS = /(?<![A-Za-z0-9.-])(?:(?:[0-9]{1,3}\.){3}[0-9]{1,3}|localhost|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?::[0-9]+)?(?![A-Za-z0-9])/g;
+/** Any figure of three or more digits, or with decimals or thousands commas. A date (2026-12-01) and a year after a month name stay. */
+const AMOUNTS =
+  /(?:₱|PHP\s?)\s?-?[\d.,]*\d|(?<![A-Za-z0-9_.-])-?(?:[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+\.[0-9]+|(?<!(?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec|uary|arch|pril|ust|ember|ober) )[0-9]{3,})(?![A-Za-z0-9_-])/g;
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** A refusal sentence for the screen: no peso figure, no known name or v1 id, no quoted text, no token that mixes letters and digits. */
+/** A sentence for the screen: no v1 path or id, known name, host, amount, quoted text, or token that mixes letters and digits. */
 export function scrubSentence(sentence: string, sensitive: Iterable<string>): string {
-  let s = sentence.replace(UUID, '…').replace(/₱\s?-?[\d.,]*\d/g, '₱…');
+  let s = sentence.replace(/postgres(ql)?:\/\/\S+/gi, '<url>').replace(PATHS, '…').replace(UUID, '…');
   const known = [...new Set(sensitive)].filter((x) => x.trim().length >= 3).sort((a, b) => b.length - a.length);
   for (const word of known) s = s.replace(new RegExp(`(?<![A-Za-z0-9])${escapeRe(word)}(?![A-Za-z0-9])`, 'gi'), '…');
   return s
+    .replace(HOSTS, '…')
+    .replace(AMOUNTS, '…')
     .replace(/"[^"]*"/g, '"…"')
-    .replace(/(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*[0-9])(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{6,}(?![A-Za-z0-9_-])/g, '…')
-    .replace(/(?<![0-9-])-?[0-9]{1,3}(,[0-9]{3})+([.][0-9]+)?|(?<![0-9-])[0-9]+[.][0-9]{2}(?![0-9])/g, '…');
+    .replace(/(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*[0-9])(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{6,}(?![A-Za-z0-9_-])/g, '…');
+}
+
+export interface LedgerEntryRef {
+  id: string;
+  /** Source type and source id: what the entry posts for. */
+  source: string;
+}
+
+/** Entries the second run added that it should not have: a second one for a record already posted, or any at all when nothing new landed. */
+export function doubledEntries(before: readonly LedgerEntryRef[], after: readonly LedgerEntryRef[], landedAgain: number): number {
+  const ids = new Set(before.map((e) => e.id));
+  const posted = new Set(before.map((e) => e.source));
+  const added = after.filter((e) => !ids.has(e.id));
+  return landedAgain === 0 ? added.length : added.filter((e) => posted.has(e.source)).length;
 }
 
 export interface PracticeDeps {
   env: Env;
+  /** The person's own window, as it was before any .env.local was read: the only source of the POS settings. */
+  windowEnv: Env;
   repoRoot: string;
   spawn: SpawnFn;
   say: (line: string) => void;
@@ -115,6 +153,8 @@ interface Args {
   from: string;
   to: string;
   by: string[];
+  verifyBy?: string;
+  withoutSales: boolean;
   dryRun: boolean;
 }
 
@@ -139,14 +179,20 @@ function parseArgs(argv: string[]): Args | string {
   }
   if (from > to) return '--from is after --to';
   if (dayCount(from, to) > MAX_DAYS) return `at most ${MAX_DAYS} days at a time`;
-  return { store, from, to, by, dryRun: argv.includes('--dry-run') };
+  const verifyBy = flag(argv, '--verify-by')?.trim();
+  return { store, from, to, by, ...(verifyBy ? { verifyBy } : {}), withoutSales: argv.includes('--without-sales'), dryRun: argv.includes('--dry-run') };
 }
 
 interface Facts {
   orgId: string;
   operatorId: string;
   operators: { orgId: string; personId: string }[];
+  /** The mark an earlier practice left on this copy, and the date of the practice opening it holds. */
+  mark: string | null;
+  openingDate: string | null;
 }
+
+const MARK_PREFIX = 'shareat-practice:';
 
 const connect = (url: string): postgres.Sql => postgres(url, { max: 1, onnotice: () => {}, connection: { application_name: 'cutover-practice' } });
 
@@ -159,7 +205,7 @@ async function withCopy<T>(url: string, fn: (sql: postgres.Sql) => Promise<T>): 
   }
 }
 
-/** Guards that need the copy: bypass-RLS role, no other session, the store and the people. Reads only. */
+/** Guards that need the copy: bypass-RLS role, no other session, the store, the people and the opening already there. Reads only. */
 async function checkCopy(url: string, args: Args): Promise<Facts | string> {
   try {
     return await withCopy(url, async (sql) => {
@@ -176,22 +222,60 @@ async function checkCopy(url: string, args: Args): Promise<Facts | string> {
       if (people.length !== args.by.length) return '--by names someone who is not a person on the copy';
       const mine = people.find((p) => p.org === store.org);
       if (!mine) return "--by names nobody of the store's company";
-      return { orgId: store.org, operatorId: mine.id, operators: people.map((p) => ({ orgId: p.org, personId: p.id })) };
+      if (args.verifyBy) {
+        const [v] = await sql`select 1 from persons where id::text = ${args.verifyBy} and org_id::text = ${store.org}`;
+        if (!v) return "--verify-by is not a person of the store's company";
+      }
+      const [mark] = await sql<{ d: string | null }[]>`select shobj_description(oid, 'pg_database') as d from pg_database where datname = current_database()`;
+      const [opening] = await sql<{ d: string }[]>`select entry_date::text as d from journal_entries where idempotency_key = ${'practice-opening:' + args.store}`;
+      return {
+        orgId: store.org,
+        operatorId: mine.id,
+        operators: people.map((p) => ({ orgId: p.org, personId: p.id })),
+        mark: mark?.d?.startsWith(MARK_PREFIX) ? mark.d : null,
+        openingDate: opening?.d ?? null,
+      };
     });
   } catch (e) {
-    return `could not read the copy: ${e instanceof Error ? e.message.replace(/postgres(ql)?:\/\/\S+/gi, '<url>') : 'error'}`;
+    return `could not read the copy: ${scrubSentence(e instanceof Error ? e.message : 'error', [])}`;
   }
 }
 
 type Step = 'start' | 'migrate' | 'predump' | 'purge';
 const STEPS: readonly Step[] = ['start', 'migrate', 'predump', 'purge'];
 
+const postPurgeOk = (j: Journal | null): boolean => j?.checks?.find((c) => c.name === 'post_purge')?.ok === true;
+
 export function stepPassed(j: Journal | null, step: Step): boolean {
   if (!j) return false;
   if (step === 'start') return !!j.start && j.start.coverageOk !== false;
   if (step === 'migrate') return j.steps.some((s) => s.code === 'migrate' && s.result === 'pass');
   if (step === 'predump') return !!j.predump;
-  return !!j.purgeCommittedAt;
+  return !!j.purgeCommittedAt && postPurgeOk(j);
+}
+
+/** The purge writes one `cutover.purge` audit row in its own transaction: the copy's own record that it committed. */
+const purgeRecords = (url: string): Promise<{ id: string; at: string }[]> =>
+  withCopy(url, async (sql) =>
+    [...(await sql<{ id: string; at: Date }[]>`select id::text as id, recorded_at as at from audit_log where action = 'cutover.purge' order by recorded_at`)].map((r) => ({ id: r.id, at: r.at.toISOString() })),
+  );
+
+/** When the practice's own purge committed on this copy, by the journal or by the copy itself; else null. */
+async function purgeCommittedAt(url: string, j: Journal | null): Promise<string | null> {
+  if (j?.purgeCommittedAt) return j.purgeCommittedAt;
+  const before = j?.practice?.purgeRecordsBefore;
+  if (!before) return null;
+  return (await purgeRecords(url)).find((r) => !before.includes(r.id))?.at ?? null;
+}
+
+/** A journal is for the copy that carries its mark: a fresh copy under the same name has none. */
+function foreignJournal(j: Journal | null, mark: string | null): string | null {
+  if (!j) return null;
+  if (j.practice) {
+    return j.practice.mark === mark ? null : 'the journal in REHEARSAL_DIR belongs to another copy with this name: use an empty REHEARSAL_DIR';
+  }
+  const pastStart = !!j.predump || !!j.purgeCommittedAt || j.steps.some((s) => s.code !== 'start');
+  return pastStart ? 'the journal in REHEARSAL_DIR was not written by practice on this copy: use an empty REHEARSAL_DIR' : null;
 }
 
 const landedCount = (url: string): Promise<number> =>
@@ -206,6 +290,7 @@ const trialBalanceZero = (url: string): Promise<boolean> =>
 function printResult(say: (l: string) => void, args: Args, database: string, r: ChildResult): void {
   say(`\nPractice replay on ${database}: ${args.from} to ${args.to}`);
   say(`months opened: ${r.monthsOpened}`);
+  say(`sales days verified: ${r.verified.now} now, ${r.verified.already} already (in the real replay a person does this)`);
   say(`practice opening ${r.opening.date}: ${r.opening.posted ? `posted, made-up money in ${r.opening.accounts} account(s)` : 'already posted, left as it is'}`);
   say('');
   say(`${'kind'.padEnd(20)}${['read', 'landed', 'refused', 'already', 'errors'].map((h) => h.padStart(9)).join('')}`);
@@ -219,7 +304,8 @@ function printResult(say: (l: string) => void, args: Args, database: string, r: 
     for (const n of r.errorNotes) say(`  ${n}`);
   }
   say('\nv1 against v2 (number of records and total, per day):');
-  for (const c of r.compare) say(`  ${c.kind}: ${c.days.length === 0 ? 'equal' : `differs on ${c.days.join(', ')}`}`);
+  const read = new Map(r.rows.map((k) => [k.kind, k.read]));
+  for (const c of r.compare) say(`  ${c.kind}: ${c.days.length > 0 ? `differs on ${c.days.join(', ')}` : read.get(c.kind) === 0 ? 'nothing read' : 'equal'}`);
   const s = r.secondRun;
   say(`\nSecond run ${s.from} to ${s.to}: landed twice ${s.landedTwice}, landed now after being refused before ${s.landedAfterRefusal}, errors ${s.errors}`);
 }
@@ -245,11 +331,23 @@ export async function runPractice(argv: string[], deps: PracticeDeps): Promise<0
   } catch (e) {
     return refused(e instanceof Error ? e.message : 'bad REHEARSAL_DIR');
   }
+  const posUrl = deps.windowEnv.POS_API_URL?.trim();
+  const posKey = deps.windowEnv.POS_API_KEY?.trim();
+  if (!args.withoutSales && (!posUrl || !posKey)) {
+    return refused('set POS_API_URL and POS_API_KEY in this window (sales days come from the old POS feed, read only), or add --without-sales');
+  }
+  const posSettings: PosSettings | undefined = args.withoutSales ? undefined : { POS_API_URL: posUrl!, POS_API_KEY: posKey! };
+  if (args.withoutSales) say('without sales: sales days and handovers will refuse');
   const facts = await checkCopy(url, args);
   if (typeof facts === 'string') return refused(facts);
 
   const journal = (): Journal | null => readJournal(dir, database);
   const openingDate = addDays(parseBusinessDate(args.from), -1);
+  if (facts.openingDate && facts.openingDate > openingDate) {
+    return refused(`the practice opening on this copy is dated ${facts.openingDate}, after --from: use a --from after that date, or a fresh copy and an empty REHEARSAL_DIR`);
+  }
+  const foreign = foreignJournal(journal(), facts.mark);
+  if (foreign) return refused(foreign);
   if (args.dryRun) {
     say('guards: database name, host, typed name, role, no other session, v1 key file, REHEARSAL_DIR, store and people: pass');
     for (const step of STEPS) say(`  ${step}: ${stepPassed(journal(), step) ? 'already passed, skipped' : 'would run'}`);
@@ -269,6 +367,7 @@ export async function runPractice(argv: string[], deps: PracticeDeps): Promise<0
       orgId: facts.orgId,
       storeId: args.store,
       operatorId: facts.operatorId,
+      verifierId: args.verifyBy ?? facts.operatorId,
       operators: facts.operators,
       from: args.from,
       to: args.to,
@@ -280,22 +379,49 @@ export async function runPractice(argv: string[], deps: PracticeDeps): Promise<0
     const { code } = await deps.spawn({
       command: process.execPath,
       args: [path.join(repoRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs'), path.resolve(repoRoot, deps.childScript ?? 'scripts/lib/rehearsal/practice-child.ts'), inputFile],
-      env: practiceChildEnv(env, url, keyPath, repoRoot),
+      env: practiceChildEnv(env, url, keyPath, repoRoot, posSettings),
       cwd: deps.childCwd,
     });
     return code === 0 && existsSync(outFile) ? (JSON.parse(readFileSync(outFile, 'utf8')) as T) : null;
   };
 
+  const mark = facts.mark ?? `${MARK_PREFIX}${randomUUID()}`;
+  if (!facts.mark) {
+    // Written on the database itself (no table, no row): a fresh copy under the same name does not have it. Both parts are ours.
+    await withCopy(url, (sql) => sql.unsafe(`comment on database "${database}" is '${mark}'`));
+  }
+  const remember = (change: (j: Journal) => void): void => {
+    const j = journal();
+    if (!j) return;
+    j.practice ??= { mark };
+    change(j);
+    writeJournal(dir, j);
+  };
+  remember(() => {});
+
   for (const step of STEPS) {
-    if (step === 'purge' && journal()?.checks?.some((c) => c.name === 'post_purge' && !c.ok)) {
-      say('FAILED. the purge committed on this copy but its post-conditions did not hold: start again from a fresh copy and an empty REHEARSAL_DIR');
-      return 1;
-    }
     if (stepPassed(journal(), step)) {
       say(`${step}: already passed, skipped`);
       continue;
     }
     if (step === 'purge') {
+      const committed = await purgeCommittedAt(url, journal());
+      if (committed) {
+        const start = journal()?.start?.snapshot;
+        if (!start) return refused('the journal has no start snapshot: use a fresh copy and an empty REHEARSAL_DIR');
+        say('purge: already committed on this copy, checking it again (it is not run twice)');
+        const post = await withCopy(url, (sql) => checkPurged(sql, start, { conversionDate: KEEP_FROM }));
+        for (const line of post.lines) say(line);
+        remember((j) => {
+          j.purgeCommittedAt = committed;
+          recordCheck(j, 'post_purge', post.ok, post.detail, new Date());
+        });
+        if (!post.ok) {
+          say('FAILED. the purge committed on this copy but its post-conditions did not hold: start again from a fresh copy and an empty REHEARSAL_DIR');
+          return 1;
+        }
+        continue;
+      }
       const landed = await landedCount(url);
       if (landed > 0) {
         say(`the copy holds ${landed} landed replay record(s): wiping them through the replay's own wipe before the purge`);
@@ -308,12 +434,13 @@ export async function runPractice(argv: string[], deps: PracticeDeps): Promise<0
           return 1;
         }
       }
-    }
-    if (step === 'purge') {
       // The purge is checked for leaving kept tables alone, so compare from now: the migrations and the wipe above may have changed them since `start`.
       const snapshot = await withCopy(url, snapshotStart);
-      const j = journal();
-      if (j?.start) writeJournal(dir, { ...j, start: { ...j.start, snapshot } });
+      const purgeRecordsBefore = (await purgeRecords(url)).map((r) => r.id);
+      remember((j) => {
+        if (j.start) j.start.snapshot = snapshot;
+        j.practice = { mark, purgeRecordsBefore };
+      });
     }
     const extra = step === 'purge' ? ['--by', args.by.join(',')] : [];
     const { code } = await deps.spawn({
@@ -321,6 +448,8 @@ export async function runPractice(argv: string[], deps: PracticeDeps): Promise<0
       args: [path.join(repoRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs'), path.join(repoRoot, 'scripts', 'cutover-rehearsal.ts'), step, ...extra, '--confirm-database', database],
       env,
     });
+    // After a failed step too: the journal must say which copy it belongs to.
+    remember(() => {});
     if (code !== 0) return code === 2 ? 2 : 1;
   }
 
@@ -336,6 +465,10 @@ export async function runPractice(argv: string[], deps: PracticeDeps): Promise<0
   const errors = result.rows.reduce((n, r) => n + r.errors, 0) + result.secondRun.errors;
   if (!zero || errors > 0 || result.secondRun.landedTwice > 0) {
     say('FAILED. practice: see errors, the second run and the trial balance above');
+    return 1;
+  }
+  if (result.compare.some((c) => c.days.length > 0)) {
+    say('FAILED. practice: v1 and v2 differ on some days (listed above); the amounts are in the full list');
     return 1;
   }
   return 0;

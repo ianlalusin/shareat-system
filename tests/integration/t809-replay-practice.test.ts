@@ -4,6 +4,8 @@
  * The four runs share one copy and are steps of one story, so they run in order in this file.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import postgres from 'postgres';
@@ -11,10 +13,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { isTestDatabaseUrl } from '../../scripts/lib/test-db-name.mjs';
 import { realSpawn, type SpawnFn } from '../../scripts/lib/rehearsal/children';
-import { runPractice, type ChildResult } from '../../scripts/lib/rehearsal/practice';
+import { practiceChildEnv, runPractice, type ChildResult, type WipeResult } from '../../scripts/lib/rehearsal/practice';
 import { seedChartOfAccounts } from '../../packages/db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../packages/db/seed/expense-categories';
-import { seedTestTenders } from '../../packages/domain/tests/integration/_fixtures/pos-day';
+import { posV1SalesBody, posV1SoldItemsBody } from '../../packages/db/src/pos-v1/fixtures';
+import { D1_FIGURES, D1_SOLD_ITEMS, seedTestTenders } from '../../packages/domain/tests/integration/_fixtures/pos-day';
 import { emptyTestDatabase } from './t390-real-purge';
 
 const url = process.env.TEST_DATABASE_URL!;
@@ -121,7 +124,9 @@ const V1_DOCS = [
 
 /** The child's runs, so one can be made to fail the way a stopped command would. */
 let failNextRun = false;
+const spawned: string[] = [];
 const spawn: SpawnFn = async (call) => {
+  spawned.push(call.args.join(' '));
   const input = call.args.find((a) => a.endsWith('.practice-input.json'));
   if (input && failNextRun && (JSON.parse(readFileSync(input, 'utf8')) as { mode: string }).mode === 'run') {
     failNextRun = false;
@@ -130,10 +135,34 @@ const spawn: SpawnFn = async (call) => {
   return realSpawn(call);
 };
 
+/** A fake local POS: it records every request, and answers only a GET carrying the key. */
+const POS_KEY = 'made-up-pos-key-1234';
+const posCalls: { method: string; path: string }[] = [];
+let pos: Server;
+let posEnv = { POS_API_URL: '', POS_API_KEY: POS_KEY };
+const startPos = (): Promise<void> =>
+  new Promise((resolve) => {
+    pos = createServer((req, res) => {
+      const u = new URL(req.url ?? '/', 'http://pos');
+      posCalls.push({ method: req.method ?? '', path: u.pathname });
+      const send = (status: number, body: unknown) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+      if (req.method !== 'GET') return void send(405, { error: 'read only' });
+      if (req.headers['x-api-key'] !== POS_KEY) return void send(401, { error: 'key' });
+      if (u.pathname === '/api/external/sales') return void send(200, posV1SalesBody({ ...D1_FIGURES, methods: { Cash: 1050 } }));
+      if (u.pathname === '/api/external/sold-items') return void send(200, posV1SoldItemsBody(D1_SOLD_ITEMS));
+      return void send(404, { error: 'not found' });
+    });
+    pos.listen(0, '127.0.0.1', () => {
+      posEnv = { POS_API_URL: `http://127.0.0.1:${(pos.address() as AddressInfo).port}`, POS_API_KEY: POS_KEY };
+      resolve();
+    });
+  });
+
 async function practice(extra: string[] = []): Promise<{ code: number; out: string }> {
   const lines: string[] = [];
   const code = await runPractice(
-    ['practice', '--store', w.storeId, '--from', '2026-12-01', '--to', '2026-12-31', '--by', w.adminId, '--confirm-database', dbName, ...extra],
+    // The first of a repeated flag wins, so a test's own --from / --to goes in front.
+    ['practice', ...extra, '--store', w.storeId, '--from', '2026-12-01', '--to', '2026-12-31', '--by', w.adminId, '--confirm-database', dbName],
     {
       env: {
         ...process.env,
@@ -148,6 +177,7 @@ async function practice(extra: string[] = []): Promise<{ code: number; out: stri
         FIREBASE_PROJECT_ID: '',
       },
       repoRoot,
+      windowEnv: posEnv,
       spawn,
       say: (l) => lines.push(l),
       childScript: 'tests/helpers/practice-fake-child.ts',
@@ -182,6 +212,7 @@ beforeAll(async () => {
   writeFileSync(keyFile, '{}');
   // A child that loaded .env.local from the folder it runs in would pick these up.
   writeFileSync(path.join(work, '.env.local'), FORBIDDEN.map((n) => `${n}=made-up`).join('\n'));
+  await startPos();
 }, 180_000);
 
 afterAll(async () => {
@@ -191,6 +222,7 @@ afterAll(async () => {
   await admin?.unsafe(`drop database if exists "${dbName}" with (force)`);
   await admin?.end({ timeout: 5 });
   rmSync(work, { recursive: true, force: true });
+  pos?.close();
 }, 180_000);
 
 /** The test's own connections must be gone before a command that refuses "another session". */
@@ -200,6 +232,40 @@ const disconnect = async () => {
   await sql.end({ timeout: 5 });
   sql = postgres(copyUrl, { max: 1, onnotice: () => {} });
 };
+
+/** The REAL child (not the fake one), in the folder whose .env.local is full of forbidden settings. */
+async function realChild(database: string, posSettings?: typeof posEnv): Promise<{ code: number; result: WipeResult | null }> {
+  const outFile = path.join(work, 'real-out.json');
+  const inputFile = path.join(work, 'real.practice-input.json');
+  rmSync(outFile, { force: true });
+  const input = { mode: 'wipe', orgId: w.orgId, storeId: w.storeId, operatorId: w.adminId, operators: [{ orgId: w.orgId, personId: w.adminId }], from: '2026-12-01', to: '2026-12-31', outFile, fullFile: outFile };
+  writeFileSync(inputFile, JSON.stringify(input));
+  const { code } = await realSpawn({
+    command: process.execPath,
+    args: [path.join(repoRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs'), path.join(repoRoot, 'scripts', 'lib', 'rehearsal', 'practice-child.ts'), inputFile],
+    env: practiceChildEnv({ ...process.env, ...Object.fromEntries(FORBIDDEN.map((n) => [n, 'made-up'])) }, database, keyFile, repoRoot, posSettings),
+    cwd: work,
+  });
+  return { code, result: existsSync(outFile) ? (JSON.parse(readFileSync(outFile, 'utf8')) as WipeResult) : null };
+}
+
+describe('T-809: the real replay child', () => {
+  it('gets none of the forbidden settings, although a .env.local full of them lies beside it', async () => {
+    const without = await realChild(copyUrl);
+    expect(without.code).toBe(0);
+    expect(without.result!.envNames).toEqual(expect.arrayContaining(['DATABASE_URL', 'SYSTEM_DATABASE_URL']));
+    for (const name of FORBIDDEN) expect(without.result!.envNames).not.toContain(name);
+    const withPos = await realChild(copyUrl, posEnv);
+    expect(withPos.result!.envNames).toEqual(expect.arrayContaining(['POS_API_URL', 'POS_API_KEY']));
+    for (const name of FORBIDDEN.filter((n) => n !== 'POS_API_URL')) expect(withPos.result!.envNames).not.toContain(name);
+  }, 180_000);
+
+  it('refuses a database that is not a rehearsal copy', async () => {
+    const r = await realChild(url);
+    expect(r.code).toBe(1);
+    expect(r.result).toBeNull();
+  }, 180_000);
+});
 
 describe('T-809: the replay practice, one command', () => {
   it('a dry run changes nothing', async () => {
@@ -243,6 +309,7 @@ describe('T-809: the replay practice, one command', () => {
     const original = readFileSync(file, 'utf8');
     const journal = JSON.parse(original) as { checks: { name: string; ok: boolean }[] };
     journal.checks.find((c) => c.name === 'post_purge')!.ok = false;
+    (journal as unknown as { start: { snapshot: { keepCounts: { persons: number } } } }).start.snapshot.keepCounts.persons += 1;
     writeFileSync(file, JSON.stringify(journal));
     await disconnect();
     const r = await practice();
@@ -250,6 +317,54 @@ describe('T-809: the replay practice, one command', () => {
     expect(r.code, r.out).toBe(1);
     expect(r.out).toContain('post-conditions did not hold');
     expect(await count('journal_entries')).toBe(0);
+  }, 180_000);
+
+  it('a stop after the purge committed and before it was written down: checked again, never purged twice, the snapshot left alone', async () => {
+    const file = path.join(journalDir, `${dbName}.journal.json`);
+    const original = readFileSync(file, 'utf8');
+    type J = { purgeCommittedAt?: string; checks: { name: string; ok: boolean }[]; start: { snapshot: { keepCounts: { persons: number } } } };
+    const cut = (brokenSnapshot: boolean): J => {
+      const j = JSON.parse(original) as J;
+      delete j.purgeCommittedAt;
+      j.checks = j.checks.filter((c) => c.name !== 'post_purge');
+      if (brokenSnapshot) j.start.snapshot.keepCounts.persons += 1;
+      writeFileSync(file, JSON.stringify(j));
+      return j;
+    };
+    const now = () => JSON.parse(readFileSync(file, 'utf8')) as J;
+
+    const broken = cut(true);
+    await disconnect();
+    spawned.length = 0;
+    const bad = await practice();
+    expect(bad.code, bad.out).toBe(1);
+    expect(bad.out).toContain('post-conditions did not hold');
+    expect(spawned).toEqual([]);
+    expect(now().start.snapshot).toEqual(broken.start.snapshot);
+
+    cut(false);
+    await disconnect();
+    spawned.length = 0;
+    failNextRun = true;
+    const good = await practice();
+    expect(good.out).toContain('the replay child did not finish');
+    expect(spawned.filter((c) => c.includes('cutover-rehearsal.ts'))).toEqual([]);
+    expect(now().purgeCommittedAt).toBeTruthy();
+    expect(now().checks.find((c) => c.name === 'post_purge')).toMatchObject({ ok: true });
+  }, 300_000);
+
+  it('a journal left from another copy of the same name is not trusted', async () => {
+    const [mark] = await sql<{ d: string }[]>`select shobj_description(oid, 'pg_database') as d from pg_database where datname = current_database()`;
+    expect(mark!.d).toMatch(/^shareat-practice:/);
+    // A fresh copy carries no mark of this journal.
+    await sql.unsafe(`comment on database "${dbName}" is null`);
+    await disconnect();
+    spawned.length = 0;
+    const r = await practice();
+    await sql.unsafe(`comment on database "${dbName}" is '${mark!.d}'`);
+    expect(r.code, r.out).toBe(2);
+    expect(r.out).toContain('another copy');
+    expect(spawned).toEqual([]);
   }, 180_000);
 
   it('the next run skips the passed steps, opens the missing months, posts the opening and lands the records', async () => {
@@ -261,14 +376,21 @@ describe('T-809: the replay practice, one command', () => {
     await disconnect();
 
     const r = await practice();
-    expect(r.code, r.out).toBe(0);
+    // The day is submitted by the --by person, who may not verify it, so its handover is missing and v1 and v2 differ.
+    expect(r.code, r.out).toBe(1);
+    expect(r.out.split('\n').at(-1)).toMatch(/^FAILED\. practice: v1 and v2 differ/);
+    expect(r.out).toContain('sales days verified: 0');
+    expect(r.out).toContain('a person does this');
+    expect(r.out).toContain('You submitted this day, so someone else has to verify it.');
+    expect(r.out).toContain('remittance: differs on 2026-12-01');
     for (const step of ['start', 'migrate', 'predump', 'purge']) expect(r.out).toContain(`${step}: already passed, skipped`);
     const got = result();
     expect(got.monthsOpened).toBe(2);
     expect(got.opening).toMatchObject({ date: '2026-11-30', posted: true });
     expect(got.opening.accounts).toBeGreaterThanOrEqual(3);
-    for (const name of FORBIDDEN) expect(got.envNames).not.toContain(name);
-    expect(got.envNames).toEqual(expect.arrayContaining(['DATABASE_URL', 'SYSTEM_DATABASE_URL', 'SESSION_SECRET', 'V1_ERP_FIRESTORE_KEY_PATH']));
+    // The POS pair comes from the window (`windowEnv`), not from the parent env or the .env.local, which both hold other values.
+    for (const name of FORBIDDEN.filter((n) => n !== 'POS_API_URL')) expect(got.envNames).not.toContain(name);
+    expect(got.envNames).toEqual(expect.arrayContaining(['DATABASE_URL', 'SYSTEM_DATABASE_URL', 'SESSION_SECRET', 'V1_ERP_FIRESTORE_KEY_PATH', 'POS_API_URL', 'POS_API_KEY']));
     for (const kind of KINDS.filter((k) => k !== 'remittance')) expect(rowOf(kind), `${kind}\n${r.out}`).toMatchObject({ errors: 0 });
     for (const kind of KINDS.filter((k) => k !== 'remittance')) expect(rowOf(kind).landed, `${kind}\n${r.out}`).toBe(1);
     // The day is not verified yet, so its handover is refused; the sentence is printed without an amount or a name.
@@ -284,25 +406,44 @@ describe('T-809: the replay practice, one command', () => {
     expect(periodsAfter.filter((p) => p.starts_on >= '2027-01-01')).toEqual(periodsBefore);
   }, 600_000);
 
-  it('once a person verifies the day its handover lands, and nothing else lands twice; the opening is posted once', async () => {
-    const { withOrgPrincipal } = await import('@shareat/db');
-    const { submitSalesDay, verifySalesDay } = await import('../../packages/domain/src/sales-days/verify');
-    const [day] = await sql<{ id: string }[]>`select id from sales_days where org_id = ${w.orgId}`;
-    const actor = { orgId: w.orgId, personId: w.adminId };
-    const [manager] = await sql<{ id: string }[]>`select id from persons where display_name = 'Test Manager'`;
-    await withOrgPrincipal(w.orgId, (tx) => submitSalesDay(tx, { orgId: w.orgId, personId: manager!.id }, day!.id));
-    await withOrgPrincipal(w.orgId, (tx) => verifySalesDay(tx, actor, day!.id));
-    await disconnect();
+  it('only GET ever reaches the POS feed', () => {
+    expect(posCalls.length).toBeGreaterThan(0);
+    expect(posCalls.filter((c) => c.method !== 'GET')).toEqual([]);
+  });
 
-    const third = await practice();
+  it('an earlier --from is refused with the date of the opening already there; a later one says it, and counts its own days only', async () => {
+    const entries = await count('journal_entries');
+    await disconnect();
+    const early = await practice(['--from', '2026-11-01', '--to', '2026-11-30']);
+    expect(early.code, early.out).toBe(2);
+    expect(early.out).toContain('dated 2026-11-30');
+    expect(await count('journal_entries')).toBe(entries);
+
+    await disconnect();
+    const late = await practice(['--from', '2026-12-02']);
+    expect(late.code, late.out).toBe(0);
+    expect(late.out).toContain('practice opening 2026-11-30');
+    expect(late.out).not.toMatch(/remittance: \d+ x/);
+    expect(late.out).toContain('remittance: nothing read');
+    expect(late.out).toContain('sales_day: nothing read');
+    expect(late.out).toContain('expense: equal');
+  }, 600_000);
+
+  it('with --verify-by the day is verified, its handover lands, every day equals v1, nothing lands twice and the opening is posted once', async () => {
+    const [manager] = await sql<{ id: string }[]>`select id from persons where display_name = 'Test Manager'`;
+    await disconnect();
+    const third = await practice(['--verify-by', manager!.id]);
     expect(third.code, third.out).toBe(0);
+    expect(third.out).toContain('sales days verified: 1');
     expect(rowOf('remittance'), third.out).toMatchObject({ landed: 1, refused: 0 });
+    expect(result().compare.filter((c) => c.days.length > 0)).toEqual([]);
     expect(result().opening).toMatchObject({ posted: false });
     expect(result().monthsOpened).toBe(0);
+    for (const secret of [...STAFF, 'V1T809', 'stores/', POS_KEY, posEnv.POS_API_URL]) expect(third.out).not.toContain(secret);
 
     const entries = await count('journal_entries');
     await disconnect();
-    const fourth = await practice();
+    const fourth = await practice(['--verify-by', manager!.id]);
     expect(fourth.code, fourth.out).toBe(0);
     expect(result().rows.reduce((n, x) => n + x.landed, 0)).toBe(0);
     expect(rowOf('sales_day')).toMatchObject({ already: 1 });

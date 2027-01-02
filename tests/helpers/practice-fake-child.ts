@@ -1,10 +1,10 @@
 /**
- * T-809 - the practice replay's child with a fake v1: the documents are `v1-fake.json` beside the input file, the POS day feed and the proof photo are stubs.
+ * T-809 - the practice replay's child with a fake v1: the documents are `v1-fake.json` beside the input file, the proof photo is a stub. The POS day feed is fetched by the real fetchers (a fake local POS answers them).
  * Everything else is the real child (`runPracticeChild`).
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { D1_FIGURES, stubFetchers } from '../../packages/domain/tests/integration/_fixtures/pos-day';
+import { fetchPosV1Day } from '@shareat/domain';
 import { reportChildFailure, runPracticeChild } from '../../scripts/lib/rehearsal/practice-run';
 
 interface Doc {
@@ -27,7 +27,7 @@ runPracticeChild(
     listByField: async (collection, field, from, to) =>
       (collection.endsWith('/paymentsIndex') ? indexRows(collection) : docs).filter((d) => d.path.startsWith(`${collection}/`) && within(String(d.data[field]), from, to)),
   },
-  { fetchers: { ...stubFetchers({ figures: { ...D1_FIGURES, methods: { Cash: 1050 } } }).fetchers, v1Erp: null }, photos: { read: async () => ({ ok: true, bytes: JPEG }) } },
+  { fetchers: { sales: fetchPosV1Day, soldItems: fetchPosV1Day, v1Erp: null }, photos: { read: async () => ({ ok: true, bytes: JPEG }) } },
 ).then(
   () => process.exit(0),
   (e: unknown) => {

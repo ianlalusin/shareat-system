@@ -25,7 +25,7 @@ const practice = (over: Record<string, string> = {}, database = 'shareat_rehears
   run(
     'scripts/cutover-rehearsal.ts',
     ['practice', '--store', '00000000-0000-0000-0000-000000000001', '--from', '2026-12-01', '--to', '2026-12-31', '--by', '00000000-0000-0000-0000-000000000002', '--confirm-database', database],
-    { REHEARSAL_DATABASE_URL: COPY, DATABASE_URL: DEV, REHEARSAL_DIR: journalDir, V1_ERP_FIRESTORE_KEY_PATH: keyFile, ...over },
+    { REHEARSAL_DATABASE_URL: COPY, DATABASE_URL: DEV, REHEARSAL_DIR: journalDir, V1_ERP_FIRESTORE_KEY_PATH: keyFile, POS_API_URL: '', POS_API_KEY: '', ...over },
   );
 
 describe('T-809: every guard refuses before any write', () => {
@@ -89,4 +89,105 @@ describe('T-809: replay.ts refuses two different databases', () => {
   it('another user of the same database passes the check', () => {
     expect(go(DEV.replace('u:p@', 'admin:q@')).out).toMatch(/are all required/);
   }, 60_000);
+});
+
+const POS = { POS_API_URL: 'http://pos.made-up.example:9999', POS_API_KEY: 'made-up-pos-key-1234' };
+
+describe('T-809: the POS settings come from the window only', () => {
+  const beside = mkdtempSync(path.join(tmpdir(), 't809-cwd-'));
+  writeFileSync(path.join(beside, '.env.local'), Object.entries(POS).map(([k, v]) => `${k}=${v}`).join('\n'));
+  afterAll(() => rmSync(beside, { recursive: true, force: true }));
+
+  /** The real command, run in a folder whose .env.local holds the POS settings. */
+  const fromFolder = (over: Record<string, string>, extra: string[] = []) => {
+    const env: Record<string, string | undefined> = {
+      ...process.env, SYSTEM_DATABASE_URL: '', REHEARSAL_DATABASE_URL: COPY, DATABASE_URL: DEV, REHEARSAL_DIR: journalDir,
+      V1_ERP_FIRESTORE_KEY_PATH: keyFile, TSX_TSCONFIG_PATH: path.join(repoRoot, 'tsconfig.json'),
+    };
+    delete env.POS_API_URL;
+    delete env.POS_API_KEY;
+    const r = spawnSync(
+      process.execPath,
+      [tsx, path.join(repoRoot, 'scripts', 'cutover-rehearsal.ts'), 'practice', '--store', '00000000-0000-0000-0000-000000000001', '--from', '2026-12-01', '--to', '2026-12-31',
+        '--by', '00000000-0000-0000-0000-000000000002', '--confirm-database', 'shareat_rehearsal_20270102', ...extra],
+      { cwd: beside, encoding: 'utf8', env: { ...env, ...over } as NodeJS.ProcessEnv },
+    );
+    return { code: r.status, out: `${r.stdout}${r.stderr}` };
+  };
+
+  const cases: [string, Record<string, string>][] = [
+    ['both are missing', {}],
+    ['the key is missing', { POS_API_URL: POS.POS_API_URL }],
+    ['the address is missing', { POS_API_KEY: POS.POS_API_KEY }],
+  ];
+  for (const [name, over] of cases) {
+    it(`refuses before any write when ${name}, even when .env.local holds them`, () => {
+      const r = fromFolder(over);
+      expect(r.out).toMatch(/REFUSED.*POS_API_URL.*POS_API_KEY/);
+      expect(r.out).toContain('--without-sales');
+      expect(r.code).toBe(2);
+      for (const value of Object.values(POS)) expect(r.out).not.toContain(value);
+      expect(existsSync(journalDir)).toBe(false);
+    }, 60_000);
+  }
+
+  it('--without-sales says in one line that sales days and handovers will refuse, and goes on to the copy', () => {
+    const r = fromFolder({}, ['--without-sales']);
+    expect(r.out).toMatch(/without sales: sales days and handovers will refuse/);
+    expect(r.out).toContain('could not read the copy');
+  }, 60_000);
+
+  it('passes the two settings to the child only when they are handed to it', async () => {
+    const { practiceChildEnv } = await import('../../scripts/lib/rehearsal/practice');
+    const parent = { PATH: process.env.PATH, ...POS };
+    expect(practiceChildEnv(parent, COPY, keyFile, repoRoot)).not.toHaveProperty('POS_API_KEY');
+    expect(practiceChildEnv(parent, COPY, keyFile, repoRoot, POS)).toMatchObject({ ...POS, LOG_LEVEL: 'fatal' });
+  });
+});
+
+describe('T-809: an address that overrides the checked database or user is refused', () => {
+  for (const key of ['database', 'db', 'dbname', 'user']) {
+    it(`refuses ?${key}= on the target`, () => {
+      const r = practice({ REHEARSAL_DATABASE_URL: `${COPY}?${key}=shareat_live` });
+      expect(r.out).toMatch(/would override the checked database or user/);
+      expect(r.code).toBe(2);
+      expect(existsSync(journalDir)).toBe(false);
+    }, 60_000);
+  }
+  it('refuses DATABASE_URL naming the copy through an override', () => {
+    const r = practice({ DATABASE_URL: `${DEV}?database=shareat_rehearsal_20270102` });
+    expect(r.out).toMatch(/would override the checked database or user/);
+    expect(r.code).toBe(2);
+  }, 60_000);
+  it('replay.ts refuses it in either address', async () => {
+    const { systemUrlRefusal } = await import('../../scripts/lib/rehearsal/guards');
+    expect(systemUrlRefusal({ DATABASE_URL: DEV, SYSTEM_DATABASE_URL: `${DEV}?database=shareat_live` })).toMatch(/SYSTEM_DATABASE_URL/);
+    expect(systemUrlRefusal({ DATABASE_URL: `${DEV}?user=other`, SYSTEM_DATABASE_URL: DEV })).toMatch(/SYSTEM_DATABASE_URL/);
+    expect(systemUrlRefusal({ DATABASE_URL: `${DEV}?sslmode=require`, SYSTEM_DATABASE_URL: DEV })).toBeNull();
+  });
+});
+
+describe('T-809: one scrubber for every sentence on the screen', () => {
+  it('drops the v1 ids and paths, the name, the amounts and the hosts of a real refusal, and keeps the date', async () => {
+    const { scrubSentence } = await import('../../scripts/lib/rehearsal/practice');
+    const out = scrubSentence(
+      'stores/V1ST0RE/transfers/aB9xQ2: stores/V1ST0RE/transfers/aB9xQ2 was kept: Test Ben still owes 1050 and PHP 75.5 for 6f1d2c1e-1111-2222-3333-444455556666 on 2026-12-01; could not reach db-made-up.example.com:25060 or 10.1.2.3:5432 or localhost:5435 (C:\\private\\key.json)',
+      ['Test Ben', 'V1ST0RE'],
+    );
+    expect(out).toContain('was kept');
+    expect(out).toContain('2026-12-01');
+    for (const secret of ['stores/', 'V1ST0RE', 'aB9xQ2', 'Test Ben', '1050', '75.5', '6f1d2c1e', 'made-up.example', '25060', '10.1.2.3', 'localhost', 'private', 'key.json']) {
+      expect(out, out).not.toContain(secret);
+    }
+  });
+});
+
+describe('T-809: the double-entry check', () => {
+  it('counts a second entry for a record already posted, also while other records land', async () => {
+    const { doubledEntries } = await import('../../scripts/lib/rehearsal/practice');
+    const before = [{ id: '1', source: 'expense|a' }];
+    expect(doubledEntries(before, [...before, { id: '2', source: 'expense|b' }], 1)).toBe(0);
+    expect(doubledEntries(before, [...before, { id: '2', source: 'expense|b' }, { id: '3', source: 'expense|a' }], 1)).toBe(1);
+    expect(doubledEntries(before, [...before, { id: '2', source: 'expense|b' }], 0)).toBe(1);
+  });
 });
