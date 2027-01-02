@@ -10,6 +10,7 @@ Guarded cutover rehearsal against a database copy, with journals, verification a
 - children.ts exports childEnv, runPurgeChildren, runMigrateChild, runPredumpChild, realSpawn and child/dependency shapes.
 - checks.ts and verify.ts expose liveness, RLS, fiscal coverage, purge/rollback, freeze, sequence and opening tie-out checks.
 - journal.ts exports journal path/read/write/marking helpers; report.ts exports reportFileName/buildReports; app-env.ts exports checkAppEnvText/isForbiddenAppEnvName.
+- practice.ts (T-809, `cutover:rehearse practice`) guards, orders and prints; practice-run.ts does the domain work inside practice-child.ts, whose environment is built from scratch and which loads no .env.local.
 
 ## Invariants
 

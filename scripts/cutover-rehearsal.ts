@@ -5,6 +5,8 @@
  *   start | migrate | predump | purge --by <personId> | mark <step> start|end [--by] | app-env-check --env-file <path> |
  *   rollback-check --against <ENV_NAME> | verify [--after-post] | report [--out-dir <dir>]   (verify / report: T-394 S2)
  *
+ *   practice --store <id> --from <date> --to <date> --by <personId> [--dry-run]   (T-809: lib/rehearsal/practice.ts)
+ *
  * Every subcommand except app-env-check re-runs the target guards (R3) BEFORE the first write; `start` and `purge` also require that
  * no other session is connected. The tool has no purge SQL: `purge` runs the real scripts/cutover-purge.ts three times.
  * Exit codes: 0 pass, 1 a check failed (named), 2 refused by a guard. Nothing printed here carries a connection string.
@@ -29,6 +31,7 @@ import {
 import { KEEP_FROM, realSpawn, runMigrateChild, runPredumpChild, runPurgeChildren, type ChildrenResult } from './lib/rehearsal/children';
 import { CUTOVER_CLASSIFICATION } from '../packages/db/src/cutover/classification';
 import { checkTargetGuards, databaseRefusals, resolveTargetUrl } from './lib/rehearsal/guards';
+import { runPractice } from './lib/rehearsal/practice';
 import {
   durationOf,
   markEnd,
@@ -140,8 +143,13 @@ async function main(argv: string[]): Promise<void> {
     say('app-env-check: pass (Firebase for sign-in only)');
     return;
   }
+  if (sub === 'practice') {
+    const code = await runPractice(argv, { env, repoRoot: process.cwd(), spawn: realSpawn, say });
+    if (code !== 0) throw new Exit(code, code === 2 ? 'practice: refused' : 'FAILED. practice');
+    return;
+  }
   if (!['start', 'migrate', 'predump', 'purge', 'mark', 'rollback-check', 'verify', 'report'].includes(sub ?? '')) {
-    return fail('usage: cutover-rehearsal <start|migrate|predump|purge --by <id>|mark <step> start|end|app-env-check --env-file <p>|rollback-check --against <ENV>|verify [--after-post]|report [--out-dir <d>]> --confirm-database <db>');
+    return fail('usage: cutover-rehearsal <start|migrate|predump|purge --by <id>|mark <step> start|end|app-env-check --env-file <p>|rollback-check --against <ENV>|verify [--after-post]|report [--out-dir <d>]|practice --store <id> --from <d> --to <d> --by <id> [--dry-run]> --confirm-database <db>');
   }
 
   const { url, database } = targetOf(argv);
@@ -250,6 +258,9 @@ async function main(argv: string[]): Promise<void> {
         where not exists (select 1 from cutover_steps c where c.org_id = o.id and c.step_code = 'C2')`;
       for (const f of post.failures) say(`post-purge ${f.check}: ${f.detail}`);
       if (noC2.length > 0) say(`post-purge c2_recorded: no C2 row for organisation(s) ${noC2.map((o) => o.id).join(', ')}`);
+      const jp = readJournal(dir, database) ?? j;
+      recordCheck(jp, 'post_purge', post.ok && noC2.length === 0, post.failures.map((f) => `${f.check}: ${f.detail}`).join(' | ') || 'ok', new Date());
+      writeJournal(dir, jp);
       if (!post.ok || noC2.length > 0) return fail('post-purge checks failed');
       say('purge: pass (dry run, rehearse, apply; post-conditions hold)');
     } finally {
