@@ -2,16 +2,15 @@
 
 /**
  * T-721 (diner app C1) - the "Table code" panel of an open dine-in table: the 6-character code a diner types on their phone, the same code as a QR, when it stops working,
- * "Print slip" (thermal text through the existing print path) and "New code" (re-issue; a confirm step first, because it signs every phone at the table out).
+ * "Print slip" (T-805: the slip with its QR in the tablet app, words only in a browser) and "New code" (re-issue; a confirm step first, because it signs every phone at the table out).
  * Online only. Every rule (app off, POS off, take-out, closed table, who may) is the server's: this panel shows its sentence.
  */
 import { useEffect, useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
-import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { Dialog } from '@/components/ui';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
-import { printLines } from '@/lib/pos-print/adapter';
-import { center, columnsFor, rule } from '@/lib/pos-print/layout';
+import { printTableSlip } from '@/lib/pos-print/adapter';
+import { expiryText } from '@/lib/pos-print/table-slip';
 import type { PrintLayout } from '@/lib/pos-print/types';
 import { newTableCodeAction, tableCodeAction, type TableCodeView } from '../table-code/actions';
 
@@ -20,15 +19,6 @@ const SECONDARY = 'min-h-12 inline-flex items-center justify-center rounded-full
 
 export const TABLE_CODE_OFFLINE = 'The table code needs the internet. Connect this tablet, then try again.';
 const CONFIRM_TEXT = 'Make a new code? The old code and QR stop working, and everyone at this table has to join again.';
-
-export const expiryText = (iso: string): string =>
-  formatBusinessDateTime(new Date(iso), { hour: '2-digit', minute: '2-digit', hour12: false });
-
-/** The slip as plain text lines for the thermal printer: store, table, the code, how to use it, when it ends. (The QR is on screen; the printer path is text only.) */
-export function slipLines(v: TableCodeView, layout: PrintLayout): string[] {
-  const cols = columnsFor(layout);
-  return [center(v.storeName, cols), center(v.tableLabel, cols), rule(cols), center('ORDER FROM YOUR PHONE', cols), '', center(v.code, cols), '', center(`Valid until ${expiryText(v.expiresAt)}`, cols), rule(cols)];
-}
 
 function Qr({ text }: { text: string }) {
   const { size, cells } = useMemo(() => {
@@ -93,7 +83,7 @@ export function TableCodeDialog({ storeId, sessionId, label, online, layout, onC
 
   const print = async () => {
     if (!view) return;
-    const result = await printLines(slipLines(view, layout), { copies: 1 });
+    const result = await printTableSlip(view, layout);
     setNote(result === 'failed' ? 'The slip could not be printed. Check the printer.' : null);
   };
 
