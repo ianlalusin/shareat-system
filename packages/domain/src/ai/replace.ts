@@ -69,10 +69,14 @@ export async function replaceRetiredModel(run: TxRunner, orgId: string, provider
 
   return run(async (tx) => {
     await aiHubRepo.lockOrgAiCap(tx, orgId);
+    const settings = settingsOrDefaults(await aiHubRepo.getSettings(tx, orgId));
+    if (!settings.autoReplace || !settings.enabled) return null;
     const rows = await aiHubRepo.listModels(tx, orgId);
     const old = rows.find((r) => r.provider === provider && r.model === model);
     const next = rows.find((r) => r.provider === provider && r.model === plan.pick.model);
     if (!old?.active || !old.retiredAt || !next || next.retiredAt) return null;
+    // on at the start means it was not tested in this run: switched off since, it stays off
+    if (plan.pick.active && !next.active) return null;
     return swap(tx, orgId, old, next);
   });
 }

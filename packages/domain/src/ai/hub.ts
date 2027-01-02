@@ -272,10 +272,12 @@ async function knownModel(tx: Tx, orgId: string, provider: AiProvider, model: st
 /** Switches a model on, last in the order. Refused unless its most recent Test passed. */
 export async function activateAiModel(tx: Tx, actor: Actor, input: { provider: string; model: string }): Promise<void> {
   await authorizeHub(tx, actor);
+  await aiHubRepo.lockOrgAiCap(tx, actor.orgId);
   const provider = providerOf(input.provider);
   const { model, row } = await knownModel(tx, actor.orgId, provider, input.model);
   if (!row) throw refuse(`ai hub: ${provider}/${model} was never tested`, 'Run the Test on this model first. It can only be switched on after a test passes.');
   if (row.active) return;
+  if (row.retiredAt) throw refuse(`ai hub: ${provider}/${model} is retired`, 'The provider has retired this model, so it cannot be switched on. Pick another one.');
   if (row.lastTestOk !== true || row.passedAt === null) {
     throw refuse(
       `ai hub: ${provider}/${model} last test did not pass`,
@@ -303,6 +305,7 @@ async function renumber(tx: Tx, orgId: string, ordered: { provider: AiProvider; 
 /** Switches a model off and closes the gap it leaves in the order. */
 export async function deactivateAiModel(tx: Tx, actor: Actor, input: { provider: string; model: string }): Promise<void> {
   await authorizeHub(tx, actor);
+  await aiHubRepo.lockOrgAiCap(tx, actor.orgId);
   const provider = providerOf(input.provider);
   const row = await aiHubRepo.getModel(tx, actor.orgId, provider, input.model);
   if (!row) throw gone(`ai hub: model ${provider}/${input.model.slice(0, 40)} not in org`, 'model');
@@ -324,6 +327,7 @@ export async function deactivateAiModel(tx: Tx, actor: Actor, input: { provider:
 /** Moves an active model one place earlier or later in the order the calls try them. The first is tried first. */
 export async function moveAiModel(tx: Tx, actor: Actor, input: { provider: string; model: string; direction: string }): Promise<void> {
   await authorizeHub(tx, actor);
+  await aiHubRepo.lockOrgAiCap(tx, actor.orgId);
   const provider = providerOf(input.provider);
   if (input.direction !== 'up' && input.direction !== 'down') throw refuse(`ai hub: direction ${input.direction.slice(0, 10)}`, 'Choose earlier or later.');
   const active = (await aiHubRepo.listActiveModels(tx, actor.orgId)).map((m) => ({ id: m.id, provider: m.provider as AiProvider, model: m.model }));
@@ -354,6 +358,7 @@ export async function moveAiModel(tx: Tx, actor: Actor, input: { provider: strin
  */
 export async function setAiModelOrder(tx: Tx, actor: Actor, input: { order: string[] }): Promise<{ changed: boolean }> {
   await authorizeHub(tx, actor);
+  await aiHubRepo.lockOrgAiCap(tx, actor.orgId);
   const keyOf = (m: { provider: string; model: string }) => `${m.provider}/${m.model}`;
   const active = (await aiHubRepo.listActiveModels(tx, actor.orgId)).map((m) => ({ id: m.id, provider: m.provider as AiProvider, model: m.model }));
   const byKey = new Map(active.map((m) => [keyOf(m), m]));
