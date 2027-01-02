@@ -181,10 +181,14 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
     setSending(true);
     try {
       const send = makePosSend((...a) => fetch(...a));
+      let bookingSent = false;
       const settled = await settleDrain(() =>
         drain(async (batch) => {
           const outcome = await send(batch);
-          if (outcome.kind === 'ok') onResults.current?.(batch, outcome.results);
+          if (outcome.kind === 'ok') {
+            onResults.current?.(batch, outcome.results);
+            bookingSent ||= batch.some((e) => e.kind.startsWith('reservation.') || e.kind.startsWith('deposit.'));
+          }
           return outcome;
         }),
       );
@@ -194,6 +198,8 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
         setStorageFault(settled.fault);
         return;
       }
+      // T-814: bookings and held deposits live in the snapshot only; read it now, not up to 5 minutes later, or the Pay screen misses a deposit.
+      if (bookingSent) void refreshRef.current?.();
       const report = settled.report;
       if (report.stopped === 'http' && report.status === 401) setUnpaired(true);
       setLastStuck(stuckFromReport(report));

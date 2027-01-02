@@ -79,6 +79,30 @@ describe('WO-42 Item 1 - Reservations list updates at once without reload', () =
   });
 });
 
+describe('WO-42 review - one event counts once', () => {
+  it('a deposit still waiting to sync shows its amount once [kills: the event read from the outbox AND from the overlay]', async () => {
+    const R = id(830);
+    const reservation = { id: R, customerName: 'Alex Deposit', phone: null, partySize: 2, reservedFor: new Date(Date.now() + 3_600_000).toISOString(), standId: null, note: null, status: 'booked', sessionId: null, held: '0.00' };
+    const tender = { id: id(831), name: 'Cash', kind: 'cash' };
+    const ordersSnapshot = { stands: SNAPSHOT.stands, menu: MENU, reservations: [reservation], payment: { tenders: [tender] } }; // one object: the snapshot does not change
+    let pendingEvents: object[] = [];
+    const enqueue = vi.fn(async (e: object) => { const stored = { ...e, seq: 7 }; pendingEvents = [stored]; return stored; });
+    const ctx = () => ({ storeId: 's1', paired: true, personId: PERSON, offlineActorPersonId: null, personName: 'Cashier', online: true, openStands: [], stateVersion: 1, pendingEvents, ordersSnapshot, bodiesRef: { current: {} }, requestDrain: () => undefined, setResultsHandler: () => undefined, enqueue }) as unknown as PosContextValue;
+    const draw = () => act(async () => root.render(createElement(PosContext.Provider, { value: ctx() }, createElement(Reservations))));
+    await draw();
+    await act(async () => button('Take deposit')!.click());
+    const amount = document.querySelector<HTMLInputElement>('input[aria-label="Deposit amount"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(amount, '500');
+      amount.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => [...document.querySelectorAll('button')].filter((b) => (b.textContent ?? '').trim() === 'Take deposit').at(-1)!.click());
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    await draw();
+    expect(host.textContent).toMatch(/Deposit held\D*500\.00/);
+      });
+});
+
 describe('WO-42 Items 2 & 3 - OrdersView card wording and wrapping', () => {
   const noop = () => undefined;
   const T0 = '2026-11-07T09:00:00.000Z';

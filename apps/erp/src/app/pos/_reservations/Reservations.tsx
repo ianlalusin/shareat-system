@@ -82,14 +82,14 @@ export function Reservations() {
   const tenders = (snapshot?.payment?.tenders ?? []) as DepositTender[];
   const stands = snapshot?.stands ?? [];
   const openStands = (pos?.openStands ?? null) as ServerStand[] | null;
-  // T-814: local overlay so bookings, seats, cancellations, and deposits show immediately even after the outbox drains before the next snapshot arrives (no timer).
+  // T-814: local overlay so bookings, seats, cancellations, and deposits show immediately even after the outbox drains before the next snapshot arrives (the overlay covers the second between the send and the fresh snapshot).
   const [localEvents, setLocalEvents] = useState<PosEvent[]>([]);
   const baseReservations = snapshot?.reservations;
   useEffect(() => {
     setLocalEvents([]);
   }, [baseReservations]);
   const outbox = pos?.pendingEvents ?? NO_EVENTS;
-  const combinedEvents = useMemo(() => [...outbox, ...localEvents], [outbox, localEvents]);
+  const combinedEvents = useMemo(() => [...outbox, ...localEvents.filter((e) => !outbox.some((o) => o.seq === e.seq))], [outbox, localEvents]); // one event once: a deposit adds up
   const tiles = useMemo(() => {
     const menu = (snapshot?.menu ?? null) as MenuLike | null;
     return projectOrders({ openStands, sessions: {} }, combinedEvents, snapshot && menu ? { stands: snapshot.stands, menu } : null).tiles;
