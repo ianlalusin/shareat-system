@@ -155,7 +155,7 @@ export async function setTillPrinterAction(fd: FormData): Promise<void> {
   let ok: string;
   try {
     await withOrgPrincipal(actor.orgId, (tx) =>
-      setTerminalPrinter(tx, actor, { storeId, terminalId: str(fd, 'terminalId'), receiptCopies: Number(str(fd, 'receiptCopies')), ...(fd.has('autoPrintReceipt') || fd.has('autoPrintReceiptSent') ? { autoPrintReceipt: str(fd, 'autoPrintReceipt') === 'on' } : {}) }), // absent = unchanged, as in the domain
+      setTerminalPrinter(tx, actor, { storeId, terminalId: str(fd, 'terminalId'), receiptCopies: Number(str(fd, 'receiptCopies')), ...(fd.has('autoPrintReceipt') || fd.has('autoPrintReceiptSent') ? { autoPrintReceipt: str(fd, 'autoPrintReceipt') === 'on' } : {}), ...(fd.has('autoPrintTableCode') || fd.has('autoPrintTableCodeSent') ? { autoPrintTableCode: str(fd, 'autoPrintTableCode') === 'on' } : {}) }), // absent = unchanged, as in the domain
     );
     ok = 'Printer settings saved. The tablet uses them after its next refresh.';
   } catch (err) {

@@ -138,7 +138,8 @@ export function createHttpCustomerData(base: string): CustomerData {
       if (value !== null) return { ok: true, value };
     }
     const retryAfterMs = typeof json?.retryAfterMs === 'number' && Number.isFinite(json.retryAfterMs) && json.retryAfterMs > 0 ? json.retryAfterMs : undefined;
-    return { ok: false, reason: typeof json?.error === 'string' && json.error.length > 0 ? json.error : UNREACHABLE, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) };
+    const ended = res.status === 410 ? (true as const) : undefined;
+    return { ok: false, reason: typeof json?.error === 'string' && json.error.length > 0 ? json.error : UNREACHABLE, ...(retryAfterMs === undefined ? {} : { retryAfterMs }), ...(ended ? { ended } : {}) };
   }
   const post = (path: string, body: Record<string, unknown>) => call<TableSession>('POST', path, body, (j) => (j.session as TableSession | undefined) ?? null);
   async function get<T>(url: string, key: string): Promise<Result<T>> {
@@ -150,7 +151,7 @@ export function createHttpCustomerData(base: string): CustomerData {
     }
     const json: Record<string, unknown> | null = await res.json().then((j: unknown) => j as Record<string, unknown>, () => null);
     if (res.ok && json?.ok === true && key in json) return { ok: true, value: json[key] as T };
-    return { ok: false, reason: typeof json?.error === 'string' && json.error.length > 0 ? json.error : UNREACHABLE };
+    return { ok: false, reason: typeof json?.error === 'string' && json.error.length > 0 ? json.error : UNREACHABLE, ...(res.status === 410 ? { ended: true as const } : {}) };
   }
   async function sendFeedback(rating: number, text: string, name: string | undefined): Promise<Result<FeedbackOutcome>> {
     let res: Response;
@@ -161,7 +162,7 @@ export function createHttpCustomerData(base: string): CustomerData {
     }
     const json: { ok?: boolean; error?: string; outcome?: FeedbackOutcome } | null = await res.json().then((j: unknown) => j as { ok?: boolean; error?: string; outcome?: FeedbackOutcome }, () => null);
     if (res.ok && json?.ok && json.outcome) return { ok: true, value: json.outcome };
-    return { ok: false, reason: typeof json?.error === 'string' && json.error.length > 0 ? json.error : UNREACHABLE };
+    return { ok: false, reason: typeof json?.error === 'string' && json.error.length > 0 ? json.error : UNREACHABLE, ...(res.status === 410 ? { ended: true as const } : {}) };
   }
   return {
     joinByPin: (pin) => post('/api/diner/join-code', { code: pin }),

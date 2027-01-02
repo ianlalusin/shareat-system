@@ -54,7 +54,7 @@ export interface TabletRowView {
   /** T-676 R7: who is signed in on this tablet right now (a live PIN session), with since when; null = nobody. */
   readonly signedIn: { readonly name: string; readonly since: Date } | null;
   /** The cash register this tablet holds (Cashier job), with its receipt printer settings, or null. */
-  readonly register: { readonly terminalId: string; readonly terminalNo: number; readonly copies: number; readonly autoPrint: boolean } | null;
+  readonly register: { readonly terminalId: string; readonly terminalNo: number; readonly copies: number; readonly autoPrint: boolean; tableQr: boolean } | null;
 }
 
 export interface EarlierTabletView {
@@ -183,7 +183,7 @@ export async function loadTabletsPage(actor: Actor, stores: readonly { id: strin
           pairedAt: r.pairedAt,
           pairedByName: r.pairedByName,
           signedIn: signedByTablet.get(r.id) ?? null,
-          register: t ? { terminalId: t.id, terminalNo: t.terminalNo, copies: t.receiptCopies, autoPrint: t.autoPrintReceipt } : null,
+          register: t ? { terminalId: t.id, terminalNo: t.terminalNo, copies: t.receiptCopies, autoPrint: t.autoPrintReceipt, tableQr: t.autoPrintTableCode } : null,
         };
       })
       .sort((a, b) => a.tabletNo - b.tabletNo);

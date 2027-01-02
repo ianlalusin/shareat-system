@@ -53,6 +53,8 @@ export interface BillDiscountRow extends BillDiscount {
   label: string;
 }
 export interface BillLineRow extends BillLine {
+  /** T-805: the name without flavours, as the server sends it; absent on a line it does not hold yet or a body cached before. */
+  receiptName?: string;
   discounts: BillDiscountRow[];
   pending: boolean;
 }
@@ -129,6 +131,7 @@ export function projectBill(i: { extraIds?: Readonly<Record<string, string>>; se
     return {
       lineId: l.id,
       name: l.name,
+      ...(server?.receiptName ? { receiptName: server.receiptName } : {}),
       kind,
       qty: pendingBundle ? 1 : l.qty, // a bundle is one flat line covering N heads
       bundleHeads: server ? server.bundleHeads : pendingBundle,
@@ -238,7 +241,7 @@ export function receiptLinesOf(bill: readonly BillLineRow[], priced: PricedSessi
   return bill.map((l) => {
     const pl = priced.lines.find((x) => x.lineId === l.lineId)!;
     return {
-      name: l.name,
+      name: l.receiptName ?? l.name,
       qty: l.qty,
       unitPrice: money(l.unitPrice),
       gross: pl.gross,

@@ -6,6 +6,7 @@
  * tolerance), takes the payments (change only from cash), writes one statutory row per senior/PWD diner, freezes lines / discounts / payments and
  * ends the session `paid` - all in the caller's ONE transaction (migration 0240 refuses a child appended under an earlier transaction's receipt).
  */
+import { receiptNamer } from './receipt-name';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { readReceiptLookupDays } from '../business-rules/pos-rules';
 import { add, compare, decimal, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
@@ -533,13 +534,14 @@ export async function getSessionBill(tx: Tx, actor: Actor, input: { storeId: str
   const voucher = await moneyVoucherOfBill(tx, actor.orgId, session.id);
   const { priced } = await priceFromDb(tx, actor, input.storeId, lines, charges, deps, undefined, loyalty, voucher?.price);
   const store = await posV2Repo.getPosStore(tx, actor.orgId, input.storeId);
+  const receiptName = await receiptNamer(tx, actor.orgId, lines);
   const online = session.priceChannel === 'online' ? await onlineOrderOfTable(tx, actor.orgId, input.storeId, session.id) : undefined;
   return {
     ...(online ? { online } : {}),
     stateVersion: store?.stateVersion ?? 0,
     session: { id: session.id, mode: session.mode, standId: session.standId, status: session.status, headsCashier: session.headsCashier, headsServer: session.headsServer },
     lines: lines.map((l) => ({
-      id: l.id, kind: l.kind, name: l.name, qty: l.qty, unitPrice: l.unitPrice, kitchenStatus: l.kitchenStatus, servedQty: l.servedQty, bundleHeads: l.bundleHeads,
+      id: l.id, kind: l.kind, name: l.name, receiptName: receiptName(l), qty: l.qty, unitPrice: l.unitPrice, kitchenStatus: l.kitchenStatus, servedQty: l.servedQty, bundleHeads: l.bundleHeads,
       menuItemId: l.menuItemId, note: l.note, addedAtDevice: l.addedAtDevice,
       discounts: l.discounts.map((d) => ({ id: d.id, kind: d.kind, valueType: d.valueType, value: money(d.value), qty: d.qty, dinerNo: d.dinerNo, presetId: d.presetId })),
     })),

@@ -4,7 +4,7 @@
  */
 import { RefusalError, refuse } from '../shared/refusal';
 
-export const DINER_REFUSAL_CODES = ['DINER_NO_MATCH', 'DINER_ENDED', 'DINER_OLD_QR', 'DINER_TOO_MANY', 'DINER_FULL', 'DINER_OFF', 'DINER_BAD_INPUT', 'DINER_ORDER_REFUSED', 'DINER_REQUEST_CHANGED', 'DINER_FEEDBACK_SENT', 'DINER_FEEDBACK_CLOSED', 'DINER_FEEDBACK_BAD'] as const;
+export const DINER_REFUSAL_CODES = ['DINER_NO_MATCH', 'DINER_ENDED', 'DINER_TOO_MANY', 'DINER_FULL', 'DINER_OFF', 'DINER_BAD_INPUT', 'DINER_ORDER_REFUSED', 'DINER_REQUEST_CHANGED', 'DINER_FEEDBACK_SENT', 'DINER_FEEDBACK_CLOSED', 'DINER_FEEDBACK_BAD'] as const;
 export type DinerRefusalCode = (typeof DINER_REFUSAL_CODES)[number];
 
 export class DinerRefusal extends RefusalError {
@@ -22,7 +22,6 @@ export class DinerRefusal extends RefusalError {
 export const DINER_SENTENCES: Record<DinerRefusalCode, string> = {
   DINER_NO_MATCH: "That code doesn't match an open table. Check the slip or ask your server.",
   DINER_ENDED: "This table's code has ended. Ask your server for a new slip.",
-  DINER_OLD_QR: 'Use the latest slip from your server.',
   DINER_TOO_MANY: 'Too many tries. Wait a few minutes, then try again.',
   DINER_FULL: 'This table is full. Ask your server.',
   DINER_OFF: "Ordering from your phone isn't on at this store.",

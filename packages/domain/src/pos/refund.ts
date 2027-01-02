@@ -20,6 +20,7 @@
  *  - A wallet money-back row needs the reference of the money sent back (4 to 40 characters), as a wallet payment does.
  *  - Approval is the S3 pattern (`postSaleApprover`): a manager's PIN, a wrong one charged in its own committed transaction; a signed-in holder of `approve_pos_correction` needs none.
  */
+import { receiptNamer } from './receipt-name';
 import { authorize, type Actor } from '@shareat/auth';
 import { compare, fromCentavos, money, toCentavos, ZERO, type Money } from '@shareat/core/money';
 import { advisoryLocksRepo, posV1Repo, posV2Repo, type Tx } from '@shareat/db';
@@ -211,6 +212,12 @@ async function slipOf(tx: Tx, orgId: string, refund: Refund, storeCode: string):
   const receipt = await posV2Repo.getSalesReceipt(tx, orgId, refund.storeId, refund.parentReceiptId);
   const terminalNo = receipt ? ((await posV2Repo.getTerminalNoById(tx, orgId, receipt.terminalId)) ?? 0) : 0;
   const names = await posV2Repo.listPersonNames(tx, orgId, [refund.approvedBy, refund.recordedBy]);
+  const sessionLines = new Map((receipt ? await posV2Repo.listSessionLines(tx, orgId, refund.storeId, receipt.tableSessionId) : []).map((l) => [l.id, l]));
+  const named = lines.map((l) => {
+    const sold = receiptLines.get(l.receiptLineId);
+    return { name: sold?.name ?? 'Item', optionValueIds: sessionLines.get(sold?.sessionLineId ?? '')?.optionValueIds ?? null };
+  });
+  const receiptName = await receiptNamer(tx, orgId, named); // T-805
   return {
     refundNo: refundNoOf(storeCode, refund.refundSeq),
     receiptNo: receipt ? `${storeCode}-${pad(terminalNo, 2)}-${pad(receipt.terminalSeq, 6)}` : '',
@@ -218,7 +225,7 @@ async function slipOf(tx: Tx, orgId: string, refund: Refund, storeCode: string):
     reason: refund.reason,
     total: refund.total,
     charges: refund.chargesAmount,
-    lines: lines.map((l) => ({ name: receiptLines.get(l.receiptLineId)?.name ?? 'Item', qty: l.qty, amount: l.amount })),
+    lines: lines.map((l, i) => ({ name: receiptName(named[i]!), qty: l.qty, amount: l.amount })),
     payments: pays.map((p) => ({ tenderName: tenders.get(p.tenderId) ?? 'Unknown tender', amount: p.amount, referenceNo: p.referenceNo })),
     approvedByName: names.get(refund.approvedBy) ?? '',
     recordedByName: names.get(refund.recordedBy) ?? '',

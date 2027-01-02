@@ -12,6 +12,7 @@ import { loyaltyOfReceipt, type LoyaltyReceipt } from '../loyalty/bill';
 import { moneyVoucherOfBill } from '../vouchers/bill';
 import { gone } from '../shared/refusal';
 import { chargeLabel, priceSession } from './price';
+import { receiptNamer } from './receipt-name';
 import { standLabel } from './stand-label';
 import { maskIdNumber } from './id-mask';
 export { maskIdNumber };
@@ -86,6 +87,9 @@ async function loadReceiptPaper(tx: Tx, actor: Actor, input: { storeId: string; 
   const stand = session?.standId ? await posV2Repo.getStand(tx, orgId, input.storeId, session.standId) : undefined;
   const names = await posV2Repo.listPersonNames(tx, orgId, [receipt.cashierId]);
   const statutory = await posV2Repo.listReceiptStatutory(tx, orgId, input.storeId, receipt.id, receiptNo);
+  const sessionLines = new Map((session ? await posV2Repo.listSessionLines(tx, orgId, input.storeId, session.id) : []).map((l) => [l.id, l]));
+  const named = lines.map((l) => ({ name: l.name, optionValueIds: sessionLines.get(l.sessionLineId ?? '')?.optionValueIds ?? null }));
+  const receiptName = await receiptNamer(tx, orgId, named); // T-805: the flavour is left off the customer's paper
 
   const change = payRows.reduce((a, p) => a + toCentavos(money(p.changeGiven)), 0n);
   const deposit = toCentavos(money(receipt.depositApplied));
@@ -97,7 +101,6 @@ async function loadReceiptPaper(tx: Tx, actor: Actor, input: { storeId: string; 
   let rewardAmounts: { name: string; amount: string }[] = [];
   const voucher = toCentavos(money(receipt.voucherDiscount)) > 0n ? await moneyVoucherOfBill(tx, orgId, receipt.tableSessionId) : undefined; // T-801: a paid bill keeps its voucher
   try {
-    const sessionLines = new Map((session ? await posV2Repo.listSessionLines(tx, orgId, input.storeId, session.id) : []).map((l) => [l.id, l]));
     const { rules } = await businessDateAndRules(tx, orgId, input.storeId, deps, receipt.issuedAtDevice);
     const vatRegistered = (await posV2Repo.getOrgTaxType(tx, orgId)) === 'vat';
     const priced = priceSession({
@@ -134,8 +137,8 @@ async function loadReceiptPaper(tx: Tx, actor: Actor, input: { storeId: string; 
     tableLabel: stand ? standLabel(stand) : null,
     heads: session && stand ? Math.max(session.headsCashier, session.headsServer ?? 0) : null,
     cashierName: names.get(receipt.cashierId) ?? '',
-    lines: lines.map((l) => ({
-      name: l.name,
+    lines: lines.map((l, i) => ({
+      name: receiptName(named[i]!),
       qty: l.qty,
       unitPrice: l.unitPrice,
       gross: l.gross,

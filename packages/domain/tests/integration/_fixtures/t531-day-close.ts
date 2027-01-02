@@ -145,7 +145,7 @@ export interface ChargeSpec { presetId?: string; name?: string; unitAmount?: str
 export interface PaySpec { tenderId: string; amount: string; ref?: string; toCheck?: boolean }
 export interface SaleSpec {
   at: Date;
-  items: { item: Item; qty: number }[];
+  items: { item: Item; qty: number; optionValueIds?: string[] }[];
   heads?: number;
   discounts?: DiscountSpec[];
   /** T-627 */
@@ -192,7 +192,7 @@ export async function sell(f: World, o: SaleSpec): Promise<MadeSale> {
   await asOrg(f.orgId, (tx) =>
     addLines(tx, who, {
       storeId: f.storeId, pairingId: pairing, sessionId,
-      lines: o.items.map((l, i) => ({ lineId: lineIds[i]!, menuItemId: l.item.itemId, variantId: l.item.variantId, qty: l.qty, addedAtDevice: iso(o.at) })),
+      lines: o.items.map((l, i) => ({ lineId: lineIds[i]!, menuItemId: l.item.itemId, variantId: l.item.variantId, qty: l.qty, addedAtDevice: iso(o.at), ...(l.optionValueIds ? { optionValueIds: l.optionValueIds } : {}) })),
     }));
   // T-671 S1: a package table is billed only after a server has counted the heads (v1); the fixture's server counts what the cashier seated.
   if (packageQty > 0) await asOrg(f.orgId, (tx) => confirmHeads(tx, f.admin, { storeId: f.storeId, pairingId: pairing, sessionId, headsServer: heads }));

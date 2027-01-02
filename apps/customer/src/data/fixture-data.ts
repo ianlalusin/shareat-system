@@ -38,6 +38,8 @@ const BAD_PHONE = 'Please enter a mobile number like 09171234567.';
 const HAS_ACCOUNT = 'That mobile number already has an account. Try signing in.';
 
 const fail = <T>(reason: string): Result<T> => ({ ok: false, reason });
+/** The fixture's own 410: it forgets every table on reload, and a phone holding one must let go of it. */
+const gone = <T>(): Result<T> => ({ ok: false, reason: NO_SESSION, ended: true });
 const succeed = <T>(value: T): Result<T> => ({ ok: true, value });
 
 interface Session {
@@ -169,27 +171,27 @@ export function createFixtureCustomerData(options?: { now?: () => number; refill
 
     // T-727: the demo has no promo banner; the real one comes from the store's Customer app settings in the ERP.
     async getBanners(sessionId) {
-      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      if (!sessions.has(sessionId)) return gone();
       return succeed(options?.sampleBanner ? [{ id: 'sample-banner', imageUrl: SAMPLE_BANNER, clickBehavior: 'close' as const, linkUrl: null }] : []);
     },
 
     async getMenu(sessionId) {
-      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      if (!sessions.has(sessionId)) return gone();
       return succeed(DEMO_MENU.map((m) => ({ ...m })));
     },
 
     async getMenuWithHash(sessionId) {
-      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      if (!sessions.has(sessionId)) return gone();
       return succeed({ items: DEMO_MENU.map((m) => ({ ...m })), hash: 'fixture' });
     },
 
     async getMenuHash(sessionId) {
-      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      if (!sessions.has(sessionId)) return gone();
       return succeed('fixture');
     },
 
     async placeOrder(sessionId, lines, clientRequestId, kind) { // add-ons and refills share one order shape here; kind only drives the optional refill pacing
-      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      if (!sessions.has(sessionId)) return gone();
       if (typeof clientRequestId !== 'string' || clientRequestId.length === 0) {
         return fail('Something went wrong sending your order. Please try again.');
       }
@@ -227,12 +229,12 @@ export function createFixtureCustomerData(options?: { now?: () => number; refill
     },
 
     async getOrders(sessionId) {
-      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      if (!sessions.has(sessionId)) return gone();
       return succeed([...orders.values()].filter((o) => o.sessionId === sessionId).map(publicOrder));
     },
 
     async getBill(sessionId) {
-      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      if (!sessions.has(sessionId)) return gone();
       // Bill on serve: only food that reached the table counts. Cancelled and still-preparing orders add nothing.
       const qtyByItem = new Map<string, number>();
       for (const o of orders.values()) {
@@ -262,7 +264,7 @@ export function createFixtureCustomerData(options?: { now?: () => number; refill
 
     // T-733: the sample app's Call staff and Add griller. One open call per table, as the server holds it.
     async getServiceState(sessionId) {
-      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      if (!sessions.has(sessionId)) return gone();
       const requests = serviceOf(sessionId);
       const bill = requests.find((r) => r.kind === 'bill_request' && r.status === 'open');
       return succeed<ServiceState>({
@@ -275,7 +277,7 @@ export function createFixtureCustomerData(options?: { now?: () => number; refill
 
     // T-738 S3: the sample app's Request bill. One open request per table, cancellable, as the server holds it.
     async requestBill(sessionId, clientRequestId) {
-      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      if (!sessions.has(sessionId)) return gone();
       const requests = serviceOf(sessionId);
       const seen = requests.find((r) => r.id === clientRequestId);
       if (seen) return succeed({ request: { ...seen }, alreadyRequested: false });
@@ -287,7 +289,7 @@ export function createFixtureCustomerData(options?: { now?: () => number; refill
     },
 
     async cancelBillRequest(sessionId, requestId) {
-      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      if (!sessions.has(sessionId)) return gone();
       const request = serviceOf(sessionId).find((r) => r.id === requestId && r.kind === 'bill_request');
       if (!request) return fail('That request could not be sent. Try again.');
       if (request.status === 'open') request.status = 'cancelled';
@@ -295,7 +297,7 @@ export function createFixtureCustomerData(options?: { now?: () => number; refill
     },
 
     async callStaff(sessionId, clientRequestId, reason: CallReason | null) {
-      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      if (!sessions.has(sessionId)) return gone();
       const requests = serviceOf(sessionId);
       const seen = requests.find((r) => r.id === clientRequestId);
       if (seen) return succeed({ request: { ...seen }, alreadyCalled: false });
@@ -307,7 +309,7 @@ export function createFixtureCustomerData(options?: { now?: () => number; refill
     },
 
     async requestGriller(sessionId, clientRequestId) {
-      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      if (!sessions.has(sessionId)) return gone();
       const requests = serviceOf(sessionId);
       const seen = requests.find((r) => r.id === clientRequestId);
       if (seen) return succeed({ ...seen });
@@ -318,8 +320,8 @@ export function createFixtureCustomerData(options?: { now?: () => number; refill
 
     async submitFeedback(sessionId, participantId, rating, text, name) {
       const session = sessions.get(sessionId);
-      if (!session) return fail(NO_SESSION);
-      if (![...session.seats.values()].includes(participantId)) return fail(NO_SESSION);
+      if (!session) return gone();
+      if (![...session.seats.values()].includes(participantId)) return gone();
       if (typeof rating !== 'number' || !Number.isInteger(rating) || rating < 1 || rating > 5) {
         return fail('Please choose 1 to 5 stars.');
       }
@@ -336,8 +338,8 @@ export function createFixtureCustomerData(options?: { now?: () => number; refill
 
     async getFeedbackState(sessionId, participantId) {
       const session = sessions.get(sessionId);
-      if (!session) return fail(NO_SESSION);
-      if (![...session.seats.values()].includes(participantId)) return fail(NO_SESSION);
+      if (!session) return gone();
+      if (![...session.seats.values()].includes(participantId)) return gone();
       const rating = feedbackDone.get(`${sessionId}|${participantId}`);
       if (rating === undefined) return succeed({ sent: false, rating: null, outcome: null });
       return succeed({ sent: true, rating, outcome: { managerAlerted: rating <= 2, googleReviewUrl: session.store.googleReviewUrl } });

@@ -43,6 +43,15 @@ describe('T-546 R1 pos_terminals printer columns (migration 0246)', () => {
     expect(chk!.n).toBe(0);
   });
 
+  it('T-805 (migration 0378): auto_print_table_code is NOT NULL and reads true for a new or existing till', async () => {
+    const w = await world('table-qr');
+    const [c] = await sql<{ is_nullable: string; column_default: string }[]>`
+      select is_nullable, column_default from information_schema.columns where table_schema = 'public' and table_name = 'pos_terminals' and column_name = 'auto_print_table_code'`;
+    expect(c).toEqual({ is_nullable: 'NO', column_default: 'true' });
+    const [r] = await sql<{ auto_print_table_code: boolean }[]>`select auto_print_table_code from pos_terminals where id = ${w.terminalId}`;
+    expect(r).toEqual({ auto_print_table_code: true });
+  });
+
   it('copies: 1, 2 and 3 pass; 0 and 4 are refused by the CHECK (23514)', async () => {
     const w = await world('copies');
     for (const [i, ok] of [2, 3].entries()) expect(await refusal(() => insertTill(w, 2 + i, { copies: ok })), `copies ${ok}`).toBeUndefined();
@@ -62,7 +71,7 @@ describe('T-546 R1 pos_terminals printer columns (migration 0246)', () => {
     expect(r.value?.[0]).toEqual({ receipt_copies: 2 });
   });
 
-  it('the grant: shareat_app still may not UPDATE terminal_no (42501), and the exact UPDATE column list is pairing_id, updated_at, receipt_copies and auto_print_receipt', async () => {
+  it('the grant: shareat_app still may not UPDATE terminal_no (42501), and the exact UPDATE column list is pairing_id, updated_at, receipt_copies, auto_print_receipt and auto_print_table_code', async () => {
     const w = await world('grant-no');
     const bad = await asApp(w.orgId, (tx) => tx`update pos_terminals set terminal_no = 9 where id = ${w.terminalId}`);
     expect(code(bad.err)).toBe('42501');
@@ -72,6 +81,6 @@ describe('T-546 R1 pos_terminals printer columns (migration 0246)', () => {
       const [g] = await sql<{ ok: boolean }[]>`select has_column_privilege(${APP_ROLE}, 'public.pos_terminals', ${column_name}, 'UPDATE') ok`;
       if (g!.ok) granted.push(column_name);
     }
-    expect(granted.sort()).toEqual(['auto_print_receipt', 'pairing_id', 'receipt_copies', 'updated_at']);
+    expect(granted.sort()).toEqual(['auto_print_receipt', 'auto_print_table_code', 'pairing_id', 'receipt_copies', 'updated_at']);
   });
 });

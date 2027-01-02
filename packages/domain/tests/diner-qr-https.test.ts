@@ -2,12 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { joinUrlFor } from '../src/diner/qr';
 
 const SECRET = 'a'.repeat(40);
-const PAYLOAD = {
-  storeId: '11111111-1111-1111-1111-111111111111',
-  sessionId: '22222222-2222-2222-2222-222222222222',
-  version: 1,
-  expiresAt: new Date('2026-12-31T12:00:00Z'),
-};
+const PAYLOAD = { code: 'QX7M2K' };
 
 describe('joinUrlFor scheme guard', () => {
   const saved = process.env.NODE_ENV;

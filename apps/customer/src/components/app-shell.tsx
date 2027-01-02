@@ -113,10 +113,26 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Shows the screen only for a joined table; otherwise a friendly pointer back to the join screen. */
+/** Shows the screen only for a joined table; after a closed table (410) shows Thank you + Rate us; otherwise points back to join. */
 export function RequireSession({ children }: { children: ReactNode }) {
-  const { session, ready } = useSession();
+  const { session, finished, ready } = useSession();
   if (!ready) return <SkeletonRows rows={3} label="Loading" />;
+  if (!session && finished) {
+    return (
+      <EmptyState icon={<Utensils aria-hidden="true" />} title="Thank you!" hint="Your visit has ended. Still at the table? Ask your server for a new slip.">
+        <div className="flex w-full flex-col gap-2">
+          {finished.rated ? null : (
+            <Link href="/feedback" className={buttonClass('primary', 'w-full')}>
+              Rate us
+            </Link>
+          )}
+          <Link href="/" className={buttonClass('ghost', 'w-full')}>
+            Join
+          </Link>
+        </div>
+      </EmptyState>
+    );
+  }
   if (!session) {
     return (
       <EmptyState icon={<Utensils aria-hidden="true" />} title="Join a table first" hint="Enter the 6-character PIN from your table, or scan the table QR code.">

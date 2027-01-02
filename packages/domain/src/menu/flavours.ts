@@ -230,6 +230,9 @@ export async function allowedFlavoursOf(
 // -------------------------------------------------------------------------------------------------------------------
 /** A per-item flavour group built before this list existed: an active 'choice' group called Flavour / Flavours (any case). */
 const OLD_FLAVOUR_GROUP = /^flavou?rs?$/i;
+const isOldFlavourGroup = (g: { role: string; name: string }): boolean => g.role === 'choice' && OLD_FLAVOUR_GROUP.test(g.name.trim());
+/** The org's flavour list, or a per-item flavour group from before it (T-805: neither is printed on a customer's receipt). */
+export const isFlavourGroup = (g: { role: string; name: string }): boolean => g.role === 'flavours' || isOldFlavourGroup(g);
 
 export interface FlavourMergePreview {
   /** Whether the org already has its one flavour list (the merge creates it when not). */
@@ -245,7 +248,7 @@ export interface FlavourMergePreview {
 async function oldGroupsOf(tx: Tx, orgId: string) {
   // Oldest group first (ids are time-ordered uuidv7): the first spelling of a flavour name wins, and the list is built in the order the store built its groups.
   const groups = (await menuRepo.optionGroupsOfOrg(tx, orgId))
-    .filter((g) => g.role === 'choice' && g.status === 'active' && OLD_FLAVOUR_GROUP.test(g.name.trim()))
+    .filter((g) => g.status === 'active' && isOldFlavourGroup(g))
     .sort((x, y) => x.id.localeCompare(y.id));
   const out = [];
   for (const g of groups) {

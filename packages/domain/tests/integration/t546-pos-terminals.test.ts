@@ -66,8 +66,8 @@ async function replaceTablet(f: Fx, label = uid('Tablet')): Promise<string> {
 }
 const t1Of = async (f: Fx) => (await sql<{ id: string }[]>`select id from pos_terminals where pairing_id = ${f.pairingId}`)[0]!.id;
 const tillRow = async (id: string) =>
-  (await sql<{ terminal_no: number; pairing_id: string | null; receipt_copies: number; auto_print_receipt: boolean }[]>`
-    select terminal_no, pairing_id, receipt_copies, auto_print_receipt from pos_terminals where id = ${id}`)[0]!;
+  (await sql<{ terminal_no: number; pairing_id: string | null; receipt_copies: number; auto_print_receipt: boolean; auto_print_table_code: boolean }[]>`
+    select terminal_no, pairing_id, receipt_copies, auto_print_receipt, auto_print_table_code from pos_terminals where id = ${id}`)[0]!;
 const tillCount = async (f: Fx) => (await sql<{ n: number }[]>`select count(*)::int n from pos_terminals where org_id = ${f.orgId}`)[0]!.n;
 
 describe('R2 listTerminals', () => {
@@ -109,7 +109,7 @@ describe('R2 createTerminal', () => {
     const f = await fixture();
     const v0 = await stateVersionOf(f);
     const { terminalId } = await create(f, f.manager, 3);
-    expect(await tillRow(terminalId)).toEqual({ terminal_no: 3, pairing_id: null, receipt_copies: 1, auto_print_receipt: false });
+    expect(await tillRow(terminalId)).toEqual({ terminal_no: 3, pairing_id: null, receipt_copies: 1, auto_print_receipt: false, auto_print_table_code: true });
     expect((await sql<{ created_by: string }[]>`select created_by from pos_terminals where id = ${terminalId}`)[0]!.created_by).toBe(f.managerId);
     const a = await auditRows(f, 'pos.terminal_created');
     expect(a).toHaveLength(1);
@@ -193,7 +193,7 @@ describe('R2 linkTerminal', () => {
     await setPrinter(f, f.manager, t1, 2);
     const fresh = await replaceTablet(f);
     await link(f, f.manager, t1, fresh);
-    expect(await tillRow(t1)).toEqual({ terminal_no: 1, pairing_id: fresh, receipt_copies: 2, auto_print_receipt: false });
+    expect(await tillRow(t1)).toEqual({ terminal_no: 1, pairing_id: fresh, receipt_copies: 2, auto_print_receipt: false, auto_print_table_code: true });
   });
 
   it('a pairing of ANOTHER store is refused (and a revoked pairing of this store too): "That tablet is not paired to this store."', async () => {
@@ -306,6 +306,47 @@ describe('R2 setTerminalPrinter', () => {
   });
 });
 
+describe('T-805 setTerminalPrinter: the table QR switch, and a save that names only what it changes', () => {
+  const save = (f: Fx, actor: Fx['admin'], terminalId: string, input: Record<string, unknown>) => call('setTerminalPrinter', f, actor, { storeId: f.storeId, terminalId, ...input });
+
+  it('is ON by default; turned off: stored, one audit row with before and after, state_version +1; copies and print-at-payment untouched [kills: a default of off, a save that resets the others]', async () => {
+    const f = await fixture();
+    const t1 = await t1Of(f);
+    await save(f, f.manager, t1, { receiptCopies: 3, autoPrintReceipt: true });
+    expect(await tillRow(t1)).toMatchObject({ auto_print_table_code: true });
+    const v0 = await stateVersionOf(f);
+    expect(await save(f, f.manager, t1, { autoPrintTableCode: false })).toMatchObject({ wrote: true });
+    expect(await tillRow(t1)).toMatchObject({ auto_print_table_code: false, receipt_copies: 3, auto_print_receipt: true });
+    const a = await auditRows(f, 'pos.terminal_printer_set');
+    expect(a).toHaveLength(2);
+    const last = a.find((r) => (r.after as { autoPrintTableCode?: boolean }).autoPrintTableCode === false)!;
+    expect(last.before).toMatchObject({ autoPrintTableCode: true, receiptCopies: 3, autoPrintReceipt: true });
+    expect(last.after).toMatchObject({ autoPrintTableCode: false, receiptCopies: 3, autoPrintReceipt: true });
+    expect(await stateVersionOf(f)).toBe(v0 + 1);
+    await save(f, f.manager, t1, { autoPrintReceipt: false }); // the other switch alone leaves this one
+    expect(await tillRow(t1)).toMatchObject({ auto_print_table_code: false, receipt_copies: 3, auto_print_receipt: false });
+  });
+
+  it('the same value again writes nothing; only yes or no is accepted; a cashier is refused', async () => {
+    const f = await fixture();
+    const t1 = await t1Of(f);
+    expect(await save(f, f.manager, t1, { autoPrintTableCode: true })).toMatchObject({ wrote: false });
+    expect(await auditRows(f, 'pos.terminal_printer_set')).toHaveLength(0);
+    for (const bad of ['on', 1, null]) await expectRefusal(save(f, f.manager, t1, { autoPrintTableCode: bad }), 'Say whether to print the table QR when a table starts.');
+    await expectAuthRefusal(save(f, f.counter, t1, { autoPrintTableCode: false }));
+    expect(await tillRow(t1)).toMatchObject({ auto_print_table_code: true });
+  });
+
+  it('the snapshot carries it', async () => {
+    const f = await fixture();
+    const t1 = await t1Of(f);
+    const snap = () => asOrg(f.orgId, (tx) => buildPosSnapshot(tx, { pairing: { pairingId: f.pairingId, orgId: f.orgId, storeId: f.storeId } }, RATES));
+    expect((await snap()).body.store).toMatchObject({ autoPrintTableCode: true });
+    await save(f, f.manager, t1, { autoPrintTableCode: false });
+    expect((await snap()).body.store).toMatchObject({ autoPrintTableCode: false });
+  });
+});
+
 describe('R2 a save that changes nothing writes nothing', () => {
   it('the same printer values, and re-linking the same tablet, return { wrote: false }: no audit row, no state_version bump, the row untouched', async () => {
     const f = await fixture();
@@ -350,7 +391,7 @@ describe('R3 the snapshot carries the till\'s printer settings', () => {
 
   it('store has receiptCopies (1 by default) and no paper width (W-05)', async () => {
     const f = await fixture();
-    expect((await snapshot(f)).body.store).toEqual({ storeId: f.storeId, code: f.storeCode, name: f.storeName, mode: 'test', terminalNo: 1, vatRegistered: true, receiptCopies: 1, autoPrintReceipt: false, identity: expect.objectContaining({ addressLines: [], tin: null }) });
+    expect((await snapshot(f)).body.store).toEqual({ storeId: f.storeId, code: f.storeCode, name: f.storeName, mode: 'test', terminalNo: 1, vatRegistered: true, receiptCopies: 1, autoPrintReceipt: false, autoPrintTableCode: true, identity: expect.objectContaining({ addressLines: [], tin: null }) });
   });
 
   it('changing the printer changes the settings AND the ETag; changing it back restores the ETag', async () => {

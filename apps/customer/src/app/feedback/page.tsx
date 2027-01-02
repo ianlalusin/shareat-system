@@ -63,7 +63,8 @@ function FeedbackScreen() {
   const data = useCustomerData();
   const router = useRouter();
   const online = useOnline();
-  const { session } = useSession();
+  const { session, finished, markFinishedRated } = useSession();
+  const active = session ?? finished;
   const [rating, setRating] = useState(0);
   const [text, setText] = useState('');
   const [already, setAlready] = useState(false);
@@ -73,8 +74,8 @@ function FeedbackScreen() {
   // null = still asking whether this phone already sent one for the visit (one per phone).
   const [checked, setChecked] = useState(false);
 
-  const sessionId = session?.sessionId;
-  const participantId = session?.participantId;
+  const sessionId = active?.sessionId;
+  const participantId = active?.participantId;
   useEffect(() => {
     if (!sessionId || !participantId) return;
     let live = true;
@@ -83,29 +84,35 @@ function FeedbackScreen() {
       if (r.ok && r.value.sent && r.value.rating !== null) {
         setAlready(true);
         setDone({ rating: r.value.rating, managerAlerted: r.value.outcome?.managerAlerted ?? false, googleReviewUrl: r.value.outcome?.googleReviewUrl ?? null });
+        if (!session) markFinishedRated();
       }
       setChecked(true);
     });
     return () => {
       live = false;
     };
-  }, [data, sessionId, participantId]);
+  }, [data, sessionId, participantId, session, markFinishedRated]);
 
   async function send() {
-    if (!session || busy) return;
+    if (!active || busy) return;
     if (rating < 1) {
       setError('Please choose 1 to 5 stars.');
       return;
     }
     setBusy(true);
     setError(null);
-    const r = await data.submitFeedback(session.sessionId, session.participantId, rating, text.trim(), undefined);
+    const r = await data.submitFeedback(active.sessionId, active.participantId, rating, text.trim(), undefined);
     setBusy(false);
-    if (r.ok) setDone({ ...r.value, rating });
-    else setError(r.reason);
+    if (r.ok) {
+      setDone({ ...r.value, rating });
+      if (!session) markFinishedRated();
+    } else {
+      setError(r.reason);
+      if (!session && r.ended) markFinishedRated();
+    }
   }
 
-  if (done) return <ThankYou done={done} already={already} onClose={() => router.push('/menu')} />;
+  if (done) return <ThankYou done={done} already={already} onClose={() => router.push(session ? '/menu' : '/')} />;
   if (!checked) return <SkeletonRows rows={2} label="One moment" />;
 
   return (
@@ -146,10 +153,17 @@ function FeedbackScreen() {
   );
 }
 
-export default function Page() {
+function FeedbackGate() {
+  const { session, finished, ready } = useSession();
+  if (!ready) return <SkeletonRows rows={3} label="Loading" />;
+  if (session || finished) return <FeedbackScreen />;
   return (
     <RequireSession>
       <FeedbackScreen />
     </RequireSession>
   );
+}
+
+export default function Page() {
+  return <FeedbackGate />;
 }

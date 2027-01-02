@@ -109,7 +109,7 @@ function OrdersScreen() {
         ) : null}
         {orders.loading && !orders.value && !orders.error ? <SkeletonRows rows={3} label="Loading your orders" /> : null}
         {nothing ? (
-          <EmptyState icon={<Timer aria-hidden="true" />} title="Nothing ordered yet" hint="Your server's package order and your own add-ons show up here.">
+          <EmptyState icon={<Timer aria-hidden="true" />} title="Nothing ordered yet" hint="Your add-ons and refills show up here.">
             <Link href="/menu" className={buttonClass()}>
               Menu
             </Link>

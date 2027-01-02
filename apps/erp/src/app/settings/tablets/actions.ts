@@ -113,7 +113,7 @@ export async function editTabletAction(fd: FormData): Promise<void> {
       // The register is THIS tablet's own (read from the pairing), never an id the form names.
       const till = paperSent ? await posV2Repo.getTerminalForPairing(tx, actor.orgId, row.storeId, pairingId) : undefined;
       if (till) {
-        await setTerminalPrinter(tx, actor, { storeId: row.storeId, terminalId: till.id, receiptCopies: Number(str(fd, 'receiptCopies')), autoPrintReceipt: str(fd, 'autoPrintReceipt') === 'on' });
+        await setTerminalPrinter(tx, actor, { storeId: row.storeId, terminalId: till.id, receiptCopies: Number(str(fd, 'receiptCopies')), autoPrintReceipt: str(fd, 'autoPrintReceipt') === 'on', ...(fd.has('autoPrintTableCodeSent') ? { autoPrintTableCode: str(fd, 'autoPrintTableCode') === 'on' } : {}) });
       }
       return renamed.label;
     });
