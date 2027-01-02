@@ -1,4 +1,5 @@
 /** T-640 - OpenAI Chat Completions over plain HTTPS (no SDK). The key goes in a header only. */
+import { AiProviderError } from '../errors';
 import type { AiAdapter, ChatMessage, ChatResult, ToolCall } from '../types';
 import { argsOf, asArray, asCount, asObject, asString, okJson } from './parse';
 
@@ -25,12 +26,18 @@ export const openaiAdapter: AiAdapter = {
         ? { tools: req.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })) }
         : {}),
     };
-    const res = await http({
-      url: URL,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify(body),
-      timeoutMs: req.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-    });
+    const limit = req.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const deadline = Date.now() + limit;
+    const send = (payload: unknown, timeoutMs: number) =>
+      http({ url: URL, headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` }, body: JSON.stringify(payload), timeoutMs });
+    // gpt-6-luna takes tools here only with reasoning_effort "none"; gpt-6.2-sol refuses "none", so a 400 is sent once more without it
+    const withTools = 'tools' in body;
+    let res = await send(withTools ? { ...body, reasoning_effort: 'none' } : body, limit);
+    if (withTools && res.status === 400) {
+      const left = deadline - Date.now();
+      if (left <= 0) throw new AiProviderError('timeout');
+      res = await send(body, left);
+    }
     const json = okJson(res);
     const message = asObject(asObject(asArray(json.choices)[0]).message);
     const toolCalls: ToolCall[] = asArray(message.tool_calls).map((c) => {

@@ -165,7 +165,7 @@ describe('T-641 the limits still apply to the loop', () => {
   it('the monthly cap stops the NEXT round: a first round that crosses the cap is answered, its follow-up is refused in a sentence [kills: a cap checked once per question]', async () => {
     const w = await world('cap');
     await asOrg(w.orgId, (tx) => saveAiSettings(tx, w.sup, settings({ monthlyCapPesos: '1' })));
-    // 20 million tokens in at gpt-4o-mini's price is far more than one peso
+    // 20 million tokens in at gpt-6-luna's price is far more than one peso
     const { run } = loop(w, w.manager, [{ calls: [{ tool: 'costDrivers' }], tokensIn: 20_000_000 }, { text: 'never reached' }], async () => '{}');
     expect(await sentenceOf(run)).toMatch(/monthly AI spending cap/);
     const rows = await callRows(sql, w.orgId);

@@ -1,7 +1,9 @@
 /** T-640 - the AI hub. The screen (Settings > AI hub) reads and writes through `hub.ts` and `test-model.ts`; features call `callAi`. */
-export { getAiHubView, saveProviderKey, removeProviderKey, activateAiModel, deactivateAiModel, moveAiModel, setAiModelOrder, saveAiSettings, setAiStoreSwitch } from './hub';
+export { getAiHubView, saveProviderKey, removeProviderKey, activateAiModel, deactivateAiModel, moveAiModel, setAiModelOrder, saveAiSettings, setAiStoreSwitch, saveModelPrice, countAiModelsToCheck } from './hub';
 export type { AiHubView, AiModelView, AiProviderView, AiUsageLine } from './hub';
 export { testAiModel } from './test-model';
+export { checkModelsNow } from './check';
+export type { CheckNowResult } from './check';
 export type { TestModelResult } from './test-model';
 export { callAi } from './call';
 export type { AiCallInput, AiCallOutput } from './call';

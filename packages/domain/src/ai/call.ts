@@ -2,8 +2,8 @@
  * The one door every AI feature goes through. T-640 (docs/tasks/640-ai-hub.md). A feature (Ask ERP, later) calls `callAi`; nothing else in the system talks to a model.
  *
  * In order: the privacy guard cleans the payload; the company switch, the store switch, the monthly cap and the person's daily limit are checked (a plain sentence each when refused);
- * then the ACTIVE models are tried in priority order. A timeout, a rate limit, a server fault, a refused key or an unreadable answer moves to the next model; only a request our own code
- * got wrong stops the walk. EVERY attempt, answered or not, is written to `ai_calls` (which provider and model, tokens, cost in micro-pesos, time, tool calls, ok or the error code, and the
+ * then the ACTIVE models are tried in priority order. Every kind of failure (a timeout, a rate limit, a server fault, a refused key or request, an unreadable answer) moves to the next
+ * model. EVERY attempt, answered or not, is written to `ai_calls` (which provider and model, tokens, cost in micro-pesos, time, tool calls, ok or the error code, and the
  * prompt's SHA-256, never its text). No database transaction is held open while a provider thinks.
  *
  * ⚠️ The cap is checked before a call starts, so the one call that crosses it still completes: the cap holds to within one call.
@@ -14,7 +14,6 @@ import { isAdministrative, type Actor } from '@shareat/auth';
 import { accessRepo, aiHubRepo, type Tx } from '@shareat/db';
 import {
   adapterFor,
-  catalogueModel,
   costMicroPesos,
   errorCode,
   fetchHttpClient,
@@ -30,6 +29,8 @@ import {
 } from '@shareat/ai';
 import { gone, internalFault, refuse } from '../shared/refusal';
 import { assertUnderCap, asProviderError, guarded, MAX_OUTPUT_TOKENS, openKey, reservationCost, settleUsage } from './engine';
+import { checkAfterNotFound, checkWeekly } from './check';
+import { priceOf } from './price';
 import { percentOfCap, pesosText, requireMasterKey, settingsOrDefaults, usageLevel, MICRO, type HubDeps, type HubSettings, type TxRunner } from './shared';
 
 export interface AiCallInput {
@@ -103,10 +104,8 @@ async function plan(tx: Tx, actor: Actor, input: AiCallInput, deps: HubDeps, req
       );
     }
   }
-  const listed = (await aiHubRepo.listActiveModels(tx, actor.orgId)).flatMap((m) => {
-    const c = catalogueModel(m.provider, m.model);
-    return c ? [{ provider: m.provider as AiProvider, model: m.model, price: c as ModelPrice }] : [];
-  });
+  const rows = await aiHubRepo.listModels(tx, actor.orgId);
+  const listed = (await aiHubRepo.listActiveModels(tx, actor.orgId)).map((m) => ({ provider: m.provider as AiProvider, model: m.model, price: priceOf(m, rows) as ModelPrice }));
   if (listed.length === 0) throw refuse('ai hub: no active model', 'No AI model is switched on yet. A super admin can set one up in Settings > AI hub.');
   requireMasterKey(deps);
   const models: Planned['models'] = [];
@@ -152,12 +151,17 @@ export async function callAi(run: TxRunner, actor: Actor, given: AiCallInput, de
   // the privacy guard FIRST: nothing below ever sees the raw payload, and the hash is of what is actually sent
   const base: ChatRequest = { model: '', messages: input.messages, maxOutputTokens: input.maxOutputTokens, ...(input.system ? { system: input.system } : {}), ...(input.tools ? { tools: input.tools } : {}) };
   const g = guarded(base);
+  return walk(run, actor, input, g, deps, true);
+}
 
+/** One walk of the active models. `again`: after a retired model was replaced, the question is walked once more, once only. */
+async function walk(run: TxRunner, actor: Actor, input: AiCallInput, g: ReturnType<typeof guarded>, deps: HubDeps, again: boolean): Promise<AiCallOutput> {
   const groupRef = randomUUID();
   const planned = await run((tx) => plan(tx, actor, input, deps, g.request, g.sha256, groupRef));
   const http = deps.http ?? fetchHttpClient;
   const kinds: string[] = [];
   let onlyRefused = true;
+  const notFound: AiProvider[] = [];
 
   for (const m of planned.models) {
     const t0 = performance.now();
@@ -192,6 +196,13 @@ export async function callAi(run: TxRunner, actor: Actor, given: AiCallInput, de
       }),
     );
     if (reply && usage) {
+      // the answer is here: the looks for new models are not waited for (neither ever throws)
+      const look = async (): Promise<void> => {
+        if (notFound.length > 0) await checkAfterNotFound(run, actor.orgId, notFound, deps);
+        if (!input.automated && !input.continuation) await checkWeekly(run, actor.orgId, deps);
+      };
+      const work = look();
+      deps.background?.(work);
       return {
         text: reply.text,
         toolCalls: reply.toolCalls,
@@ -206,11 +217,13 @@ export async function callAi(run: TxRunner, actor: Actor, given: AiCallInput, de
     }
     if (failure) {
       kinds.push(`${m.provider}:${failure.kind}`);
+      if (failure.status === 404) notFound.push(m.provider);
       // every kind moves on to the next model: an account with no credit, or a retired model name, is a refusal by THIS provider only
       if (failure.kind !== 'bad_request' && failure.kind !== 'auth') onlyRefused = false;
     }
   }
 
+  if (notFound.length > 0 && (await checkAfterNotFound(run, actor.orgId, notFound, deps)) && again) return walk(run, actor, input, g, deps, false);
   if (onlyRefused) throw refuse(`ai hub: every model refused (${kinds.join(', ')})`, 'No AI service accepted the question. The AI account may be out of credit, or its key no longer works. A super admin can press Test in Settings > AI hub.');
   throw refuse(`ai hub: every model failed (${kinds.join(', ')})`, 'The AI service is not answering right now. Try again in a moment.');
 }

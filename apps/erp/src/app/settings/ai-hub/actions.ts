@@ -12,7 +12,7 @@
  * Each action does its work inside the `try`, and redirects AFTER it: a redirect throws, and inside the `try` it would be shown as an error.
  */
 import { revalidatePath } from 'next/cache';
-import { approveKnowledge, retireKnowledge, saveKnowledgeDraft, activateAiModel, deactivateAiModel, moveAiModel, setAiModelOrder, removeProviderKey, saveAiSettings, saveProviderKey, setAiStoreSwitch, testAiModel, type TxRunner } from '@shareat/domain';
+import { approveKnowledge, retireKnowledge, saveKnowledgeDraft, activateAiModel, checkModelsNow, saveModelPrice, deactivateAiModel, moveAiModel, setAiModelOrder, removeProviderKey, saveAiSettings, saveProviderKey, setAiStoreSwitch, testAiModel, type TxRunner } from '@shareat/domain';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
 import { redirectWithFlash } from '../../../lib/flash';
@@ -131,6 +131,7 @@ export async function saveSettingsAction(fd: FormData): Promise<void> {
     ({ changed } = await withOrgPrincipal(actor.orgId, (tx) =>
       saveAiSettings(tx, actor, {
         enabled: str(fd, 'enabled') === '1' ? '1' : '0', // a switch that is off sends nothing
+        autoReplace: str(fd, 'autoReplace') === '1' ? '1' : '0',
         monthlyCapPesos: str(fd, 'monthlyCapPesos'),
         dailyLimitPerPerson: str(fd, 'dailyLimitPerPerson'),
         pesosPerUsd: str(fd, 'pesosPerUsd'),
@@ -142,6 +143,39 @@ export async function saveSettingsAction(fd: FormData): Promise<void> {
   }
   revalidatePath(ROUTE);
   return await redirectWithFlash(ROUTE, {}, { ok: changed ? 'Saved. The cap and limits apply to the very next AI question.' : 'Nothing was different, so nothing was changed.' });
+}
+
+export async function checkModelsAction(): Promise<void> {
+  const actor = await requireActor(ROUTE);
+  const run: TxRunner = (fn) => withOrgPrincipal(actor.orgId, fn);
+  let result: Awaited<ReturnType<typeof checkModelsNow>>;
+  try {
+    result = await checkModelsNow(run, actor);
+  } catch (err) {
+    return await redirectWithFlash(ROUTE, {}, { error: errorMessage(err) });
+  }
+  revalidatePath(ROUTE);
+  const words = [
+    result.found === 0 ? 'No new models.' : `${result.found} new ${result.found === 1 ? 'model' : 'models'} found.`,
+    ...result.swaps.map((s) => `${s.from} was replaced by ${s.to}.`),
+    // "Google (Gemini)" reads as "Google" in a sentence
+    ...result.failed.map((f) => `${f.provider.split(' (')[0]} could not be checked: ${f.reason}`),
+  ].join(' ');
+  return await redirectWithFlash(ROUTE, {}, result.failed.length > 0 ? { error: words } : { ok: words });
+}
+
+export async function savePriceAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(ROUTE);
+  let changed: boolean;
+  try {
+    ({ changed } = await withOrgPrincipal(actor.orgId, (tx) =>
+      saveModelPrice(tx, actor, { provider: str(fd, 'provider'), model: str(fd, 'model'), priceIn: str(fd, 'priceIn'), priceOut: str(fd, 'priceOut') }),
+    ));
+  } catch (err) {
+    return await redirectWithFlash(ROUTE, {}, { error: errorMessage(err) });
+  }
+  revalidatePath(ROUTE);
+  return await redirectWithFlash(ROUTE, {}, { ok: changed ? 'The price is saved. The cap counts it from the next question.' : 'That is already the price, so nothing was changed.' });
 }
 
 export async function storeSwitchAction(fd: FormData): Promise<void> {

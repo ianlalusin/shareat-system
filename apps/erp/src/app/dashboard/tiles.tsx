@@ -19,7 +19,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  countOpenDrift, getApAgingReport, waitingTooLong, getArAgingReport, getBalanceSheet, getIncomeStatement, getSalesRollup, silBalance, staffRouteVisible, usageCheckScorecard,
+  countAiModelsToCheck, countOpenDrift, getApAgingReport, waitingTooLong, getArAgingReport, getBalanceSheet, getIncomeStatement, getSalesRollup, silBalance, staffRouteVisible, usageCheckScorecard,
 } from '@shareat/domain';
 import {
   attendanceDaysRepo, cashRequestsRepo, commissaryKpisRepo, dailyReviewRepo, leaveRepo, lowStockRepo, posChangeRequestRepo, posV2Repo, remittanceRepo, salesDaysRepo, tillShiftsRepo,
@@ -627,6 +627,18 @@ const waitV1Drift = tile<{ count: number }>({
   },
   summary: (d) => [{ label: 'Changed in v1', value: String(d.count), note: 'records to replay or check', href: '/replay' }],
   Render: ({ data: d }) => <OutlineCount href="/replay" count={d.count} label="Changed in v1" hint="records to replay or check" />,
+});
+
+// T-807: switched-on AI models that need a price or are retired. Shown only when there are some.
+const waitAiModels = tile<{ count: number }>({
+  id: 'wait-ai-models', title: 'AI models to check', needs: ['manage_ai_hub'], scope: 'org', href: '/settings/ai-hub', band: 'wait',
+  async load(ctx) {
+    if (!(await ctx.can('manage_ai_hub'))) return null;
+    const count = await countAiModelsToCheck(ctx.tx, ctx.actor);
+    return count > 0 ? { count } : null;
+  },
+  summary: (d) => [{ label: 'AI models to check', value: String(d.count), note: 'need a price or are retired', href: '/settings/ai-hub', tone: 'warn' }],
+  Render: ({ data: d }) => <OutlineCount href="/settings/ai-hub" count={d.count} label="AI models to check" hint="need a price or are retired" />,
 });
 
 /** The four government-payment figures, shared by `Render` and `summary`. Values carry their own peso sign. */
@@ -1249,7 +1261,7 @@ const floorChecklists = tile<Record<string, never>>({
 export const TILES: readonly AnyTile[] = [
   // The original page, in its original order (S1: no behaviour change).
   salesTile, positionTile, channelsTile, rightNowTile, storesTile,
-  waitFindings, waitReceiving, waitLowStock, waitDisputes, waitFloats, waitV1Drift,
+  waitFindings, waitReceiving, waitLowStock, waitDisputes, waitFloats, waitV1Drift, waitAiModels,
   govPayTile, usageTile,
   // Own items, then each role's tiles (new, appended after).
   meClock, meWeek, meLeave, meRequests,

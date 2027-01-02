@@ -12,3 +12,4 @@ export * from './privacy';
 export * from './crypto';
 export * from './adapters';
 export * from './test-call';
+export * from './list-models';

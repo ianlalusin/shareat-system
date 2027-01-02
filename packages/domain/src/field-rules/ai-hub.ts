@@ -52,3 +52,13 @@ export const AI_SETTINGS_RULES = defineFieldRules('aiHub.saveSettings', {
     rangeSays: 'The warning level must be a whole number from 1 to 100.',
   },
 });
+
+/** T-807: the two prices of a model, US dollars per million tokens. The domain also checks 0.01 to 1000. */
+const price = (label: string) => ({
+  label,
+  kind: 'pattern' as const,
+  pattern: '^(?:[0-9]{1,3}|1000)(?:[.][0-9]{1,2})?$',
+  patternSays: 'US dollars from 0.01 to 1000, such as 0.50',
+  requires: 'Enter a price in US dollars from 0.01 to 1000, with no more than two decimals.',
+});
+export const AI_PRICE_RULES = defineFieldRules('aiHub.savePrice', { priceIn: price('The price going in'), priceOut: price('The price going out') });

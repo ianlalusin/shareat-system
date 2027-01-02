@@ -5,15 +5,18 @@
  * Every write is audited against its own entity, and no audit row, message or return value ever holds key material: only the provider and the last four characters.
  *
  *  - A key is encrypted (AES-256-GCM, master key from the server env) before it reaches the repo, and it is never read back to the browser.
- *  - A model comes from the list in code and becomes usable only after a Test call passes (`testAiModel`); a failed test never switches an active model off.
+ *  - A model comes from the list in code or the provider's own list and becomes usable only after a Test call passes (`testAiModel`); a failed test never switches an active model off.
  *  - The Test call is in `./test-model.ts` and the real call path in `./call.ts`; both go through the privacy guard and write `ai_calls`.
  */
-import type { Actor } from '@shareat/auth';
+import { AuthorizationError, type Actor } from '@shareat/auth';
 import { aiHubRepo, auditLogRepo, type Tx } from '@shareat/db';
-import { AI_PROVIDERS, MODEL_CATALOGUE, PROVIDER_LABEL, catalogueModel, encryptSecret, keyContext, lastFour, type AiProvider } from '@shareat/ai';
-import { AI_KEY_RULES, AI_SETTINGS_RULES } from '../field-rules/ai-hub';
+import { AI_PROVIDERS, MODEL_CATALOGUE, PROVIDER_LABEL, catalogueModel, encryptSecret, keyContext, lastFour, offeredModel, type AiProvider } from '@shareat/ai';
+import { compare, money } from '@shareat/core/money';
+import { AI_KEY_RULES, AI_PRICE_RULES, AI_SETTINGS_RULES } from '../field-rules/ai-hub';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { gone, refuse } from '../shared/refusal';
+import { bareRow, priceOf } from './price';
+import { storedLabel, whyNotReplaced } from './replace';
 import {
   authorizeHub,
   masterKeyOf,
@@ -48,8 +51,20 @@ export interface AiModelView {
   providerLabel: string;
   model: string;
   label: string;
-  centsPerMillionIn: number | null;
-  centsPerMillionOut: number | null;
+  /** What a call is counted at: a typed price, the price in code, or the stand-in. */
+  centsPerMillionIn: number;
+  centsPerMillionOut: number;
+  /** True while the price is a stand-in, so somebody should type one. */
+  priceNeeded: boolean;
+  /** Found on a provider's list in the last 30 days. */
+  isNew: boolean;
+  /** Released, else found: "Not in use" shows the newest first. */
+  since: Date | null;
+  retired: boolean;
+  /** This model took a retired one's place by itself. */
+  replaced: { label: string; on: Date } | null;
+  /** For a retired model that is still on: why nothing replaced it. */
+  whyNotReplaced: string | null;
   hasKey: boolean;
   /** The LAST test: never run, passed, or failed. */
   test: 'never' | 'passed' | 'failed';
@@ -59,7 +74,7 @@ export interface AiModelView {
   toolCalling: boolean | null;
   active: boolean;
   priority: number | null;
-  /** The last test passed, there is a key, it is on the list in code, and it is not on yet. */
+  /** The last test passed, there is a key, it is not retired and not on yet. */
   canActivate: boolean;
 }
 export interface AiUsageLine {
@@ -69,16 +84,18 @@ export interface AiUsageLine {
 }
 export interface AiHubView {
   masterKey: MasterKeyState;
+  /** The latest time any provider's model list was read in full; a failed read does not count. */
+  lastCheckedAt: Date | null;
   providers: AiProviderView[];
   models: AiModelView[];
   /** The active models, first choice first. */
   order: { provider: AiProvider; model: string; label: string; priority: number }[];
-  settings: { enabled: boolean; monthlyCapPesos: number; dailyLimitPerPerson: number; pesosPerUsd: string; warnAtPercent: number; saved: boolean };
+  settings: { enabled: boolean; autoReplace: boolean; monthlyCapPesos: number; dailyLimitPerPerson: number; pesosPerUsd: string; warnAtPercent: number; saved: boolean };
   stores: { storeId: string; name: string; code: string; enabled: boolean }[];
   usage: { level: UsageLevel; spentText: string; capText: string; percent: number; byFeature: AiUsageLine[]; byPerson: AiUsageLine[] };
 }
 
-const modelLabel = (provider: string, model: string): string => catalogueModel(provider, model)?.label ?? `${model} (no longer on the list)`;
+const modelLabel = (provider: string, model: string, stored?: string | null): string => catalogueModel(provider, model)?.label ?? stored ?? `${model} (no longer on the list)`;
 
 export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Promise<AiHubView> {
   await authorizeHub(tx, actor);
@@ -98,19 +115,26 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
   });
 
   const storedOf = new Map(stored.map((m) => [`${m.provider}/${m.model}`, m]));
-  const listed = MODEL_CATALOGUE.map((c) => ({ provider: c.provider as AiProvider, model: c.model, price: c as { centsPerMillionIn: number; centsPerMillionOut: number } | null }));
-  const unlisted = stored.filter((m) => !catalogueModel(m.provider, m.model)).map((m) => ({ provider: m.provider as AiProvider, model: m.model, price: null }));
-  const models: AiModelView[] = [...listed, ...unlisted].map(({ provider, model, price }) => {
+  const listed = MODEL_CATALOGUE.map((c) => ({ provider: c.provider as AiProvider, model: c.model }));
+  const unlisted = stored.filter((m) => !offeredModel(m.provider, m.model)).map((m) => ({ provider: m.provider as AiProvider, model: m.model }));
+  const models: AiModelView[] = [...listed, ...unlisted].map(({ provider, model }) => {
     const row = storedOf.get(`${provider}/${model}`);
     const hasKey = keyOf.has(provider);
+    const price = priceOf(row ?? bareRow(provider, model), stored);
     const test = row?.lastTestOk === true ? 'passed' : row?.lastTestOk === false ? 'failed' : 'never';
     return {
       provider,
       providerLabel: PROVIDER_LABEL[provider],
       model,
-      label: modelLabel(provider, model),
-      centsPerMillionIn: price?.centsPerMillionIn ?? null,
-      centsPerMillionOut: price?.centsPerMillionOut ?? null,
+      label: modelLabel(provider, model, row?.label),
+      centsPerMillionIn: price.centsPerMillionIn,
+      centsPerMillionOut: price.centsPerMillionOut,
+      priceNeeded: price.source === 'standin',
+      isNew: !!row?.foundAt && Date.now() - row.foundAt.getTime() < NEW_FOR_MS,
+      since: row?.releasedAt ?? row?.foundAt ?? null,
+      retired: !!row?.retiredAt,
+      replaced: row?.replacesModel && row.replacedAt ? { label: storedLabel(stored.find((x) => x.provider === provider && x.model === row.replacesModel) ?? { provider, model: row.replacesModel, label: null }), on: row.replacedAt } : null,
+      whyNotReplaced: row?.active && row.retiredAt ? whyNotReplaced(stored, row, settings.autoReplace) : null,
       hasKey,
       test,
       testNote: row?.lastTestNote ?? null,
@@ -119,18 +143,19 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
       toolCalling: row?.toolCalling ?? null,
       active: row?.active ?? false,
       priority: row?.priority ?? null,
-      canActivate: hasKey && !!price && test === 'passed' && !(row?.active ?? false),
+      canActivate: hasKey && test === 'passed' && !row?.retiredAt && !(row?.active ?? false),
     };
   });
 
   const order = stored
     .filter((m) => m.active && m.priority !== null)
     .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0) || a.id.localeCompare(b.id))
-    .map((m) => ({ provider: m.provider as AiProvider, model: m.model, label: modelLabel(m.provider, m.model), priority: m.priority ?? 0 }));
+    .map((m) => ({ provider: m.provider as AiProvider, model: m.model, label: modelLabel(m.provider, m.model, m.label), priority: m.priority ?? 0 }));
 
   const line = (r: { label: string; calls: number; costMicroPhp: number }): AiUsageLine => ({ label: r.label, calls: r.calls, costText: pesosText(r.costMicroPhp) });
   return {
     masterKey: masterKeyOf(deps).state,
+    lastCheckedAt: keys.reduce<Date | null>((latest, k) => (k.modelsReadAt && (!latest || k.modelsReadAt > latest) ? k.modelsReadAt : latest), null),
     providers,
     models,
     order,
@@ -139,6 +164,7 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
       monthlyCapPesos: settings.monthlyCapPesos,
       dailyLimitPerPerson: settings.dailyLimitPerPerson,
       pesosPerUsd: rateText(settings.pesosPerUsdHundredths),
+      autoReplace: settings.autoReplace,
       warnAtPercent: settings.warnAtPercent,
       saved: !!settingsRow,
     },
@@ -152,6 +178,21 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
       byPerson: byPerson.map(line),
     },
   };
+}
+
+/** How long a found model wears the "New" badge. */
+const NEW_FOR_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** The Home tile: switched-on models that still need a price or are retired. Zero for anyone who may not use the hub. */
+export async function countAiModelsToCheck(tx: Tx, actor: Actor): Promise<number> {
+  try {
+    await authorizeHub(tx, actor);
+  } catch (e) {
+    if (e instanceof AuthorizationError) return 0;
+    throw e;
+  }
+  const rows = await aiHubRepo.listModels(tx, actor.orgId);
+  return rows.filter((m) => m.active && (m.retiredAt !== null || priceOf(m, rows).source === 'standin')).length;
 }
 
 // -------------------------------------------------------------------------------------------------------------------
@@ -220,41 +261,40 @@ export async function removeProviderKey(tx: Tx, actor: Actor, input: { provider:
 // -------------------------------------------------------------------------------------------------------------------
 // Models: on, off, order
 // -------------------------------------------------------------------------------------------------------------------
-function listedModel(provider: AiProvider, model: string) {
-  const c = catalogueModel(provider, model);
-  if (!c) throw refuse(`ai hub: ${provider}/${model.slice(0, 40)} is not on the list`, 'That model is not on the list. Pick one from the list on the screen.');
-  return c;
-}
-
-async function loadModel(tx: Tx, orgId: string, provider: AiProvider, model: string) {
+/** A model the code lists or a provider's list gave us; never a typed name. */
+async function knownModel(tx: Tx, orgId: string, provider: AiProvider, model: string) {
   const row = await aiHubRepo.getModel(tx, orgId, provider, model);
-  if (!row) throw refuse(`ai hub: ${provider}/${model} was never tested`, 'Run the Test on this model first. It can only be switched on after a test passes.');
-  return row;
+  if (row) return { model: row.model, row };
+  const listed = offeredModel(provider, model);
+  if (!listed) throw refuse(`ai hub: ${provider}/${model.slice(0, 40)} is not on the list`, 'That model is not on the list. Pick one from the list on the screen.');
+  return { model: listed.model, row: null };
 }
 
 /** Switches a model on, last in the order. Refused unless its most recent Test passed. */
 export async function activateAiModel(tx: Tx, actor: Actor, input: { provider: string; model: string }): Promise<void> {
   await authorizeHub(tx, actor);
+  await aiHubRepo.lockOrgAiCap(tx, actor.orgId);
   const provider = providerOf(input.provider);
-  const listed = listedModel(provider, input.model);
-  const row = await loadModel(tx, actor.orgId, provider, listed.model);
+  const { model, row } = await knownModel(tx, actor.orgId, provider, input.model);
+  if (!row) throw refuse(`ai hub: ${provider}/${model} was never tested`, 'Run the Test on this model first. It can only be switched on after a test passes.');
   if (row.active) return;
+  if (row.retiredAt) throw refuse(`ai hub: ${provider}/${model} is retired`, 'The provider has retired this model, so it cannot be switched on. Pick another one.');
   if (row.lastTestOk !== true || row.passedAt === null) {
     throw refuse(
-      `ai hub: ${provider}/${listed.model} last test did not pass`,
+      `ai hub: ${provider}/${model} last test did not pass`,
       'This model cannot be switched on: its last test did not pass. Fix the cause (the note under it says what went wrong) and run the Test again.',
     );
   }
   if (!(await aiHubRepo.getKeyMeta(tx, actor.orgId, provider))) throw refuse(`ai hub: no ${provider} key`, `Add the ${PROVIDER_LABEL[provider]} key first.`);
   const priority = await aiHubRepo.nextPriority(tx, actor.orgId);
-  await aiHubRepo.setActive(tx, actor.orgId, provider, listed.model, true, priority);
+  await aiHubRepo.setActive(tx, actor.orgId, provider, model, true, priority);
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,
     action: 'ai_model.activated',
     storeId: null,
     entityId: row.id,
     before: { active: false },
-    after: { active: true, provider, model: listed.model, priority },
+    after: { active: true, provider, model: model, priority },
     source: 'web',
   });
 }
@@ -266,6 +306,7 @@ async function renumber(tx: Tx, orgId: string, ordered: { provider: AiProvider; 
 /** Switches a model off and closes the gap it leaves in the order. */
 export async function deactivateAiModel(tx: Tx, actor: Actor, input: { provider: string; model: string }): Promise<void> {
   await authorizeHub(tx, actor);
+  await aiHubRepo.lockOrgAiCap(tx, actor.orgId);
   const provider = providerOf(input.provider);
   const row = await aiHubRepo.getModel(tx, actor.orgId, provider, input.model);
   if (!row) throw gone(`ai hub: model ${provider}/${input.model.slice(0, 40)} not in org`, 'model');
@@ -287,6 +328,7 @@ export async function deactivateAiModel(tx: Tx, actor: Actor, input: { provider:
 /** Moves an active model one place earlier or later in the order the calls try them. The first is tried first. */
 export async function moveAiModel(tx: Tx, actor: Actor, input: { provider: string; model: string; direction: string }): Promise<void> {
   await authorizeHub(tx, actor);
+  await aiHubRepo.lockOrgAiCap(tx, actor.orgId);
   const provider = providerOf(input.provider);
   if (input.direction !== 'up' && input.direction !== 'down') throw refuse(`ai hub: direction ${input.direction.slice(0, 10)}`, 'Choose earlier or later.');
   const active = (await aiHubRepo.listActiveModels(tx, actor.orgId)).map((m) => ({ id: m.id, provider: m.provider as AiProvider, model: m.model }));
@@ -317,6 +359,7 @@ export async function moveAiModel(tx: Tx, actor: Actor, input: { provider: strin
  */
 export async function setAiModelOrder(tx: Tx, actor: Actor, input: { order: string[] }): Promise<{ changed: boolean }> {
   await authorizeHub(tx, actor);
+  await aiHubRepo.lockOrgAiCap(tx, actor.orgId);
   const keyOf = (m: { provider: string; model: string }) => `${m.provider}/${m.model}`;
   const active = (await aiHubRepo.listActiveModels(tx, actor.orgId)).map((m) => ({ id: m.id, provider: m.provider as AiProvider, model: m.model }));
   const byKey = new Map(active.map((m) => [keyOf(m), m]));
@@ -340,6 +383,43 @@ export async function setAiModelOrder(tx: Tx, actor: Actor, input: { order: stri
 }
 
 // -------------------------------------------------------------------------------------------------------------------
+// Prices
+// -------------------------------------------------------------------------------------------------------------------
+
+/** Dollars per million tokens, as typed, in whole cents (no float touches money). */
+function centsOf(text: string): number {
+  const price = money(text);
+  if (compare(price, money('0.01')) < 0 || compare(price, money('1000')) > 0) throw refuse('ai hub: price out of 0.01 to 1000', 'Enter a price in US dollars from 0.01 to 1000, with no more than two decimals.');
+  return hundredthsOf(text);
+}
+
+/** Saves the price of one model. Saving the price it already has writes nothing. */
+export async function saveModelPrice(tx: Tx, actor: Actor, input: { provider: string; model: string; priceIn: string; priceOut: string }): Promise<{ changed: boolean }> {
+  await authorizeHub(tx, actor);
+  const provider = providerOf(input.provider);
+  const v = assertFieldRules(AI_PRICE_RULES, input);
+  const centsIn = centsOf(v.priceIn ?? '');
+  const centsOut = centsOf(v.priceOut ?? '');
+  const { model, row } = await knownModel(tx, actor.orgId, provider, input.model);
+  const typed = row && row.centsIn !== null && row.centsOut !== null ? { centsIn: row.centsIn, centsOut: row.centsOut } : null;
+  const listed = catalogueModel(provider, model);
+  if (typed ? typed.centsIn === centsIn && typed.centsOut === centsOut : listed?.centsPerMillionIn === centsIn && listed.centsPerMillionOut === centsOut) return { changed: false };
+  if (!(await aiHubRepo.getKeyMeta(tx, actor.orgId, provider))) throw refuse(`ai hub: no ${provider} key`, `Add the ${PROVIDER_LABEL[provider]} key first.`);
+  await aiHubRepo.setModelPrice(tx, actor.orgId, provider, model, centsIn, centsOut);
+  const saved = await aiHubRepo.getModel(tx, actor.orgId, provider, model);
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'ai_model.price_set',
+    storeId: null,
+    entityId: saved!.id,
+    before: typed,
+    after: { provider, model, centsIn, centsOut },
+    source: 'web',
+  });
+  return { changed: true };
+}
+
+// -------------------------------------------------------------------------------------------------------------------
 // Caps and switches
 // -------------------------------------------------------------------------------------------------------------------
 function hundredthsOf(text: string): number {
@@ -351,13 +431,16 @@ function hundredthsOf(text: string): number {
 export async function saveAiSettings(
   tx: Tx,
   actor: Actor,
-  input: { enabled: string; monthlyCapPesos: string; dailyLimitPerPerson: string; pesosPerUsd: string; warnAtPercent: string },
+  input: { enabled: string; autoReplace?: string; monthlyCapPesos: string; dailyLimitPerPerson: string; pesosPerUsd: string; warnAtPercent: string },
 ): Promise<{ changed: boolean }> {
   await authorizeHub(tx, actor);
   if (input.enabled !== '1' && input.enabled !== '0') throw refuse(`ai hub: enabled ${input.enabled.slice(0, 10)}`, 'Choose On or Off.');
   const v = assertFieldRules(AI_SETTINGS_RULES, input);
+  if (input.autoReplace !== undefined && input.autoReplace !== '1' && input.autoReplace !== '0') throw refuse(`ai hub: auto replace ${input.autoReplace.slice(0, 10)}`, 'Choose On or Off.');
+  const row = await aiHubRepo.getSettings(tx, actor.orgId);
   const next: HubSettings = {
     enabled: input.enabled === '1',
+    autoReplace: input.autoReplace === undefined ? settingsOrDefaults(row).autoReplace : input.autoReplace === '1',
     monthlyCapPesos: Number(v.monthlyCapPesos),
     dailyLimitPerPerson: Number(v.dailyLimitPerPerson),
     pesosPerUsdHundredths: hundredthsOf(v.pesosPerUsd ?? ''),
@@ -366,7 +449,6 @@ export async function saveAiSettings(
   if (next.pesosPerUsdHundredths < 1000 || next.pesosPerUsdHundredths > 30000) {
     throw refuse('ai hub: peso rate out of 10.00 to 300.00', 'Enter how many pesos one US dollar costs, from 10 to 300, for example 58.00.');
   }
-  const row = await aiHubRepo.getSettings(tx, actor.orgId);
   const before = settingsOrDefaults(row);
   const same = (Object.keys(next) as (keyof HubSettings)[]).every((k) => next[k] === before[k]);
   if (same && row) return { changed: false };

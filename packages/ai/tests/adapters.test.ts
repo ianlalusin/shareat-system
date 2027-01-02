@@ -3,7 +3,7 @@ import { AiProviderError } from '../src/errors';
 import { anthropicAdapter, googleAdapter, openaiAdapter } from '../src/adapters';
 import type { HttpClient, HttpRequest } from '../src/http';
 import { costMicroPesos } from '../src/pricing';
-import { MODEL_CATALOGUE, catalogueModel } from '../src/models';
+import { MODEL_CATALOGUE, catalogueModel, offeredModel } from '../src/models';
 import { judgeTestReply, testRequest } from '../src/test-call';
 import type { ChatRequest } from '../src/types';
 
@@ -101,6 +101,51 @@ describe('T-640 Google adapter', () => {
   });
 });
 
+describe('T-807 OpenAI: tools and reasoning_effort', () => {
+  const ok = { choices: [{ message: { content: 'ok' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } };
+  const scripted = (statuses: number[]) => {
+    const seen: HttpRequest[] = [];
+    const http: HttpClient = async (req) => {
+      seen.push(req);
+      const status = statuses[seen.length - 1] ?? 200;
+      return { status, body: JSON.stringify(status === 200 ? ok : { error: {} }) };
+    };
+    return { seen, http };
+  };
+  const effort = (r: HttpRequest) => (JSON.parse(r.body) as { reasoning_effort?: string }).reasoning_effort;
+
+  it('a request with tools sends reasoning_effort none; one without tools sends no such field [kills: gpt-6 luna refusing every tool call]', async () => {
+    const f = scripted([200, 200]);
+    await openaiAdapter.chat(REQ, KEY, f.http);
+    await openaiAdapter.chat({ ...REQ, tools: undefined }, KEY, f.http);
+    expect(effort(f.seen[0]!)).toBe('none');
+    expect('reasoning_effort' in JSON.parse(f.seen[1]!.body)).toBe(false);
+  });
+
+  it('a 400 is sent once more without the field, within the same time limit [kills: gpt-6.2 sol refusing none]', async () => {
+    const f = scripted([400, 200]);
+    const r = await openaiAdapter.chat({ ...REQ, timeoutMs: 5000 }, KEY, f.http);
+    expect(r.text).toBe('ok');
+    expect(f.seen).toHaveLength(2);
+    expect(effort(f.seen[1]!)).toBeUndefined();
+    expect(f.seen[1]!.timeoutMs).toBeLessThanOrEqual(f.seen[0]!.timeoutMs);
+    expect(f.seen[0]!.timeoutMs).toBeLessThanOrEqual(5000);
+  });
+
+  it('a second 400 is a refusal, and no third try; a 400 with no tools is not retried [kills: a retry loop]', async () => {
+    const f = scripted([400, 400, 200]);
+    await expect(openaiAdapter.chat(REQ, KEY, f.http)).rejects.toMatchObject({ kind: 'bad_request', status: 400 });
+    expect(f.seen).toHaveLength(2);
+    const g = scripted([400, 200]);
+    await expect(openaiAdapter.chat({ ...REQ, tools: undefined }, KEY, g.http)).rejects.toMatchObject({ status: 400 });
+    expect(g.seen).toHaveLength(1);
+  });
+
+  it('the list holds one OpenAI model: gpt-6-luna at 10 and 50 [kills: a model that shuts down 14 Jan 2027 left on offer]', () => {
+    expect(MODEL_CATALOGUE.filter((m) => m.provider === 'openai')).toEqual([{ provider: 'openai', model: 'gpt-6-luna', label: 'GPT-6 Luna (lowest cost)', centsPerMillionIn: 10, centsPerMillionOut: 50, family: 'luna' }]);
+  });
+});
+
 describe('T-640 failures, for all three', () => {
   const adapters = [anthropicAdapter, openaiAdapter, googleAdapter];
 
@@ -158,6 +203,22 @@ describe('T-640 prices and the test call', () => {
     expect(new Set(MODEL_CATALOGUE.map((m) => m.provider))).toEqual(new Set(['anthropic', 'google', 'openai']));
     expect(catalogueModel('openai', 'gpt-made-up')).toBeUndefined();
     expect(catalogueModel('openai', 'claude-haiku-5-5')).toBeUndefined();
+    // dropped from the list, still known at the old price
+    for (const [provider, model, centsIn, centsOut, family] of [
+      ['openai', 'gpt-4o-mini', 15, 60, 'luna'],
+      ['openai', 'gpt-4.1-mini', 40, 160, 'luna'],
+      ['openai', 'gpt-4.1', 200, 800, 'luna'],
+      ['google', 'gemini-2.5-flash-lite', 10, 40, undefined],
+      ['google', 'gemini-2.5-flash', 30, 250, undefined],
+      ['google', 'gemini-2.5-pro', 125, 1000, undefined],
+    ] as const) {
+      const m = catalogueModel(provider, model);
+      expect(m, model).toMatchObject({ centsPerMillionIn: centsIn, centsPerMillionOut: centsOut, noLongerOffered: true });
+      expect(m?.family, model).toBe(family);
+      expect(m?.label, model).toBeTruthy();
+      expect(names, model).not.toContain(`${provider}/${model}`);
+      expect(offeredModel(provider, model), model).toBeUndefined();
+    }
   });
 
   it('the test reply passes with words or a tool call, and records whether the tool was called [kills: tool_calling decided by anything but the reply]', () => {
@@ -165,7 +226,7 @@ describe('T-640 prices and the test call', () => {
     expect(judgeTestReply({ text: 'ok', toolCalls: [], tokensIn: 1, tokensOut: 1 })).toEqual({ passed: true, toolCalling: false });
     expect(judgeTestReply({ text: '  ', toolCalls: [], tokensIn: 1, tokensOut: 1 })).toEqual({ passed: false, toolCalling: false });
     expect(judgeTestReply({ text: '', toolCalls: [{ id: '1', name: 'other', args: {} }], tokensIn: 1, tokensOut: 1 }).toolCalling).toBe(false);
-    const req = testRequest('gpt-4o-mini');
+    const req = testRequest('gpt-6-luna');
     expect(req.tools).toHaveLength(1);
     expect(req.maxOutputTokens).toBeLessThanOrEqual(256);
   });
