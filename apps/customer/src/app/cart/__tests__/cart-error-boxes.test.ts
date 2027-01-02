@@ -19,14 +19,17 @@ const item = (id: string, kind: 'addon' | 'refill'): MenuItem => ({ id, name: id
 const SESSION = { sessionId: 's1', participantId: 'p1', tableLabel: 'T1', store: { id: 'st', name: 'Store' } };
 
 let answers: Record<'addon' | 'refill', Result<unknown>>;
+let sent: { kind: string; id: string }[] = [];
+let add: (id: string) => void = () => undefined;
 const source = {
   getMenu: async () => ({ ok: true, value: [item('beef', 'addon'), item('pork', 'refill')] }),
-  placeOrder: async (_s: string, _l: unknown, _r: string, kind: 'addon' | 'refill') => answers[kind],
+  placeOrder: async (_s: string, _l: unknown, id: string, kind: 'addon' | 'refill') => (sent.push({ kind, id }), answers[kind]),
   subscribe: () => () => undefined,
 } as unknown as CustomerData;
 
 function Seed({ ids }: { ids: string[] }): ReactNode {
   const { addToCart } = useCart();
+  add = addToCart;
   useEffect(() => ids.forEach((i) => addToCart(i)), []); // eslint-disable-line react-hooks/exhaustive-deps -- seed once
   return null;
 }
@@ -42,6 +45,7 @@ async function mount(ids: string[]) {
 const send = (el: HTMLElement) => act(async () => void (el.querySelector('button[title="Send your order to your server"]') as HTMLButtonElement).click());
 
 afterEach(() => {
+  sent = [];
   vi.useRealTimers();
   document.body.innerHTML = '';
 });
@@ -55,6 +59,7 @@ describe('cart error boxes follow the error, not the countdown', () => {
     await send(el); // the earlier try: the add-on goes, the refill is told to wait, the countdown starts
     expect(el.textContent).toContain('Next refill in');
     answers = { addon: { ok: false, reason: 'Beef has no price today.' }, refill: answers.refill };
+    await act(async () => add('beef')); // the first beef was sent and left the cart
     await send(el); // the button is enabled (the cart is mixed); the add-on is refused while the countdown still runs
     expect(el.textContent).toContain('Next refill in');
     expect(el.textContent).toContain('Your order was not sent.');
@@ -70,6 +75,32 @@ describe('cart error boxes follow the error, not the countdown', () => {
     await send(el);
     expect(el.textContent).toContain('Next refill in 0:30');
     expect(el.textContent).not.toContain('Your order was not sent.');
+    await act(async () => root.unmount());
+  });
+
+  it('add-ons that went through leave the cart when the refill is refused, and the phone says so [kills: the same drink ordered and billed twice]', async () => {
+    const { el, root } = await mount(['beef', 'pork']);
+    answers = { addon: { ok: true, value: {} }, refill: { ok: false, reason: 'The store did not answer.' } };
+    await send(el);
+    expect(el.querySelector('ul')!.textContent).toContain('pork');
+    expect(el.querySelector('ul')!.textContent).not.toContain('beef');
+    expect(el.textContent).toContain('Your add-ons were sent to your server.');
+    expect(el.textContent).toContain('Your refills were not sent.');
+    await send(el); // the same refill again: the same id, so a lost answer can never make two
+    expect(sent.map((x) => x.kind)).toEqual(['addon', 'refill', 'refill']);
+    expect(sent[2]!.id).toBe(sent[1]!.id);
+    await act(async () => root.unmount());
+  });
+
+  it('the same add-on ordered again after it was sent is a new order [kills: a second round swallowed as a retry]', async () => {
+    const { el, root } = await mount(['beef', 'pork']);
+    answers = { addon: { ok: true, value: {} }, refill: { ok: false, reason: 'x' } };
+    await send(el);
+    await act(async () => add('beef'));
+    await send(el);
+    const ids = sent.filter((x) => x.kind === 'addon').map((x) => x.id);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toBe(ids[1]);
     await act(async () => root.unmount());
   });
 });
