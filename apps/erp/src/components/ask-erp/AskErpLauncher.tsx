@@ -21,6 +21,7 @@ import { CheckedForm } from '@/components/forms';
 import { NAV_LINK } from '@/components/action-link';
 import { ShareatIcon } from '@/components/ui/ShareatIcon';
 import { askErpAction, askErpFormAction, type AskReply } from '../../app/ask-erp/actions';
+import { AnswerText } from './AnswerText';
 import { DEFAULT_DOCK, clampDock, dockInsets, isDefaultDock, isDrag, readDock, snapDock, writeDock, type Dock } from './dock';
 
 /** The turns sent back with a question (the server keeps the last ten too; a test pins both to the domain's number). */
@@ -237,7 +238,9 @@ export function AskErpLauncher() {
             </p>
           ) : (
             <div key={i} className="space-y-1">
-              <p className="whitespace-pre-wrap text-sm text-ink">{t.content}</p>
+              <p className="whitespace-pre-wrap text-sm text-ink">
+                <AnswerText text={t.content} />
+              </p>
               {t.sources && t.sources.length > 0 ? (
                 <ul className="flex flex-wrap gap-x-4">
                   {t.sources.map((s) => (
