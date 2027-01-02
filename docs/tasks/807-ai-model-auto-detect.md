@@ -104,3 +104,12 @@ Reading price pages; moving to another family or a dearer size by itself; switch
 ## 6. Proof
 Pictures (1280, 1024, 390): the hub before a check, after one with a New model and a "Price needed", the price form, a replaced model, a retired one without replacement, the Home tile. Fake providers only.
 Not provable here: a real provider's list with a real key. Ian presses Check now once after it is live.
+
+## 7. Review fixes (2 Jan 2027; these win over the sections above)
+- Models dropped from the code list keep their price, label and family in code and are not offered.
+- The retired mark is read for every listed id, the filtered ones too.
+- A replacement with no price of its own counts at 3x the nearest real price up its chain, once.
+- An answer is never held back by a look for new models; only when no model answered is the 404 look awaited.
+- `ai_provider_keys.models_read_at` (0376) is the last list read in full, and is what "Last checked" shows.
+- A model only the code knows that a complete list no longer has is stored as retired, so it is not offered.
+- A retired model cannot be switched on. Switching and reordering take the same lock as a swap.
