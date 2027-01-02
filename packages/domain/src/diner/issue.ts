@@ -89,7 +89,7 @@ const viewOf = (g: { storeId: string; sessionId: string; storeName: string; tabl
   code: row.code,
   version: row.version,
   expiresAt: row.expiresAt,
-  joinUrl: joinUrlFor({ storeId: g.storeId, sessionId: g.sessionId, version: row.version, expiresAt: row.expiresAt }, link),
+  joinUrl: joinUrlFor(row, link),
   tableLabel: g.tableLabel,
   storeName: g.storeName,
 });

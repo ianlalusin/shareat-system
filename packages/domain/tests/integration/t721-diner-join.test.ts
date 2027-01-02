@@ -73,8 +73,7 @@ describe('T-721 issue - who and when', () => {
     const hours = (v.expiresAt.getTime() - Date.now()) / 3_600_000;
     expect(hours).toBeGreaterThan(1.9);
     expect(hours).toBeLessThanOrEqual(2);
-    const p = verifyJoinToken(new URL(v.joinUrl!).searchParams.get('t'), SECRET);
-    expect(p).toMatchObject({ s: f.storeId, i: s, v: 1 });
+    expect(verifyJoinToken(new URL(v.joinUrl!).searchParams.get('t'), SECRET)).toBe(v.code);
     expect((await issue(f, s)).code, 'asking twice returns the same live code').toBe(v.code);
   });
 
@@ -218,7 +217,7 @@ describe('T-721 join - the code, the seats, the re-issue', () => {
     expect(await codeOf(withDinerPrincipal(f.orgId, (tx) => checkDinerParticipant(tx, { orgId: f.orgId, sessionId: s, participantId: a.participantId, version: 1 })))).toBe('DINER_ENDED');
   });
 
-  it('✅ re-issue: the old code is dead, version 2, participants are revoked and must re-join, the old QR is "use the latest slip" [kills: rule 4]', async () => {
+  it('✅ re-issue: the old code is dead, version 2, participants are revoked and must re-join, the old QR says the code has ended [kills: rule 4]', async () => {
     const f = await fixture();
     await appOn(f);
     const s = await openTable(f);
@@ -231,7 +230,7 @@ describe('T-721 join - the code, the seats, the re-issue', () => {
     expect(v2.code).not.toBe(v1.code);
     expect(await codeOf(joinCode(f, v1.code, 'a'))).toBe('DINER_NO_MATCH');
     expect(await codeOf(withDinerPrincipal(f.orgId, (tx) => checkDinerParticipant(tx, { orgId: f.orgId, sessionId: s, participantId: a.participantId, version: 1 })))).toBe('DINER_ENDED');
-    expect(await codeOf(withDinerPrincipal(f.orgId, (tx) => joinTableByQr(tx, who(f, 'a'), oldToken)))).toBe('DINER_OLD_QR');
+    expect(await codeOf(withDinerPrincipal(f.orgId, (tx) => joinTableByQr(tx, who(f, 'a'), oldToken)))).toBe('DINER_ENDED');
     const newToken = verifyJoinToken(new URL(v2.joinUrl!).searchParams.get('t'), SECRET)!;
     const back = await withDinerPrincipal(f.orgId, (tx) => joinTableByQr(tx, who(f, 'a'), newToken));
     expect(back.version).toBe(2);
@@ -247,6 +246,25 @@ describe('T-721 join - the code, the seats, the re-issue', () => {
     const token = verifyJoinToken(new URL(v.joinUrl!).searchParams.get('t'), SECRET)!;
     await closeTable(s);
     expect(await codeOf(withDinerPrincipal(f.orgId, (tx) => joinTableByQr(tx, who(f, 'a'), token)))).toBe('DINER_ENDED');
+  });
+});
+
+describe('T-805 the short link answers as the long one did', () => {
+  const byQr = (f: Fx, code: string, device: string) => withDinerPrincipal(f.orgId, (tx) => joinTableByQr(tx, who(f, device), code));
+
+  it('full, switched off and run-out tables are refused through a genuine link', async () => {
+    const f = await fixture();
+    await appOn(f);
+    const s = await openTable(f, 1);
+    const v = await issue(f, s);
+    const code = verifyJoinToken(new URL(v.joinUrl!).searchParams.get('t'), SECRET)!;
+    await byQr(f, code, 'a');
+    expect(await codeOf(byQr(f, code, 'b'))).toBe('DINER_FULL');
+    await setRule(f, 'customer.app_enabled', '0');
+    expect(await codeOf(byQr(f, code, 'a'))).toBe('DINER_OFF');
+    await setRule(f, 'customer.app_enabled', '1');
+    await sql`update diner_join_codes set issued_at = now() - interval '3 hours', expires_at = now() - interval '1 hour' where session_id = ${s}`;
+    expect(await codeOf(byQr(f, code, 'a'))).toBe('DINER_ENDED');
   });
 });
 
@@ -301,7 +319,9 @@ describe('T-721 lobby hand-off (DEF-1019)', () => {
     expect(await asOrg(f.orgId, (tx) => joinUrlForSeat(tx, f.counter, input, LINK)), 'app off').toBeNull();
     await appOn(f);
     const url = await asOrg(f.orgId, (tx) => joinUrlForSeat(tx, f.counter, input, LINK));
-    expect(verifyJoinToken(new URL(url!).searchParams.get('t'), SECRET)).toMatchObject({ i: s });
+    const code = verifyJoinToken(new URL(url!).searchParams.get('t'), SECRET)!;
+    const opened = await withDinerPrincipal(f.orgId, (tx) => joinTableByQr(tx, who(f, 'a'), code));
+    expect(opened.sessionId, 'the hand-off link opens the table').toBe(s);
     expect(await asOrg(f.orgId, (tx) => joinUrlForSeat(tx, f.counter, { storeId: f.storeId, sessionId: uuid() }, LINK)), 'unknown table').toBeNull();
     expect(await asOrg(f.orgId, (tx) => joinUrlForSeat(tx, f.counter, input, { secret: null, baseUrl: null })), 'no link configured').toBeNull();
   });

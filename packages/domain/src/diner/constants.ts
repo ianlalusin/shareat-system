@@ -22,12 +22,10 @@ export const DINER_WRONG_TRIES_GLOBAL = 1000;
 /** What a diner reads while code joins are paused. It names the way round it: the QR, or a server. */
 export const DINER_CODE_JOINS_PAUSED_SENTENCE = 'Joining by code is paused for a few minutes. Scan the QR on your table slip, or ask a server.';
 
-/** The QR token: base64url(JSON) + '.' + the first 16 bytes of the HMAC-SHA256, base64url. */
-export const DINER_QR_MAC_BYTES = 16;
+/** The QR token is the table's code and this many characters of signature (five bits each). */
+export const DINER_QR_SIG_CHARS = 8;
 /** The keyed secret must be at least this long (a shorter one counts as not configured: fail closed). */
 export const DINER_SECRET_MIN_LENGTH = 32;
-/** A QR token longer than this is refused unread. */
-export const DINER_QR_TOKEN_MAX = 600;
 
 /** Privacy: a closed table's participant hashes are nulled after this many hours (the lobby purge uses the same 24). */
 export const DINER_PURGE_AFTER_HOURS = 24;

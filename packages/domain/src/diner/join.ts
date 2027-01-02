@@ -13,7 +13,6 @@ import { billedHeads } from '../pos/shared';
 import { DINER_CODE_SHAPE } from './constants';
 import { dinerRefusal } from './refusal';
 import { dinerAppOnForStore } from './switches';
-import type { JoinTokenPayload } from './qr';
 
 export interface JoinedTable {
   readonly orgId: string;
@@ -72,11 +71,10 @@ export async function joinTableByCode(tx: Tx, who: JoinWho, rawCode: unknown): P
   return admit(tx, who, row);
 }
 
-/** A scanned link whose signature the route has already verified. The link must carry the table's CURRENT version ("Use the latest slip."). */
-export async function joinTableByQr(tx: Tx, who: JoinWho, payload: JoinTokenPayload): Promise<JoinedTable> {
-  const row = await dinerJoinRepo.findLiveCodeOfSession(tx, who.orgId, payload.s, payload.i);
-  if (!row) throw dinerRefusal('DINER_ENDED', 'no live code for the linked table');
-  if (row.version !== payload.v) throw dinerRefusal('DINER_OLD_QR', 'link version is not current');
+/** A scanned link whose signature the route has already verified: the code it carries. A code that has ended (the table got a new one, or closed) is "ended", never a wrong try. */
+export async function joinTableByQr(tx: Tx, who: JoinWho, code: string): Promise<JoinedTable> {
+  const row = await dinerJoinRepo.findLiveCodeByText(tx, who.orgId, code);
+  if (!row) throw dinerRefusal('DINER_ENDED', 'no live code for the link');
   return admit(tx, who, row);
 }
 
