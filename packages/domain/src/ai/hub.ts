@@ -11,6 +11,7 @@
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import { aiHubRepo, auditLogRepo, type Tx } from '@shareat/db';
 import { AI_PROVIDERS, MODEL_CATALOGUE, PROVIDER_LABEL, catalogueModel, encryptSecret, keyContext, lastFour, offeredModel, type AiProvider } from '@shareat/ai';
+import { compare, money } from '@shareat/core/money';
 import { AI_KEY_RULES, AI_PRICE_RULES, AI_SETTINGS_RULES } from '../field-rules/ai-hub';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { gone, refuse } from '../shared/refusal';
@@ -387,9 +388,9 @@ export async function setAiModelOrder(tx: Tx, actor: Actor, input: { order: stri
 
 /** Dollars per million tokens, as typed, in whole cents (no float touches money). */
 function centsOf(text: string): number {
-  const cents = hundredthsOf(text);
-  if (cents < 1 || cents > 100_000) throw refuse('ai hub: price out of 0.01 to 1000', 'Enter a price in US dollars from 0.01 to 1000, with no more than two decimals.');
-  return cents;
+  const price = money(text);
+  if (compare(price, money('0.01')) < 0 || compare(price, money('1000')) > 0) throw refuse('ai hub: price out of 0.01 to 1000', 'Enter a price in US dollars from 0.01 to 1000, with no more than two decimals.');
+  return hundredthsOf(text);
 }
 
 /** Saves the price of one model. Saving the price it already has writes nothing. */

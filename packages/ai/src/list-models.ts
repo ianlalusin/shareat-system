@@ -41,7 +41,7 @@ function isRetired(provider: AiProvider, e: Json, now: Date): boolean {
   if (provider === 'anthropic') return asString(e.lifecycle) === 'retired';
   if (provider !== 'openai') return false;
   const shutdown = asString(e.shutdown_date).slice(0, 10);
-  return shutdown !== '' && shutdown <= now.toISOString().slice(0, 10);
+  return shutdown !== '' && Date.parse(shutdown) <= now.getTime();
 }
 
 function anthropicModel(e: Json, id: string): FoundModel | null {

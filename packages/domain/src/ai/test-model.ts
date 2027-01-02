@@ -10,7 +10,7 @@ import { aiHubRepo } from '@shareat/db';
 import { offeredModel, type AiProvider } from '@shareat/ai';
 import { gone, refuse } from '../shared/refusal';
 import { assertUnderCap, openKey } from './engine';
-import { recordTestRun, runTestCall } from './test-run';
+import { recordTestRun, callTestModel } from './test-run';
 import { bareRow, priceOf } from './price';
 import { authorizeHub, providerOf, requireMasterKey, settingsOrDefaults, type HubDeps, type TxRunner } from './shared';
 
@@ -41,7 +41,7 @@ export async function testAiModel(run: TxRunner, actor: Actor, input: { provider
   });
 
   // 2. the call, through the privacy guard, with no transaction open
-  const outcome = await runTestCall(plan.provider, plan.model, plan.key, plan.price, plan.settings.pesosPerUsdHundredths, deps);
+  const outcome = await callTestModel(plan.provider, plan.model, plan.key, plan.price, plan.settings.pesosPerUsdHundredths, deps);
 
   // 3. log it and record the outcome (re-checked: the key may have been removed meanwhile)
   await run(async (tx) => {
