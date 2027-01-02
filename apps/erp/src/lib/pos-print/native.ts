@@ -50,6 +50,7 @@ export const PRINTER_OUT_OF_PAPER = 'Printer is out of paper.';
 /** The words a person sees for a failed print. */
 export function printerErrorMessage(e: unknown): string {
   const raw = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
+  if (raw === NO_PRINTER_CHOSEN) return raw;
   if (/out of paper|paper out|no paper|paper end/i.test(raw)) return PRINTER_OUT_OF_PAPER;
   if (!raw || /not connected|connect|bluetooth|socket|timeout|device/i.test(raw)) {
     return "Can't reach the printer. Is it on and paired in Android Bluetooth settings?";

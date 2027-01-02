@@ -3,7 +3,7 @@
  * through a print-only view and the browser's own print dialog. Printing never throws at the caller: the
  * sale is already saved, so a failure is a result ('failed'), not an exception.
  */
-import { printerErrorMessage } from './native';
+import { installPrinterBridge, printerErrorMessage } from './native';
 
 export type PrintResult = 'printed' | 'fallback' | 'failed';
 
@@ -20,6 +20,7 @@ const STYLE_ID = 'pos-print-style';
 
 function getPlugin(): ShareatPrinterPlugin | undefined {
   if (typeof window === 'undefined') return undefined;
+  installPrinterBridge(); // here, not only in the POS shell: the POS | ERP switch loads a new page, and ERP pages print receipts too
   return (window as unknown as { ShareatPrinter?: ShareatPrinterPlugin }).ShareatPrinter;
 }
 
