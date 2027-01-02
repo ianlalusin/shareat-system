@@ -42,9 +42,10 @@ describe('T-807 S3 storing a list', () => {
     const f = await fixture('partial', ['openai']);
     await refresh(f.orgId, list(['gpt-7-sol']));
     await refresh(f.orgId, list(['gpt-7-terra'], { complete: false }));
-    expect((await rows(f.orgId)).map((r) => [r.model, r.retired_at])).toEqual([['gpt-7-sol', null]]);
+    const stored = async () => (await rows(f.orgId)).filter((r) => r.model !== 'gpt-6-luna');
+    expect((await stored()).map((r) => [r.model, r.retired_at])).toEqual([['gpt-7-sol', null]]);
     await refresh(f.orgId, list([], { models: [found('gpt-5-sol', { retired: true })], rawIds: ['gpt-5-sol', 'gpt-7-sol'] }));
-    expect((await rows(f.orgId)).map((r) => r.model)).toEqual(['gpt-7-sol']);
+    expect((await stored()).map((r) => r.model)).toEqual(['gpt-7-sol']);
   });
 
   it('a claim succeeds once for what was seen; replacing a key forgets when the list was read; the database refuses half a price [kills: a new key never checked, a price with no "out"]', async () => {

@@ -5,7 +5,7 @@
  * filters drop but the provider still lists counts only when the provider marks it retired.
  */
 import { aiHubRepo, type Tx } from '@shareat/db';
-import { catalogueModel, type AiProvider, type ProviderList } from '@shareat/ai';
+import { MODEL_CATALOGUE, catalogueModel, type AiProvider, type ProviderList } from '@shareat/ai';
 
 export interface RefreshResult {
   /** Models found for the first time (not the ones the code already listed). */
@@ -33,6 +33,12 @@ export async function refreshProviderModels(tx: Tx, orgId: string, provider: AiP
   }
   for (const model of stored.keys()) {
     if (!listed.has(model)) await aiHubRepo.setModelRetired(tx, orgId, provider, model, !raw.has(model) || retiredIds.has(model));
+  }
+  // a model only the code knows that the list no longer has: stored as retired, so it is not offered
+  for (const c of MODEL_CATALOGUE) {
+    if (c.provider !== provider || stored.has(c.model) || raw.has(c.model)) continue;
+    await aiHubRepo.insertFoundModel(tx, orgId, provider, { model: c.model, label: c.label, family: c.family ?? null, releasedAt: null }, null);
+    await aiHubRepo.setModelRetired(tx, orgId, provider, c.model, true);
   }
   return { found };
 }
