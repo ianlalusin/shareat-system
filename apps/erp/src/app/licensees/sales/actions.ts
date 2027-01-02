@@ -6,7 +6,8 @@
  */
 import { createElement, type ReactNode } from 'react';
 import { pgErrorOf } from '@shareat/db/pg-error';
-import { viewLicenseeSales } from '@shareat/domain';
+import { assertFieldRules, viewLicenseeSales } from '@shareat/domain';
+import { LICENSEE_SALES_LOOK_RULES } from '@shareat/domain/field-rules';
 import { errorMessage } from '@/lib/constraint-messages';
 import { requireActor } from '../../../lib/session';
 import { withActorPrincipal } from '../../expenses/lib';
@@ -42,11 +43,11 @@ function words(err: unknown): string {
 export async function viewLicenseeSalesAction(_prev: ReactNode | null, fd: FormData): Promise<ReactNode> {
   const actor = await requireActor('/licensees/sales');
   const licenseeOrgId = str(fd, 'licenseeOrgId');
-  const from = str(fd, 'from');
-  const to = str(fd, 'to');
   if (!UUID.test(licenseeOrgId)) return createElement(LicenseeSalesRefused, { words: 'Pick the licensee to look at.' });
-  if (!DATE.test(from) || !DATE.test(to)) return createElement(LicenseeSalesRefused, { words: 'Use mm/dd/yyyy, for example 01/02/2027.' });
   try {
+    const checked = assertFieldRules(LICENSEE_SALES_LOOK_RULES, fd);
+    const from = checked.from!;
+    const to = checked.to!;
     const lines = await withActorPrincipal(actor.orgId, actor.personId, (tx) => viewLicenseeSales(tx, actor, { licenseeOrgId, from, to }));
     return createElement(LicenseeSalesResult, { lines });
   } catch (err) {

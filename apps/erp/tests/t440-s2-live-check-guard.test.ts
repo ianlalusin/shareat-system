@@ -421,6 +421,7 @@ const EXEMPT: Record<string, { count: number; reason: string }> = {
   'components/money/MoneyLines.tsx': { count: 1, reason: `shared MoneyLines (9 consumer files): ${REPEATED}` },
   'components/two-way-picker.tsx': { count: 2, reason: 'shared picker: the control names arrive as props (fromName / toName), one component for every caller' },
   'components/ui/ConfirmDestructive.tsx': { count: 1, reason: 'shared control: the controlled administrator-PIN input of ConfirmDestructive (A12)' },
+  'components/ui/DateInput.tsx': { count: 2, reason: 'shared control component' },
   'ap/invoices/[id]/page.tsx': { count: 3, reason: `invoice line inputs line\${i}_quantity / _conversionFactor: ${REPEATED}` },
   'ap/suppliers/[id]/AutoAllocatePaymentForm.tsx': { count: 1, reason: `per-invoice allocation amount: controlled input with no literal name (${REPEATED})` },
   'sales-days/page.tsx': { count: 1, reason: 'T-737 S3: a date box of the GET filter row (FilterRow owns the form); nothing is posted' },

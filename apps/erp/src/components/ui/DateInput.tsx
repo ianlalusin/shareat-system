@@ -1,9 +1,12 @@
 'use client';
 
 /**
- * T-811 S1 — client date input for `Input type="date"`.
- * Displays and accepts `mm/dd/yyyy` (single digits filled in on blur/Enter), while sending and
- * reporting `YYYY-MM-DD` to callers and forms. Wrong text is never sent as empty.
+ * T-811 S1 Round 2 — client date input for `Input type="date"`.
+ * The browser's native `<input type="date">` is the REAL form control (visually hidden with `sr-only`,
+ * never `type="hidden"`), carrying `name`, `value`/`defaultValue`, `min`, `max`, `required`,
+ * `onChange`, forwarded `ref`, and all other props. The visible text box is its face (`mm/dd/yyyy`),
+ * with no `name`, so forms, `EditableRecord`, `form.reset()`, `check-dom.ts`, and duplicate names
+ * all work natively.
  */
 import {
   forwardRef,
@@ -30,6 +33,16 @@ export interface DateInputProps extends InputHTMLAttributes<HTMLInputElement> {
 
 const toIsoString = (v: unknown): string => (typeof v === 'string' ? v : '');
 
+/**
+ * While typing, "complete" means a 4-digit year (`1/2/2027`), 8 digits (`01022027`), or a pasted
+ * ISO date (`2027-01-02` / `2027-1-2`). A 2-digit year (`1/2/20`) waits for blur or Enter.
+ */
+function parseCompleteWhileTyping(raw: string): string | null {
+  const s = raw.trim();
+  if (/^\d{1,2}[/.-]\d{1,2}[/.-]\d{2}$/.test(s)) return null;
+  return parseTypedDate(s);
+}
+
 function rangeError(iso: string, min: string, max: string): string | null {
   if (min && iso < min) {
     return max
@@ -44,19 +57,20 @@ function rangeError(iso: string, min: string, max: string): string | null {
   return null;
 }
 
-function makeChangeEvent(target: HTMLInputElement, value: string): ChangeEvent<HTMLInputElement> {
-  const synth = {
-    target: { ...target, value, name: target.name, id: target.id } as HTMLInputElement,
-    currentTarget: { ...target, value, name: target.name, id: target.id } as HTMLInputElement,
-  };
-  return synth as ChangeEvent<HTMLInputElement>;
+function writeNativeInput(el: HTMLInputElement, nextValue: string): void {
+  if (el.value === nextValue) return;
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+  if (setter) setter.call(el, nextValue);
+  else el.value = nextValue;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function DateInput(
   {
     invalid = false,
-    className,
-    name,
+    className: _className,
+    id,
     value,
     defaultValue,
     min,
@@ -68,6 +82,8 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
     onBlur,
     onKeyDown,
     'aria-invalid': _callerAriaInvalid,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
     'aria-describedby': callerDescribedBy,
     type: _type,
     ...rest
@@ -77,29 +93,63 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
   const controlled = value !== undefined;
   const initialIso = toIsoString(controlled ? value : defaultValue);
   const [text, setText] = useState<string>(() => showDate(initialIso));
-  const [hiddenVal, setHiddenVal] = useState<string>(initialIso);
   const [error, setError] = useState<string | null>(null);
   const textRef = useRef<HTMLInputElement | null>(null);
-  const hiddenRef = useRef<HTMLInputElement | null>(null);
-  const pickerRef = useRef<HTMLInputElement | null>(null);
+  const nativeRef = useRef<HTMLInputElement | null>(null);
+  // Tracks the last ISO string this text box wrote to the native input so its own echo never rewrites `text`.
+  const lastWrittenRef = useRef<string | null>(null);
+  const writingRef = useRef(false);
   const errorId = useId();
   const minStr = toIsoString(min);
   const maxStr = toIsoString(max);
 
-  // Sync controlled value changes into display text and hidden input.
+  const setNativeRef = (el: HTMLInputElement | null) => {
+    nativeRef.current = el;
+    if (typeof forwardedRef === 'function') forwardedRef(el);
+    else if (forwardedRef) forwardedRef.current = el;
+  };
+
+  const pushToNative = (iso: string) => {
+    const native = nativeRef.current;
+    if (!native) return;
+    if (native.value === iso) return;
+    lastWrittenRef.current = iso;
+    writingRef.current = true;
+    try {
+      writeNativeInput(native, iso);
+    } finally {
+      writingRef.current = false;
+    }
+  };
+
+  // Sync controlled `value` changes from the parent when they did not originate from our own write.
   useEffect(() => {
     if (!controlled) return;
     const nextIso = toIsoString(value);
-    setHiddenVal(nextIso);
+    if (lastWrittenRef.current !== null && nextIso === lastWrittenRef.current) {
+      return;
+    }
+    lastWrittenRef.current = null;
     setText(showDate(nextIso));
     setError(null);
   }, [controlled, value]);
 
-  const setRefs = (el: HTMLInputElement | null) => {
-    textRef.current = el;
-    if (typeof forwardedRef === 'function') forwardedRef(el);
-    else if (forwardedRef) forwardedRef.current = el;
-  };
+  // Listen for `form.reset()` and follow the native input's restored value.
+  useEffect(() => {
+    const form = nativeRef.current?.form;
+    if (!form) return;
+    const onReset = () => {
+      queueMicrotask(() => {
+        const native = nativeRef.current;
+        if (!native) return;
+        lastWrittenRef.current = null;
+        setText(showDate(native.value));
+        setError(null);
+      });
+    };
+    form.addEventListener('reset', onReset);
+    return () => form.removeEventListener('reset', onReset);
+  });
 
   const evaluate = (raw: string, normalizeText: boolean): { ok: boolean; iso: string; msg: string | null } => {
     const trimmed = raw.trim();
@@ -121,10 +171,9 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
     return { ok: true, iso: parsed, msg: null };
   };
 
-  // Block form submit if text is invalid or out of range, and convert valid text before submit.
+  // Block form submit if text is invalid or out of range, and convert valid text (incl. 2-digit year) before submit.
   useEffect(() => {
-    const el = textRef.current;
-    const form = el?.form;
+    const form = nativeRef.current?.form;
     if (!form) return;
     const onSubmitCapture = (e: Event) => {
       if (disabled) return;
@@ -138,8 +187,7 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
         return;
       }
       setError(null);
-      setHiddenVal(r.iso);
-      if (hiddenRef.current) hiddenRef.current.value = r.iso;
+      pushToNative(r.iso);
     };
     form.addEventListener('submit', onSubmitCapture, true);
     return () => form.removeEventListener('submit', onSubmitCapture, true);
@@ -150,22 +198,15 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
     setText(next);
     const trimmed = next.trim();
     if (trimmed === '') {
-      setError(null);
-      setHiddenVal('');
-      if (hiddenRef.current) hiddenRef.current.value = '';
-      if (onChange) onChange(makeChangeEvent(e.target, ''));
+      pushToNative('');
       return;
     }
-    const parsed = parseTypedDate(trimmed);
+    const parsed = parseCompleteWhileTyping(trimmed);
     if (parsed !== null) {
-      const rangeMsg = rangeError(parsed, minStr, maxStr);
-      setError(rangeMsg);
-      setHiddenVal(parsed);
-      if (hiddenRef.current) hiddenRef.current.value = parsed;
-      if (!rangeMsg && onChange) onChange(makeChangeEvent(e.target, parsed));
+      pushToNative(parsed);
     } else {
-      // Do NOT clear or submit invalid text as empty.
-      setHiddenVal('');
+      // Unfinished or wrong text writes '' to the native input, keeps the text on screen, and shows no red error yet.
+      pushToNative('');
     }
   };
 
@@ -173,9 +214,9 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
     const r = evaluate(e.target.value, true);
     setError(r.msg);
     if (r.ok) {
-      setHiddenVal(r.iso);
-      if (hiddenRef.current) hiddenRef.current.value = r.iso;
-      if (onChange && r.iso !== hiddenVal) onChange(makeChangeEvent(e.target, r.iso));
+      pushToNative(r.iso);
+    } else {
+      pushToNative('');
     }
     onBlur?.(e);
   };
@@ -186,29 +227,29 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
       if (!r.ok) {
         e.preventDefault();
         setError(r.msg);
+        pushToNative('');
         return;
       }
       setError(null);
-      setHiddenVal(r.iso);
-      if (hiddenRef.current) hiddenRef.current.value = r.iso;
-      if (onChange && r.iso !== hiddenVal) onChange(makeChangeEvent(e.currentTarget, r.iso));
+      pushToNative(r.iso);
     }
     onKeyDown?.(e);
   };
 
-  const handlePickerChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const iso = e.target.value;
-    setText(showDate(iso));
-    const r = evaluate(iso, false);
-    setError(r.msg);
-    setHiddenVal(iso);
-    if (hiddenRef.current) hiddenRef.current.value = iso;
-    if (onChange) onChange(makeChangeEvent(textRef.current ?? e.target, iso));
+  const handleNativeChange = (e: ChangeEvent<HTMLInputElement>) => {
+    // Only follow external changes (calendar picker, applyTyped, etc.), never our own write.
+    if (!writingRef.current && e.target.value !== lastWrittenRef.current) {
+      lastWrittenRef.current = null;
+      setText(showDate(e.target.value));
+      setError(null);
+    }
+    onChange?.(e);
   };
 
   const openPicker = () => {
-    const p = pickerRef.current;
+    const p = nativeRef.current;
     if (!p || disabled) return;
+    lastWrittenRef.current = null;
     if (typeof p.showPicker === 'function') {
       try {
         p.showPicker();
@@ -228,32 +269,38 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
     <div className="space-y-2">
       <div className="flex w-full items-center rounded-[12px] border border-field-border bg-field focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 focus-within:ring-offset-surface has-[input:disabled]:bg-canvas has-[input[aria-invalid=true]]:border-2 has-[input[aria-invalid=true]]:border-danger">
         <input
-          ref={setRefs}
+          ref={textRef}
+          id={id}
           type="text"
           inputMode="numeric"
           data-erp-control="single"
           placeholder={placeholder ?? 'mm/dd/yyyy'}
           value={text}
           disabled={disabled}
+          aria-label={ariaLabel}
+          aria-labelledby={ariaLabelledBy}
           aria-invalid={isInvalid ? 'true' : undefined}
           aria-describedby={describedBy}
           className={DATE_TEXT_CLASSES}
           onChange={handleTextChange}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
-          {...rest}
         />
         <input
-          ref={pickerRef}
+          ref={setNativeRef}
           type="date"
           tabIndex={-1}
           aria-hidden="true"
-          value={/^\d{4}-\d{2}-\d{2}$/.test(hiddenVal) ? hiddenVal : ''}
+          value={value}
+          defaultValue={defaultValue}
           min={minStr || undefined}
           max={maxStr || undefined}
+          required={required}
           disabled={disabled}
-          onChange={handlePickerChange}
+          onChange={handleNativeChange}
+          onFocus={() => textRef.current?.focus()}
           className="sr-only min-h-11 text-sm"
+          {...rest}
         />
         <button
           type="button"
@@ -271,7 +318,6 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
             <line x1="3" y1="10" x2="21" y2="10" />
           </svg>
         </button>
-        {name ? <input ref={hiddenRef} type="hidden" name={name} value={hiddenVal} disabled={disabled} /> : null}
       </div>
       {error ? (
         <p id={errorId} role="alert" className="text-xs font-semibold text-danger">

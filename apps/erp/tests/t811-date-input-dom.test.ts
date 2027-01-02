@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Input } from '@/components/ui/Input';
+import { EditableRecord, formChangedNames, runEditableAction } from '@/components/forms/EditableRecord';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -29,13 +30,20 @@ const setInputValue = async (el: HTMLInputElement, value: string) => {
   });
 };
 
-describe('T-811 S1 - Input type="date" (DateInput)', () => {
+const blur = async (el: HTMLInputElement) => {
+  await act(async () => {
+    el.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
+    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  });
+};
+
+describe('T-811 S1 Round 2 - Input type="date" (DateInput)', () => {
   it('keeps Input.tsx without "use client"', () => {
     const src = readFileSync(join(__dirname, '..', 'src', 'components', 'ui', 'Input.tsx'), 'utf8');
     expect(src).not.toMatch(/^\s*['"]use client['"]/m);
   });
 
-  it('shows YYYY-MM-DD as mm/dd/yyyy and sends YYYY-MM-DD in the hidden form input', async () => {
+  it('uses a visually hidden native date input (no type="hidden") and puts label id on the text box', async () => {
     const submitted: FormData[] = [];
     await act(async () =>
       root.render(
@@ -47,26 +55,157 @@ describe('T-811 S1 - Input type="date" (DateInput)', () => {
               submitted.push(new FormData(e.currentTarget as HTMLFormElement));
             },
           },
-          createElement(Input, { type: 'date', name: 'dueDate', defaultValue: '2027-01-02' }),
+          createElement(Input, { id: 'due-id', type: 'date', name: 'dueDate', defaultValue: '2027-01-02' }),
           createElement('button', { type: 'submit' }, 'Save'),
         ),
       ),
     );
+    expect(host.querySelector('input[type="hidden"]')).toBeNull();
     const text = host.querySelector<HTMLInputElement>('input[type="text"]')!;
-    const hidden = host.querySelector<HTMLInputElement>('input[type="hidden"][name="dueDate"]')!;
-    expect(text).toBeTruthy();
-    expect(text.placeholder).toBe('mm/dd/yyyy');
+    const native = host.querySelector<HTMLInputElement>('input[type="date"]')!;
+    expect(text.id).toBe('due-id');
+    expect(text.getAttribute('name')).toBeNull();
+    expect(native.getAttribute('name')).toBe('dueDate');
+    expect(native.value).toBe('2027-01-02');
     expect(text.value).toBe('01/02/2027');
-    expect(hidden.value).toBe('2027-01-02');
-
     await act(async () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
-    expect(submitted).toHaveLength(1);
     expect(submitted[0]!.get('dueDate')).toBe('2027-01-02');
   });
 
-  it('converts typed 1/2/2027 to 01/02/2027 on blur and sends 2027-01-02', async () => {
-    const onChange = vi.fn();
-    const submitted: string[] = [];
+  it('in a real EditableRecord: change a date, form counts as changed and sends YYYY-MM-DD; after refusal typed date is back', async () => {
+    const sent: FormData[] = [];
+    const action = async (fd: FormData) => {
+      sent.push(fd);
+    };
+    await act(async () =>
+      root.render(
+        createElement(
+          EditableRecord,
+          {
+            action,
+            label: 'Lease',
+            hidden: { id: 'r1' },
+            typed: null,
+          },
+          createElement(Input, { type: 'date', name: 'startDate', defaultValue: '2027-01-02' }),
+        ),
+      ),
+    );
+    const editBtn = [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getAttribute('aria-label') === 'Edit Lease')!;
+    await act(async () => editBtn.click());
+    const form = host.querySelector('form')!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    expect(formChangedNames(form)).toEqual([]);
+
+    await setInputValue(text, '02/03/2027');
+    await blur(text);
+    const changed = formChangedNames(form);
+    expect(changed).toEqual(['startDate']);
+
+    await runEditableAction(action, new FormData(form), () => undefined, changed);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.get('startDate')).toBe('2027-02-03');
+    expect(sent[0]!.get('__changed')).toBe('startDate');
+
+    // Reopen after a refusal with typed view
+    await act(async () =>
+      root.render(
+        createElement(
+          EditableRecord,
+          {
+            action,
+            label: 'Lease',
+            hidden: { id: 'r1' },
+            typed: { kind: 'typed', fields: { startDate: '2027-04-05' }, hint: null },
+          },
+          createElement(Input, { type: 'date', name: 'startDate', defaultValue: '2027-01-02' }),
+        ),
+      ),
+    );
+    const reopenedText = host.querySelector<HTMLInputElement>('form input[type="text"]')!;
+    const reopenedNative = host.querySelector<HTMLInputElement>('form input[type="date"]')!;
+    expect(reopenedNative.value).toBe('2027-04-05');
+    expect(reopenedText.value).toBe('04/05/2027');
+  });
+
+  it('controlled box: typing 1/2/2027 one letter at a time never rewrites text and parent never sees 2020', async () => {
+    const seen: string[] = [];
+    function Controlled() {
+      const [val, setVal] = useState('');
+      return createElement(
+        'div',
+        null,
+        createElement(Input, {
+          type: 'date',
+          name: 'c',
+          value: val,
+          onChange: (e) => {
+            seen.push(e.target.value);
+            setVal(e.target.value);
+          },
+        }),
+        createElement('output', null, val),
+      );
+    }
+    await act(async () => root.render(createElement(Controlled)));
+    const text = host.querySelector<HTMLInputElement>('input[type="text"]')!;
+    let typed = '';
+    for (const ch of '1/2/2027') {
+      typed += ch;
+      await setInputValue(text, typed);
+      expect(text.value).toBe(typed);
+    }
+    expect(seen.some((v) => v.startsWith('2020'))).toBe(false);
+    expect(host.querySelector('output')!.textContent).toBe('2027-01-02');
+    await blur(text);
+    expect(text.value).toBe('01/02/2027');
+  });
+
+  it('controlled box: replacing a good date with 13/45/2027 sets parent to "" and keeps the text', async () => {
+    function Controlled() {
+      const [val, setVal] = useState('2027-01-02');
+      return createElement(
+        'div',
+        null,
+        createElement(Input, { type: 'date', name: 'c', value: val, onChange: (e) => setVal(e.target.value) }),
+        createElement('output', null, val),
+      );
+    }
+    await act(async () => root.render(createElement(Controlled)));
+    const text = host.querySelector<HTMLInputElement>('input[type="text"]')!;
+    expect(text.value).toBe('01/02/2027');
+    await setInputValue(text, '13/45/2027');
+    expect(host.querySelector('output')!.textContent).toBe('');
+    expect(text.value).toBe('13/45/2027');
+    // No red message before leaving the box
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    await blur(text);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('Use mm/dd/yyyy, for example 01/02/2027');
+  });
+
+  it('form.reset() brings back the first date in the text', async () => {
+    await act(async () =>
+      root.render(
+        createElement(
+          'form',
+          null,
+          createElement(Input, { type: 'date', name: 'd', defaultValue: '2027-01-02' }),
+        ),
+      ),
+    );
+    const form = host.querySelector('form')!;
+    const text = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    await setInputValue(text, '03/04/2027');
+    expect(text.value).toBe('03/04/2027');
+    await act(async () => {
+      form.reset();
+      await Promise.resolve();
+    });
+    expect(text.value).toBe('01/02/2027');
+  });
+
+  it('a <form> with two boxes of the same name sends both dates', async () => {
+    const submitted: FormData[] = [];
     await act(async () =>
       root.render(
         createElement(
@@ -74,74 +213,40 @@ describe('T-811 S1 - Input type="date" (DateInput)', () => {
           {
             onSubmit: (e: Event) => {
               e.preventDefault();
-              submitted.push(String(new FormData(e.currentTarget as HTMLFormElement).get('d')));
+              submitted.push(new FormData(e.currentTarget as HTMLFormElement));
             },
           },
-          createElement(Input, { type: 'date', name: 'd', onChange: (e) => onChange(e.target.value) }),
+          createElement(Input, { type: 'date', name: 'day', defaultValue: '2027-01-02' }),
+          createElement(Input, { type: 'date', name: 'day', defaultValue: '2027-03-04' }),
           createElement('button', { type: 'submit' }, 'Save'),
         ),
       ),
     );
-    const text = host.querySelector<HTMLInputElement>('input[type="text"]')!;
-    await setInputValue(text, '1/2/2027');
-    await act(async () => {
-      text.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
-      text.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    });
-    expect(text.value).toBe('01/02/2027');
-    expect(onChange).toHaveBeenCalledWith('2027-01-02');
     await act(async () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
-    expect(submitted).toEqual(['2027-01-02']);
+    expect(submitted).toHaveLength(1);
+    expect(submitted[0]!.getAll('day')).toEqual(['2027-01-02', '2027-03-04']);
   });
 
-  it('blocks submit on wrong text, marks invalid, shows exact error, and keeps the text', async () => {
-    const submitted = vi.fn((e: Event) => e.preventDefault());
-    await act(async () =>
-      root.render(
-        createElement(
-          'form',
-          { onSubmit: submitted },
-          createElement(Input, { type: 'date', name: 'd' }),
-          createElement('button', { type: 'submit' }, 'Save'),
-        ),
-      ),
-    );
+  it('picking in the calendar updates the text', async () => {
+    function Controlled() {
+      const [val, setVal] = useState('2027-03-04');
+      return createElement(
+        'div',
+        null,
+        createElement(Input, { type: 'date', name: 'c', value: val, onChange: (e) => setVal(e.target.value) }),
+        createElement('output', null, val),
+      );
+    }
+    await act(async () => root.render(createElement(Controlled)));
     const text = host.querySelector<HTMLInputElement>('input[type="text"]')!;
-    await setInputValue(text, '13/1/2027');
-    await act(async () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
-    expect(submitted).not.toHaveBeenCalled();
-    expect(text.value).toBe('13/1/2027');
-    expect(text.getAttribute('aria-invalid')).toBe('true');
-    expect(host.textContent).toContain('Use mm/dd/yyyy, for example 01/02/2027');
+    const native = host.querySelector<HTMLInputElement>('input[type="date"]')!;
+    expect(text.value).toBe('03/04/2027');
+    await setInputValue(native, '2027-05-06');
+    expect(text.value).toBe('05/06/2027');
+    expect(host.querySelector('output')!.textContent).toBe('2027-05-06');
   });
 
-  it('converts on Enter before submit and sends YYYY-MM-DD', async () => {
-    const submitted: string[] = [];
-    await act(async () =>
-      root.render(
-        createElement(
-          'form',
-          {
-            onSubmit: (e: Event) => {
-              e.preventDefault();
-              submitted.push(String(new FormData(e.currentTarget as HTMLFormElement).get('d')));
-            },
-          },
-          createElement(Input, { type: 'date', name: 'd' }),
-          createElement('button', { type: 'submit' }, 'Save'),
-        ),
-      ),
-    );
-    const text = host.querySelector<HTMLInputElement>('input[type="text"]')!;
-    await setInputValue(text, '1/2/27');
-    await act(async () => {
-      text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    });
-    expect(text.value).toBe('01/02/2027');
-    expect(host.querySelector<HTMLInputElement>('input[type="hidden"][name="d"]')!.value).toBe('2027-01-02');
-  });
-
-  it('enforces min and max bounds and keeps optional empty valid', async () => {
+  it('blocks submit on wrong text, converts 2-digit year on Enter, and enforces min/max', async () => {
     const submitted: string[] = [];
     await act(async () =>
       root.render(
@@ -159,38 +264,30 @@ describe('T-811 S1 - Input type="date" (DateInput)', () => {
       ),
     );
     const text = host.querySelector<HTMLInputElement>('input[type="text"]')!;
-    // Empty optional box is allowed
+    const native = host.querySelector<HTMLInputElement>('input[type="date"]')!;
+
+    // Wrong text blocks submit
+    await setInputValue(text, '13/1/2027');
     await act(async () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
-    expect(submitted).toEqual(['']);
+    expect(submitted).toEqual([]);
+    expect(text.value).toBe('13/1/2027');
+    expect(text.getAttribute('aria-invalid')).toBe('true');
+    expect(host.textContent).toContain('Use mm/dd/yyyy, for example 01/02/2027');
 
     // Out of range blocks submit
     await setInputValue(text, '01/05/2027');
     await act(async () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
-    expect(submitted).toHaveLength(1);
+    expect(submitted).toEqual([]);
     expect(text.getAttribute('aria-invalid')).toBe('true');
 
-    // In range submits
-    await setInputValue(text, '01/15/2027');
+    // 2-digit year converts on Enter
+    await setInputValue(text, '1/15/27');
+    await act(async () => {
+      text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    expect(text.value).toBe('01/15/2027');
+    expect(native.value).toBe('2027-01-15');
     await act(async () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
-    expect(submitted).toEqual(['', '2027-01-15']);
-  });
-
-  it('syncs controlled value and native calendar picker changes', async () => {
-    function Controlled() {
-      const [val, setVal] = useState('2027-03-04');
-      return createElement(
-        'div',
-        null,
-        createElement(Input, { type: 'date', name: 'c', value: val, onChange: (e) => setVal(e.target.value) }),
-        createElement('output', null, val),
-      );
-    }
-    await act(async () => root.render(createElement(Controlled)));
-    const text = host.querySelector<HTMLInputElement>('input[type="text"]')!;
-    const picker = host.querySelector<HTMLInputElement>('input[type="date"]')!;
-    expect(text.value).toBe('03/04/2027');
-    await setInputValue(picker, '2027-05-06');
-    expect(text.value).toBe('05/06/2027');
-    expect(host.querySelector('output')!.textContent).toBe('2027-05-06');
+    expect(submitted).toEqual(['2027-01-15']);
   });
 });

@@ -6,7 +6,8 @@
  */
 import { createElement, type ReactNode } from 'react';
 import { pgErrorOf } from '@shareat/db/pg-error';
-import { viewFranchiseSales, viewFranchiseStock } from '@shareat/domain';
+import { assertFieldRules, viewFranchiseSales, viewFranchiseStock } from '@shareat/domain';
+import { FRANCHISE_SALES_LOOK_RULES } from '@shareat/domain/field-rules';
 import { errorMessage } from '@/lib/constraint-messages';
 import { requireActor } from '../../lib/session';
 import { withActorPrincipal } from '../expenses/lib';
@@ -47,12 +48,12 @@ const refused = (w: string): ReactNode => createElement(LookRefused, { words: w 
 export async function viewFranchiseSalesAction(_prev: ReactNode | null, fd: FormData): Promise<ReactNode> {
   const actor = await requireActor('/franchise/sales');
   const franchiseeOrgId = str(fd, 'franchiseeOrgId');
-  const from = str(fd, 'from');
-  const to = str(fd, 'to');
   const reason = str(fd, 'reason');
   if (!UUID.test(franchiseeOrgId)) return refused('Pick the franchise to look at.');
-  if (!DATE.test(from) || !DATE.test(to)) return refused('Use mm/dd/yyyy, for example 01/02/2027.');
   try {
+    const checked = assertFieldRules(FRANCHISE_SALES_LOOK_RULES, fd);
+    const from = checked.from!;
+    const to = checked.to!;
     const lines = await withActorPrincipal(actor.orgId, actor.personId, (tx) =>
       viewFranchiseSales(tx, actor, { franchiseeOrgId, from, to, reason: reason === '' ? null : reason }),
     );
