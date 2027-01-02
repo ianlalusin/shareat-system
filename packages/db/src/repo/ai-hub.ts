@@ -126,6 +126,14 @@ export async function recordTest(tx: Tx, t: TestOutcome): Promise<void> {
     .onConflictDoUpdate({ target: [aiModels.orgId, aiModels.provider, aiModels.model], set: { ...base, ...onPass } });
 }
 
+/** `recordTest` for a model that is already stored: a row removed meanwhile (with its key, say) stays removed. */
+export async function recordTestIfStored(tx: Tx, t: TestOutcome): Promise<void> {
+  await tx
+    .update(aiModels)
+    .set({ lastTestOk: t.ok, lastTestAt: sql`now()`, lastTestLatencyMs: t.latencyMs, lastTestNote: t.note, updatedAt: sql`now()`, ...(t.ok ? { toolCalling: t.toolCalling, passedAt: sql`now()` } : {}) })
+    .where(and(eq(aiModels.orgId, t.orgId), eq(aiModels.provider, t.provider), eq(aiModels.model, t.model)));
+}
+
 export async function nextPriority(tx: Tx, orgId: string): Promise<number> {
   const [row] = await tx
     .select({ top: sql<number | null>`max(${aiModels.priority})` })

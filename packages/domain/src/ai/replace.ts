@@ -7,7 +7,7 @@ import { catalogueModel, type AiProvider } from '@shareat/ai';
 import { assertUnderCap, openKey } from './engine';
 import { priceOf } from './price';
 import { settingsOrDefaults, type HubDeps, type TxRunner } from './shared';
-import { recordTestRun, runTestCall } from './test-run';
+import { logTestRun, runTestCall } from './test-run';
 
 const GOOGLE_ALWAYS_NEWEST = 'gemini-flash-latest';
 
@@ -61,7 +61,9 @@ export async function replaceRetiredModel(run: TxRunner, orgId: string, provider
 
   if (plan.key && plan.price) {
     const outcome = await runTestCall(provider, plan.pick.model, plan.key, plan.price, plan.settings.pesosPerUsdHundredths, deps);
-    await run((tx) => recordTestRun(tx, orgId, null, provider, plan.pick.model, outcome));
+    // two transactions: the call was paid for, so its row stays whatever happened to the key or the model meanwhile
+    await run((tx) => logTestRun(tx, orgId, null, provider, plan.pick.model, outcome));
+    await run((tx) => aiHubRepo.recordTestIfStored(tx, { orgId, provider, model: plan.pick.model, ok: outcome.ok, toolCalling: outcome.toolCalling, latencyMs: outcome.latencyMs, note: outcome.note }));
     if (!outcome.ok || !outcome.toolCalling) return null;
   }
 

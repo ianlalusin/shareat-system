@@ -54,8 +54,13 @@ export async function runTestCall(provider: AiProvider, model: string, key: stri
   };
 }
 
+/** The `ai_calls` row of a paid attempt. */
+export async function logTestRun(tx: Tx, orgId: string, personId: string | null, provider: AiProvider, model: string, run: TestRun): Promise<void> {
+  await aiHubRepo.insertCall(tx, { orgId, storeId: null, personId, feature: 'hub.test', provider, model, latencyMs: run.latencyMs, ok: run.ok, groupRef: randomUUID(), ...run.call });
+}
+
 /** Logs the attempt and records the outcome on the model. */
 export async function recordTestRun(tx: Tx, orgId: string, personId: string | null, provider: AiProvider, model: string, run: TestRun): Promise<void> {
-  await aiHubRepo.insertCall(tx, { orgId, storeId: null, personId, feature: 'hub.test', provider, model, latencyMs: run.latencyMs, ok: run.ok, groupRef: randomUUID(), ...run.call });
+  await logTestRun(tx, orgId, personId, provider, model, run);
   await aiHubRepo.recordTest(tx, { orgId, provider, model, ok: run.ok, toolCalling: run.toolCalling, latencyMs: run.latencyMs, note: run.note });
 }
