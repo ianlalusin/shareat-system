@@ -103,6 +103,7 @@ export async function issueDinerJoinCode(tx: Tx, actor: Actor, input: DinerCodeI
   await dinerJoinRepo.endDeadCodes(tx, actor.orgId);
   const live = await dinerJoinRepo.getLiveCodeOfSession(tx, actor.orgId, g.sessionId);
   if (live) return viewOf(g, live, link);
+  await endCodeAndSignOut(tx, actor.orgId, g.sessionId, null); // DEF-1125: phones of a code that ran out are dead already; left live, the one-live-row-per-device index refuses them the new code
   const version = (await dinerJoinRepo.maxVersionOfSession(tx, actor.orgId, g.sessionId)) + 1;
   const row = await insertFresh(tx, actor, g, version, input.pairingId);
   const at = new Date();

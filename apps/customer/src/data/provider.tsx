@@ -9,7 +9,7 @@ import { customerSource } from './customer-source';
 import { createFixtureCustomerData } from './fixture-data';
 import { createHttpCustomerData } from './http-customer-data';
 import { DEMO_STORES, DEMO_TABLES } from './fixtures';
-import type { OrderEvent, TableSession } from './types';
+import type { FinishedVisit, OrderEvent, TableSession } from './types';
 
 /**
  * Holds the one CustomerData, this browser's deviceId, the joined table session and the cart. Screens reach data only
@@ -19,7 +19,9 @@ import type { OrderEvent, TableSession } from './types';
  */
 
 const SESSION_KEY = 'shareat.customer.session';
+const FINISHED_KEY = 'shareat.customer.finished';
 const DEVICE_KEY = 'shareat.customer.device';
+const FINISHED_TTL_MS = 24 * 60 * 60 * 1000;
 
 export interface DemoControls {
   advanceOrder(orderId: string): Promise<void>;
@@ -40,6 +42,10 @@ interface Ctx {
   ready: boolean;
   session: TableSession | null;
   setSession(session: TableSession | null): void;
+  /** T-813: set when a table returns 410, kept up to 24h so Thank you + Rate us show. */
+  finished: FinishedVisit | null;
+  markFinishedRated(): void;
+  clearFinished(): void;
   cart: Cart;
   addToCart(itemId: string, pick?: Pick): void;
   setCartQty(itemId: string, qty: number, pick?: Pick): void;
@@ -93,6 +99,27 @@ function parseSession(raw: string | null): TableSession | null {
   return null;
 }
 
+function parseFinished(raw: string | null): FinishedVisit | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<FinishedVisit> | null;
+    if (
+      v &&
+      typeof v.sessionId === 'string' &&
+      typeof v.participantId === 'string' &&
+      typeof v.storeName === 'string' &&
+      typeof v.tableLabel === 'string' &&
+      typeof v.closedAt === 'number' &&
+      Number.isFinite(v.closedAt)
+    ) {
+      return v as FinishedVisit;
+    }
+  } catch {
+    /* fall through */
+  }
+  return null;
+}
+
 const STATUS_TEXT: Record<OrderEvent['status'], string> = {
   waiting: 'Your order was sent. Staff will confirm it shortly.',
   confirmed: 'Your order was confirmed.',
@@ -117,19 +144,53 @@ export function CustomerProvider({ children, data: injected }: { children: React
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [session, setSessionState] = useState<TableSession | null>(null);
+  const [finished, setFinishedState] = useState<FinishedVisit | null>(null);
   const [cart, setCart] = useState<Cart>(cartOps.emptyCart);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [refillWaitUntil, setRefillWaitUntil] = useState<number | null>(null);
   const noticeSeq = useRef(0);
+  const sessionRef = useRef<TableSession | null>(null);
+  sessionRef.current = session;
+
+  const setFinished = useCallback((next: FinishedVisit | null) => {
+    setFinishedState(next);
+    writeStorage('session', FINISHED_KEY, next ? JSON.stringify(next) : null);
+  }, []);
+
+  const clearFinished = useCallback(() => setFinished(null), [setFinished]);
+
+  const markFinishedRated = useCallback(() => {
+    setFinishedState((prev) => {
+      if (!prev) return null;
+      const next = { ...prev, rated: true };
+      writeStorage('session', FINISHED_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const endVisit = useCallback((s: TableSession) => {
+    const visit: FinishedVisit = {
+      sessionId: s.sessionId,
+      participantId: s.participantId,
+      storeName: s.store.name,
+      tableLabel: s.tableLabel,
+      closedAt: Date.now(),
+    };
+    setSessionState(null);
+    writeStorage('session', SESSION_KEY, null);
+    setCart(cartOps.emptyCart());
+    setFinished(visit);
+  }, [setFinished]);
 
   const setSession = useCallback((next: TableSession | null) => {
     setSessionState(next);
     writeStorage('session', SESSION_KEY, next ? JSON.stringify(next) : null);
-    if (!next) setCart(cartOps.emptyCart());
-  }, []);
+    if (next) setFinished(null);
+    else setCart(cartOps.emptyCart());
+  }, [setFinished]);
 
-  // Read browser storage after the first render. A stored session that the data source no longer knows
-  // (the fixture forgets everything on reload) is dropped here.
+  // Read browser storage after the first render. Drop a finished visit older than 24h.
+  // DEF-1124 / T-813: only HTTP 410 (ended: true) ends a stored session; a weak signal keeps it.
   useEffect(() => {
     let id = readStorage('local', DEVICE_KEY);
     if (!id) {
@@ -137,22 +198,34 @@ export function CustomerProvider({ children, data: injected }: { children: React
       writeStorage('local', DEVICE_KEY, id);
     }
     setDeviceId(id);
+
+    const storedFinished = parseFinished(readStorage('session', FINISHED_KEY));
+    if (storedFinished) {
+      if (Date.now() - storedFinished.closedAt > FINISHED_TTL_MS) {
+        writeStorage('session', FINISHED_KEY, null);
+      } else {
+        setFinishedState(storedFinished);
+      }
+    }
+
     const stored = parseSession(readStorage('session', SESSION_KEY));
     if (!stored) {
       setReady(true);
       return;
     }
+    setSessionState(stored);
     let cancelled = false;
     void source.getMenu(stored.sessionId).then((r) => {
       if (cancelled) return;
-      if (r.ok) setSessionState(stored);
-      else writeStorage('session', SESSION_KEY, null);
+      if (!r.ok && r.ended) {
+        endVisit(stored);
+      }
       setReady(true);
     });
     return () => {
       cancelled = true;
     };
-  }, [source]);
+  }, [source, endVisit]);
 
   // The newest status change pushed for this table shows in the notice strip. An event with no order is only the 5-second "read again" tick, not news.
   const sessionId = session?.sessionId ?? null;
@@ -165,13 +238,26 @@ export function CustomerProvider({ children, data: injected }: { children: React
     });
   }, [source, sessionId]);
 
-  // If a session-scoped call says "no", check whether the session itself is gone and, if so, forget it.
+  // If a session-scoped call fails with 410 (ended: true), finish the visit. Weak signals keep the session and cart (DEF-1124 / T-813).
   const data = useMemo<CustomerData>(() => {
-    const guard = async <T extends { ok: boolean }>(id: string, run: () => Promise<T>): Promise<T> => {
+    const guard = async <T extends { ok: boolean; ended?: true }>(id: string, run: () => Promise<T>): Promise<T> => {
       const result = await run();
       if (!result.ok) {
+        if (result.ended) {
+          const cur = sessionRef.current;
+          if (cur && cur.sessionId === id) endVisit(cur);
+          else {
+            writeStorage('session', SESSION_KEY, null);
+            setSessionState(null);
+            setCart(cartOps.emptyCart());
+          }
+          return result;
+        }
         const probe = await source.getMenu(id);
-        if (!probe.ok) setSession(null);
+        if (!probe.ok && probe.ended) {
+          const cur = sessionRef.current;
+          if (cur && cur.sessionId === id) endVisit(cur);
+        }
       }
       return result;
     };
@@ -202,7 +288,7 @@ export function CustomerProvider({ children, data: injected }: { children: React
       signIn: (phone, password) => source.signIn(phone, password),
       subscribe: (id, listener) => source.subscribe(id, listener),
     };
-  }, [source, setSession]);
+  }, [source, endVisit]);
 
   const demo = useMemo<DemoControls | null>(() => {
     const f = fixtureRef.current;
@@ -226,6 +312,9 @@ export function CustomerProvider({ children, data: injected }: { children: React
       ready,
       session,
       setSession,
+      finished,
+      markFinishedRated,
+      clearFinished,
       cart,
       addToCart: (itemId, pick) => setCart((c) => cartOps.addItem(c, itemId, pick)),
       setCartQty: (itemId, qty, pick) => setCart((c) => cartOps.setQty(c, itemId, qty, pick)),
@@ -235,7 +324,7 @@ export function CustomerProvider({ children, data: injected }: { children: React
       dismissNotice: () => setNotice(null),
       refillWaitUntil,
     }),
-    [data, demo, deviceId, ready, session, setSession, cart, notice, refillWaitUntil],
+    [data, demo, deviceId, ready, session, setSession, finished, markFinishedRated, clearFinished, cart, notice, refillWaitUntil],
   );
 
   return <CustomerContext.Provider value={value}>{children}</CustomerContext.Provider>;
@@ -257,8 +346,8 @@ export function useDemoControls(): DemoControls | null {
 }
 
 export function useSession() {
-  const { session, setSession, deviceId, ready } = useCtx();
-  return { session, setSession, deviceId, ready };
+  const { session, setSession, finished, markFinishedRated, clearFinished, deviceId, ready } = useCtx();
+  return { session, setSession, finished, markFinishedRated, clearFinished, deviceId, ready };
 }
 
 export function useCart() {

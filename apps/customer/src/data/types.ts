@@ -156,7 +156,18 @@ export interface PromoBanner {
 
 /** `reason` is plain text meant for the diner to read. */
 /** `retryAfterMs`: set only on a refill-cooldown refusal, the server's exact wait in milliseconds (T-738 S4). */
-export type Result<T> = { ok: true; value: T } | { ok: false; reason: string; retryAfterMs?: number };
+/** `ended`: set only on HTTP 410 (this table has ended, T-813 / DEF-1124). */
+export type Result<T> = { ok: true; value: T } | { ok: false; reason: string; retryAfterMs?: number; ended?: true };
+
+/** T-813: kept after a 410 so the phone shows Thank you + Rate us instead of "Join a table first". Never holds amounts or orders. */
+export interface FinishedVisit {
+  sessionId: string;
+  participantId: string;
+  storeName: string;
+  tableLabel: string;
+  closedAt: number;
+  rated?: boolean;
+}
 
 export interface FeedbackOutcome {
   managerAlerted: boolean;
