@@ -78,7 +78,7 @@ describe('T-722 the live menu on the phone', () => {
   it('a refusal returns the server sentence and no menu; an unreachable server says so, never a fixture [kills: made-up prices]', async () => {
     const ended = 'This table code has ended. Ask your server for a new slip.';
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, error: ended }), { status: 410 })));
-    expect(await createHttpCustomerData('').getMenu('s')).toEqual({ ok: false, reason: ended });
+    expect(await createHttpCustomerData('').getMenu('s')).toEqual({ ok: false, reason: ended, ended: true });
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
     expect(await createHttpCustomerData('').getMenu('s')).toEqual({ ok: false, reason: 'Could not reach the server. Check your connection and try again.' });
   });
