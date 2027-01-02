@@ -278,7 +278,7 @@ const TOOLS: readonly Tool[] = [
   },
   {
     cap: MANAGE_BUDGETS,
-    def: def('budgetVsActual', 'For each expense category, the budget cap against what was spent, for a month. Use it for "are we over budget".', {
+    def: def('budgetVsActual', 'For each expense category, the budget cap against what was spent, for a month, and whether the cap blocks an expense that goes over it. Use it for "are we over budget".', {
       period: { type: 'string', enum: ['this_month', 'last_month'], description: 'Default this_month.' },
       store: STORE_PARAM,
     }),

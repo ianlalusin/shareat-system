@@ -287,6 +287,15 @@ export async function blockingCapIdFor(
   return row?.blockOver ? row.id : null;
 }
 
+/** Categories that have ever had a blocking cap at this store: the only ones a month can be blocked for. */
+export async function categoriesWithBlockingCap(tx: Tx, orgId: string, storeId: string): Promise<string[]> {
+  const rows = await tx
+    .selectDistinct({ categoryId: expenseBudgets.categoryId })
+    .from(expenseBudgets)
+    .where(and(eq(expenseBudgets.orgId, orgId), eq(expenseBudgets.storeId, storeId), eq(expenseBudgets.blockOver, true)));
+  return rows.map((r) => r.categoryId);
+}
+
 /** Lock cap rows, in id order. */
 export async function lockBudgetRows(tx: Tx, orgId: string, ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return;

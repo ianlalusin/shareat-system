@@ -28,11 +28,13 @@ import { BUDGET_CAP_EDIT } from './typed-forms';
 import { accountLabel } from '@/lib/account-label';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { BUDGET_CAP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Banner, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, Input, NumTd, Select, SwitchField, Table, Td, Th, EmptyNote } from '@/components/ui';
+import { Banner, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, Input, NumTd, Select, SignalTip, SwitchField, Table, Td, Th, EmptyNote } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Budgets — Shareat System' };
 export const dynamic = 'force-dynamic';
+
+const BLOCK_NOTE = 'Refuses an expense that goes over this cap. Off: it only warns. Works for one month or Monthly.';
 
 const GROUP_LABEL: Record<string, string> = {
   COGS: 'Cost of goods',
@@ -61,8 +63,7 @@ function inGroups<T>(rows: readonly T[], groupOf: (r: T) => string): [string, T[
  * beside it, and needs neither: the first drifts (it is AR's `outstandingAmount` shape, measured
  * wrong on 13.3% of live rows) and the second is arithmetic on the first.
  *
- * ⛔ **And a cap never refuses an expense** — see `/expenses/new`'s hint. Nag whoever can act,
- * never block whoever cannot (T-175).
+ * A cap only warns (T-175) unless it is set to "Block when over" (T-808).
  */
 interface SearchParams {
   store?: string;
@@ -100,12 +101,12 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
     <Page density="table">
       <div>
         <PageTitle note={<>
-          What a store may spend per category, per period. <strong>A cap only warns; it never
-          blocks.</strong> The warning shows on{' '}
+          What a store may spend per category, per period. A cap set to <strong>block</strong> refuses
+          an expense that goes over it; the others only warn, on{' '}
           <Link href="/expenses/new" className="inline-flex min-h-6 items-center underline underline-offset-2">
             new expense
-          </Link>{' '}
-          while someone is deciding.
+          </Link>
+          .
         </>}>
           Budgets
         </PageTitle>
@@ -185,6 +186,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
                           <span className="ml-2 text-xs font-normal text-muted">
                             {b.accountCode ? accountLabel(b.accountCode) : 'no account set'}
                           </span>
+                          <span className="ml-2 text-xs font-semibold">{b.blockOver ? 'Blocks' : 'Warns only'}</span>
                         </Td>
                         <NumTd>{peso(b.consumed)}</NumTd>
                         <NumTd>{peso(b.amount)}</NumTd>
@@ -205,8 +207,8 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
                         <Td colSpan={5} className="space-y-2 !border-t-0 !pt-0">
                       {b.overBudget && (
                         <p className="text-xs text-danger">
-                          Over by {peso((Number(b.consumed) - Number(b.amount)).toFixed(2))}. Nothing was
-                          refused; expenses still post.
+                          Over by {peso((Number(b.consumed) - Number(b.amount)).toFixed(2))}.
+                          {!b.blockOver && ' Nothing was refused; expenses still post.'}
                         </p>
                       )}
                       {b.autoReissue && b.reissueInterval && (
@@ -230,6 +232,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
                             defaultAmount={b.amount}
                             defaultAutoReissue={b.autoReissue}
                             defaultInterval={b.reissueInterval}
+                            defaultBlockOver={b.blockOver}
                             typed={typedFor(sp, BUDGET_CAP_EDIT, b.categoryId, actor.personId)}
                           />
                           <form action={removeBudgetAction}>
@@ -317,6 +320,7 @@ function CapForm({
   defaultAmount,
   defaultAutoReissue,
   defaultInterval,
+  defaultBlockOver,
   typed,
 }: {
   storeId: string;
@@ -325,6 +329,7 @@ function CapForm({
   defaultAmount?: string;
   defaultAutoReissue?: boolean;
   defaultInterval?: string | null;
+  defaultBlockOver?: boolean;
   /** T-389: the typing of a refused save of THIS cap, or the too-long notice. */
   typed?: TypedView | null;
 }) {
@@ -345,6 +350,10 @@ function CapForm({
           />
         </Field>
         <SwitchField name="autoReissue" defaultOn={defaultAutoReissue ?? false} label="Renew automatically" />
+        <div className="erp-form-field erp-fs-S min-w-0">
+          <SwitchField name="blockOver" defaultOn={defaultBlockOver ?? false} label="Block when over" />
+          <SignalTip kind="note" label="Block when over">{BLOCK_NOTE}</SignalTip>
+        </div>
         <Field label="How often">
           <Select name="reissueInterval" defaultValue={defaultInterval ?? 'monthly'} className="w-full">
             {REISSUE_INTERVALS.map((i) => (
@@ -373,6 +382,10 @@ function CapForm({
           />
         </Field>
         <SwitchField name="autoReissue" label="Renew automatically" />
+        <div className="erp-form-field erp-fs-S min-w-0">
+          <SwitchField name="blockOver" defaultOn label="Block when over" />
+          <SignalTip kind="note" label="Block when over">{BLOCK_NOTE}</SignalTip>
+        </div>
         <Field label="How often">
           <Select name="reissueInterval" defaultValue="monthly" className="w-full">
             {REISSUE_INTERVALS.map((i) => (

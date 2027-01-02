@@ -18,7 +18,7 @@ To record an expense, open Expenses, then New expense (/expenses/new). The expen
 
 Other expense needs the supplier's bill first; if it is not there yet, press "Log one first". Pick it in "Supplier invoice" (it sets the date and the supplier), then choose "Which part of this bill?", check Particulars, and add a payment line for each place the money came from. A bill with no items listed says "This bill isn't itemised yet." and cannot be saved until you list them. "Save draft" saves it; it posts when the bill is verified, or when somebody who may approve expenses approves it.
 
-An expense paid by a staff member out of their own pocket is a reimbursement (/expenses/reimbursements). Bills that repeat every month are set up under Recurring expenses (/expenses/recurring) and drafted for you. A budget cap on a category only warns; it never blocks an expense.
+An expense paid by a staff member out of their own pocket is a reimbursement (/expenses/reimbursements). Bills that repeat every month are set up under Recurring expenses (/expenses/recurring) and drafted for you. A budget cap on a category warns when an expense goes over it; a cap set to "Block when over" refuses the expense instead, and a manager can raise the limit in Budgets.
 
 ## Cash requests
 
@@ -37,7 +37,7 @@ Suppliers are under Accounts payable (/ap/suppliers). A cashier may add a suppli
 - Sales Rollup (/reports/sales-rollup): sales by day, month or store, and by channel (walk-in, Grab, Foodpanda).
 - Spending by Item (/reports/expense-items): where the expense money went, by group, category and item. This is the report to ask about cost drivers.
 - Balance Sheet, Cash Flow, Trial Balance, AP Aging and AR Aging are under Reports too.
-- Budgets (/budgets): the cap per category per period against what was actually spent.
+- Budgets (/budgets): the cap per category per period against what was actually spent. Each cap either blocks an expense that goes over it or only warns.
 
 A figure always belongs to a period and a store. When Ask ERP gives a figure it names both.
 

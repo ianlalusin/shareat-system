@@ -110,6 +110,7 @@ interface BudgetLike {
   consumed: string;
   remaining: string;
   overBudget: boolean;
+  blockOver: boolean;
 }
 
 export function shapeBudgets(lines: readonly BudgetLike[]): Record<string, unknown> {
@@ -121,7 +122,7 @@ export function shapeBudgets(lines: readonly BudgetLike[]): Record<string, unkno
     totalCap: peso(capped),
     totalSpent: peso(spent),
     overBudgetCount: lines.filter((l) => l.overBudget).length,
-    categories: cut.rows.map((l) => ({ group: l.categoryGroup, category: l.categoryLabel, cap: peso(l.amount), spent: peso(l.consumed), remaining: peso(l.remaining), overBudget: l.overBudget })),
+    categories: cut.rows.map((l) => ({ group: l.categoryGroup, category: l.categoryLabel, cap: peso(l.amount), spent: peso(l.consumed), remaining: peso(l.remaining), overBudget: l.overBudget, blocks: l.blockOver })),
     categoriesNotShown: cut.more,
   };
 }

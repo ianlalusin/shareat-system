@@ -53,6 +53,43 @@ export async function budgetFactsFor(
   return { categoryName: category?.category ?? 'This category', periodKey, cap: found.cap, posted: found.posted, drafts: found.drafts };
 }
 
+export interface BudgetHintCap {
+  categoryId: string;
+  label: string;
+  amount: string;
+  /** Posted, plus what waits for approval on a blocking cap. */
+  consumed: string;
+  remaining: string;
+  waiting: string;
+  blocks: boolean;
+}
+
+/** One store's caps for a month, as the new-expense hint shows them. A blocking cap counts the waiting drafts, as its refusal does. Reads only. */
+export async function budgetHintCaps(tx: Tx, orgId: string, storeId: string, periodKey: string): Promise<BudgetHintCap[]> {
+  const caps = new Map<string, BudgetHintCap>(
+    (await budgetsRepo.listForStorePeriod(tx, orgId, storeId, periodKey)).map((c) => [
+      c.categoryId,
+      { categoryId: c.categoryId, label: c.categoryLabel, amount: c.amount, consumed: c.consumed, remaining: c.remaining, waiting: ZERO, blocks: false },
+    ]),
+  );
+  const businessDate = `${periodKey.slice(0, 4)}-${periodKey.slice(4, 6)}-01`;
+  for (const categoryId of await budgetsRepo.categoriesWithBlockingCap(tx, orgId, storeId)) {
+    const facts = await budgetFactsFor(tx, orgId, { storeId, categoryId, businessDate }, { lock: false });
+    if (!facts) continue;
+    const consumed = add(facts.posted, facts.drafts);
+    caps.set(categoryId, {
+      categoryId,
+      label: facts.categoryName,
+      amount: facts.cap,
+      consumed,
+      remaining: subtract(facts.cap, consumed),
+      waiting: facts.drafts,
+      blocks: true,
+    });
+  }
+  return [...caps.values()];
+}
+
 /** Refuse, with the sentence, an expense that goes over a blocking cap. */
 export async function assertWithinBudget(
   tx: Tx,

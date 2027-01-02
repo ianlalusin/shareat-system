@@ -141,11 +141,12 @@ describe('T-641 income statement, comparison, sales', () => {
 });
 
 describe('T-641 budgets', () => {
-  const line = (cat: string, cap: string, spent: string, remaining: string, over: boolean) => ({ categoryGroup: 'OPEX', categoryLabel: cat, amount: cap, consumed: spent, remaining, overBudget: over });
+  const line = (cat: string, cap: string, spent: string, remaining: string, over: boolean) => ({ categoryGroup: 'OPEX', categoryLabel: cat, amount: cap, consumed: spent, remaining, overBudget: over, blockOver: over });
   it('over-budget categories come first, with exact totals and a negative remainder kept [kills: a floored remainder; unsorted rows]', () => {
     const out = shapeBudgets([line('Rent', '1000.00', '900.00', '100.00', false), line('Supplies', '200.00', '350.50', '-150.50', true)]) as {
-      totalCap: string; totalSpent: string; overBudgetCount: number; categories: { category: string; remaining: string; overBudget: boolean }[];
+      totalCap: string; totalSpent: string; overBudgetCount: number; categories: { category: string; remaining: string; overBudget: boolean; blocks: boolean }[];
     };
+    expect(out.categories.map((c) => c.blocks)).toEqual([true, false]);
     expect(out.totalCap).toBe('₱1,200.00');
     expect(out.totalSpent).toBe('₱1,250.50');
     expect(out.overBudgetCount).toBe(1);

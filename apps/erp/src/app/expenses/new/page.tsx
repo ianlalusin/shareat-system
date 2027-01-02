@@ -11,7 +11,7 @@ import { createDeliveryAction } from '../../inventory/deliveries/actions';
 import { billFormData, deliveryFormData } from '../../inventory/deliveries/lib';
 import { actionsAllowed } from '@/lib/action-access';
 import { FILTER_CHIP, FILTER_CHIP_ON } from '@/components/action-link';
-import { budgetsRepo } from '@shareat/db';
+import { budgetHintCaps, periodKeyOf, periodLabel } from '@shareat/domain';
 import { withOrgPrincipal } from '../lib';
 import { BudgetHint } from './BudgetHint';
 import { InvoicePartsPicker } from '@/components/expenses/InvoicePartsPicker';
@@ -92,9 +92,17 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
   // before they commit. ⚠️ Read only: `manage_expense_budgets` is needed to SET a cap and must not
   // be needed to SEE one, or the number is hidden from the only person it is for.
   const periodKey = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 7).replace('-', '');
-  const caps = storeId
-    ? await withOrgPrincipal(orgId, (tx) => budgetsRepo.listForStorePeriod(tx, orgId, storeId, periodKey))
-    : [];
+  // T-808: the month judged is the picked invoice's own, so the caps of every pickable month are loaded.
+  const invoicePeriods = Object.fromEntries(invoices.map((inv) => [inv.id, periodKeyOf(inv.invoiceDate)]));
+  const periods = storeId
+    ? await withOrgPrincipal(orgId, async (tx) => {
+        const out: Record<string, { label: string; caps: Awaited<ReturnType<typeof budgetHintCaps>> }> = {};
+        for (const key of new Set([periodKey, ...Object.values(invoicePeriods)])) {
+          out[key] = { label: periodLabel(key), caps: await budgetHintCaps(tx, orgId, storeId, key) };
+        }
+        return out;
+      })
+    : {};
 
   // T-502 section 12: each pickable invoice's parts (its lines grouped by category, plus Uncategorised and Fees), with what is left.
   const partsByInvoice = Object.fromEntries(
@@ -128,17 +136,8 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
           <input type="hidden" name="storeId" value={storeId} />
           {/* ⭐ T-215. The cap matters at the moment of spending — a report at month end is a
               post-mortem. Renders nothing until a capped category is picked. */}
-          {caps.length > 0 && (
-            <BudgetHint
-              periodKey={periodKey}
-              caps={caps.map((c) => ({
-                categoryId: c.categoryId,
-                label: c.categoryLabel,
-                amount: c.amount,
-                consumed: c.consumed,
-                remaining: c.remaining,
-              }))}
-            />
+          {Object.values(periods).some((p) => p.caps.length > 0) && (
+            <BudgetHint defaultPeriod={periodKey} periods={periods} invoicePeriods={invoicePeriods} />
           )}
           {/* ⭐ No orgId, no "acting as" — the session supplies both (T-138). */}
           <FormGrid>
