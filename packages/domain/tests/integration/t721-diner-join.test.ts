@@ -111,7 +111,7 @@ describe('T-721 issue - who and when', () => {
     await appOn(f);
     const s = await openTable(f);
     await closeTable(s);
-    await expect(issue(f, s)).rejects.toBeInstanceOf(RefusalError);
+    await expect(issue(f, s)).rejects.toMatchObject({ code: 'DINER_ENDED', userMessage: 'This table was voided.' }); // typed: a slip printing by itself stays silent
   });
 
   it('✗ a person without record_sale cannot issue, and nothing is written [kills: authorize first]', async () => {

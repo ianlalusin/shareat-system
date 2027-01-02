@@ -163,7 +163,7 @@ describe('when a table starts', () => {
   });
 
   it('the diner app off is silent; another refusal says the slip did not print', async () => {
-    h.answer = { ok: false, error: "Ordering from your phone isn't on at this store.", appOff: true };
+    h.answer = { ok: false, error: "Ordering from your phone isn't on at this store.", noSlip: true };
     await run([opened(1)], [result(1)]);
     expect(notices).toEqual([]);
     h.answer = { ok: false, error: 'Something else.' };

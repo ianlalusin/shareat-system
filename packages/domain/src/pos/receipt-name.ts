@@ -1,6 +1,6 @@
 /**
  * T-805 - the customer's receipt names a line without its flavours (Ian, 1 Jan 2027). A saved line name is `Item - size + Option, Option`, sometimes followed by
- * ` (up to N)`, ` (extra head)` or ` (up to N) - extra head` (`lineName` and the bundle lines in `order.ts`). Sizes and paid extras stay: they explain the price.
+ * ` (up to N)`, ` (extra head)` or ` (up to N) - extra head` (`lineName` and the bundle lines in `order.ts`). Sizes, paid extras and a flavour that changes the price stay: they explain the price.
  * Nothing saved changes, and the kitchen ticket and the bill on screen keep the flavour.
  */
 import { menuRepo, type Tx } from '@shareat/db';
@@ -32,6 +32,6 @@ interface NamedLine {
 /** The receipt name of each line, by one read of every option on them (retired options included). */
 export async function receiptNamer(tx: Tx, orgId: string, lines: readonly NamedLine[]): Promise<(line: NamedLine) => string> {
   const ids = [...new Set(lines.flatMap((l) => l.optionValueIds ?? []))];
-  const flavours = new Map((await menuRepo.optionValuesWithGroup(tx, orgId, ids)).filter((v) => isFlavourGroup({ role: v.role, name: v.groupName })).map((v) => [v.id, v.name]));
+  const flavours = new Map((await menuRepo.optionValuesWithGroup(tx, orgId, ids)).filter((v) => !v.priced && isFlavourGroup({ role: v.role, name: v.groupName })).map((v) => [v.id, v.name]));
   return (line) => receiptLineName(line.name, (line.optionValueIds ?? []).flatMap((id) => flavours.get(id) ?? []));
 }

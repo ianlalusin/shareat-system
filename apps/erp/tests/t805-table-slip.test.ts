@@ -131,7 +131,8 @@ describe('the native path', () => {
     vi.useFakeTimers();
     try {
       const { plugin, order } = fake();
-      plugin.printReceipt.mockImplementationOnce(() => new Promise<void>(() => undefined));
+      let wake: () => void = () => undefined;
+      plugin.connectBluetoothPrinter.mockImplementationOnce(() => new Promise<void>((r) => void (wake = () => r())));
       const frozen = printViaPlugin(plugin, SAVED, ['A'], 1);
       const gaveUp = expect(frozen).rejects.toThrow('did not answer');
       const next = printViaPlugin(plugin, SAVED, ['B'], 1);
@@ -139,7 +140,10 @@ describe('the native path', () => {
       await gaveUp;
       await vi.advanceTimersByTimeAsync(10);
       await next;
-      expect(order).toEqual(['connect', 'connect', 'receipt', 'disconnect']);
+      expect(order).toEqual(['connect', 'receipt', 'disconnect']);
+      wake(); // the frozen printer answers at last: nothing prints late, and no other job is cut off
+      await vi.advanceTimersByTimeAsync(10);
+      expect(order).toEqual(['connect', 'receipt', 'disconnect']);
     } finally {
       vi.useRealTimers();
     }

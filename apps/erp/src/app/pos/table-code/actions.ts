@@ -24,7 +24,7 @@ export interface TableCodeView {
   storeName: string;
 }
 
-export type TableCodeResult = { ok: true; view: TableCodeView; signedOut?: number } | { ok: false; error: string; /** T-805: the diner app is off here, so a slip printing by itself stays silent. */ appOff?: true };
+export type TableCodeResult = { ok: true; view: TableCodeView; signedOut?: number } | { ok: false; error: string; /** T-805: the diner app is off or the table is already closed, so a slip printing by itself stays silent. */ noSlip?: true };
 
 const linkDeps = () => ({ secret: process.env.DINER_JOIN_SECRET ?? null, baseUrl: process.env.DINER_BASE_URL ?? null });
 const viewOf = (v: IssuedDinerCode): TableCodeView => ({ code: v.code, version: v.version, expiresAt: v.expiresAt.toISOString(), joinUrl: v.joinUrl, tableLabel: v.tableLabel, storeName: v.storeName });
@@ -42,8 +42,8 @@ async function run(input: { storeId: string; sessionId: string }, reissue: boole
     );
     return { ok: true, view: viewOf(r), ...('signedOut' in r ? { signedOut: Number(r.signedOut) } : {}) };
   } catch (err) {
-    const appOff = err instanceof DinerRefusal && err.code === 'DINER_OFF';
-    return { ok: false, error: actionErrorMessage(err, reissue ? 'newTableCodeAction' : 'tableCodeAction'), ...(appOff ? { appOff: true as const } : {}) };
+    const noSlip = err instanceof DinerRefusal && (err.code === 'DINER_OFF' || err.code === 'DINER_ENDED');
+    return { ok: false, error: actionErrorMessage(err, reissue ? 'newTableCodeAction' : 'tableCodeAction'), ...(noSlip ? { noSlip: true as const } : {}) };
   }
 }
 

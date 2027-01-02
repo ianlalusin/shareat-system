@@ -68,7 +68,7 @@ async function printOne(storeId: string, sessionId: string, notify: AutoSlipNow[
     const answer = await codeOf(storeId, sessionId);
     if (isNavigating(answer)) return;
     if (!answer.ok) {
-      if (!answer.appOff) notify(TABLE_SLIP_FAILED); // the diner app is off: there is nothing to hand over
+      if (!answer.noSlip) notify(TABLE_SLIP_FAILED); // the diner app is off, or the table is already closed: there is nothing to hand over
       return;
     }
     const saved = await loadSavedPrinter().catch(() => null);

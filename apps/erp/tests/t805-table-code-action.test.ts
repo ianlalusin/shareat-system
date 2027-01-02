@@ -1,4 +1,4 @@
-/** T-805 slice 3 - the table code action marks the one refusal a slip printing by itself stays silent about: the diner app is off. */
+/** T-805 slice 3 - the table code action marks the refusals a slip printing by itself stays silent about: the diner app is off, or the table is already closed. */
 import { describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ code: null as string | null }));
@@ -22,10 +22,12 @@ vi.mock('@shareat/domain', () => {
 import { tableCodeAction } from '@/app/pos/table-code/actions';
 
 describe('tableCodeAction', () => {
-  it('app off carries the marker; any other refusal or failure does not', async () => {
-    h.code = 'DINER_OFF';
-    expect(await tableCodeAction({ storeId: 'store-1', sessionId: 's' })).toEqual({ ok: false, error: 'A sentence.', appOff: true });
-    for (const code of ['DINER_ENDED', null]) {
+  it('app off and a closed table carry the marker; any other refusal or failure does not', async () => {
+    for (const code of ['DINER_OFF', 'DINER_ENDED']) {
+      h.code = code;
+      expect(await tableCodeAction({ storeId: 'store-1', sessionId: 's' })).toEqual({ ok: false, error: 'A sentence.', noSlip: true });
+    }
+    for (const code of ['DINER_TOO_MANY', null]) {
       h.code = code;
       expect(await tableCodeAction({ storeId: 'store-1', sessionId: 's' })).toEqual({ ok: false, error: 'A sentence.' });
     }

@@ -68,20 +68,27 @@ let queue: Promise<unknown> = Promise.resolve();
 /** Longer than any real slip takes. A printer that froze mid-job must not hold every later receipt. */
 export const PRINT_JOB_LIMIT_MS = 60_000;
 
-async function withinLimit(job: () => Promise<void>): Promise<void> {
+/** A job is told when it was given up, so one that wakes up late prints nothing and does not disconnect the job after it. */
+type Job = (givenUp: () => boolean) => Promise<void>;
+
+async function withinLimit(job: Job): Promise<void> {
+  let over = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('the printer device did not answer in time')), PRINT_JOB_LIMIT_MS);
+    timer = setTimeout(() => {
+      over = true;
+      reject(new Error('the printer device did not answer in time'));
+    }, PRINT_JOB_LIMIT_MS);
   });
   try {
-    await Promise.race([job(), late]);
+    await Promise.race([job(() => over), late]);
   } finally {
     clearTimeout(timer);
   }
 }
 
 /** One print job at a time: every job connects and disconnects the one printer, which would cut another off. A failed or frozen job does not block the next. */
-function inTurn(job: () => Promise<void>): Promise<void> {
+function inTurn(job: Job): Promise<void> {
   const run = queue.then(() => withinLimit(job));
   queue = run.catch(() => undefined);
   return run;
@@ -89,13 +96,13 @@ function inTurn(job: () => Promise<void>): Promise<void> {
 
 /** Connect, send, and always disconnect once a connect was tried. */
 function printJob(plugin: ThermalPrinterPlugin, saved: SavedPrinter, send: () => Promise<void>): Promise<void> {
-  return inTurn(async () => {
+  return inTurn(async (givenUp) => {
     try {
       await plugin.connectBluetoothPrinter({ address: saved.address });
-      await send();
+      if (!givenUp()) await send();
     } finally {
       try {
-        await plugin.disconnectBluetoothPrinter();
+        if (!givenUp()) await plugin.disconnectBluetoothPrinter();
       } catch {
         /* a disconnect that fails must not hide the print result */
       }

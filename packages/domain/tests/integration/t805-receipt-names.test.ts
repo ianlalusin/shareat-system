@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { addFlavour, startFlavourList } from '@shareat/domain';
 import { recordRefund } from '../../src';
 import { getSessionBill, listKitchenQueue, receiptPaperForReview, receiptPaperOf } from '../../src/pos';
+import { receiptNamer } from '../../src/pos/receipt-name';
 import { insOptionOffer } from '../../../db/tests/integration/_fixtures/t401-menu';
 import { D1, asOrg, closeAll, manila, sell, sql, uuid, world, type World } from './_fixtures/t531-day-close';
 
@@ -80,5 +81,14 @@ describe('the flavour on the receipt', () => {
     await sql`update menu_option_values set name = 'Roast garlic' where id = ${garlic}`;
     const later = await asOrg(w.orgId, (tx) => receiptPaperOf(tx, w.counter, { storeId: w.storeId, receiptId: s.receiptId }));
     expect(later.lines[0]!.name).toBe(full);
+  });
+
+  it('a flavour that costs extra stays on the receipt [kills: a price nobody can explain]', async () => {
+    const { w, garlic } = await porkWithChoices();
+    const truffle = await asOrg(w.orgId, (tx) => addFlavour(w.admin, { name: 'Truffle' }, tx));
+    await insOptionOffer(w, truffle.id, '20.00');
+    const named = await asOrg(w.orgId, (tx) => receiptNamer(tx, w.orgId, [{ name: '', optionValueIds: [truffle.id, garlic] }]));
+    expect(named({ name: 'Pork belly + Truffle', optionValueIds: [truffle.id] })).toBe('Pork belly + Truffle');
+    expect(named({ name: 'Pork belly + Garlic, Truffle', optionValueIds: [truffle.id, garlic] })).toBe('Pork belly + Truffle');
   });
 });
