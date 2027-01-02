@@ -5,7 +5,7 @@ import { useState, useTransition, type ReactNode } from 'react';
 import { Button, Field, FormGrid, Input, Select } from '@/components/ui';
 import { CheckedForm } from '@/components/forms/CheckedForm';
 import { LICENSEE_SALES_LOOK_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { viewLicenseeSalesAction } from './actions';
+import { viewLicenseeSalesAction as viewOnServer } from './actions';
 
 export interface LicenseeChoice {
   id: string;
@@ -15,14 +15,15 @@ export interface LicenseeChoice {
 export function LicenseeSalesLookForm({ choices, selected, from, to }: { choices: LicenseeChoice[]; selected: string; from: string; to: string }) {
   const [result, setResult] = useState<ReactNode | null>(null);
   const [pending, start] = useTransition();
-  const run = (fd: FormData) => {
+  // A forwarder to the server action of the same name: it only keeps the answer on screen.
+  const viewLicenseeSalesAction = (fd: FormData) => {
     start(async () => {
-      setResult(await viewLicenseeSalesAction(null, fd));
+      setResult(await viewOnServer(null, fd));
     });
   };
   return (
     <div className="space-y-4">
-      <CheckedForm rules={LICENSEE_SALES_LOOK_RULES} action={run} className="space-y-4">
+      <CheckedForm rules={LICENSEE_SALES_LOOK_RULES} action={viewLicenseeSalesAction} className="space-y-4">
         <FormGrid>
           <Field label="Licensee">
             <Select name="licenseeOrgId" defaultValue={selected}>

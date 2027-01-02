@@ -24,8 +24,8 @@ import { parseTypedDate, showDate } from '@shareat/core/datetime';
 export const DATE_ERROR_TEXT = 'Use mm/dd/yyyy, for example 01/02/2027';
 
 // Plain string literals so the touch-target census reads them statically.
-const DATE_TEXT_CLASSES = 'min-h-11 min-w-0 flex-1 rounded-l-[12px] bg-transparent px-4 py-2 text-sm text-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:text-muted';
-const CALENDAR_BUTTON_CLASSES = 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-r-[12px] text-sm text-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-50';
+const DATE_TEXT_CLASSES = '-my-px min-h-11 min-w-0 flex-1 rounded-l-[12px] bg-transparent px-4 py-2 text-sm text-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:text-muted';
+const CALENDAR_BUTTON_CLASSES = '-my-px inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-r-[12px] text-sm text-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-50';
 
 export interface DateInputProps extends InputHTMLAttributes<HTMLInputElement> {
   readonly invalid?: boolean;
@@ -69,7 +69,7 @@ function writeNativeInput(el: HTMLInputElement, nextValue: string): void {
 export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function DateInput(
   {
     invalid = false,
-    className: _className,
+    className,
     id,
     value,
     defaultValue,
@@ -134,6 +134,14 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
     setError(null);
   }, [controlled, value]);
 
+  // An uncontrolled box follows a new `defaultValue` the way the native one does (a report range changed by a link), unless the person has typed in it.
+  useEffect(() => {
+    const native = nativeRef.current;
+    if (controlled || !native || native.value === lastWrittenRef.current) return;
+    setText(showDate(native.value));
+    setError(null);
+  }, [controlled, defaultValue]);
+
   // Listen for `form.reset()` and follow the native input's restored value.
   useEffect(() => {
     const form = nativeRef.current?.form;
@@ -176,7 +184,8 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
     const form = nativeRef.current?.form;
     if (!form) return;
     const onSubmitCapture = (e: Event) => {
-      if (disabled) return;
+      // as the browser does: a switched-off box (its own or its fieldset's) and a button that skips the checks are not checked
+      if (disabled || nativeRef.current?.closest('fieldset[disabled]') || ((e as SubmitEvent).submitter as HTMLButtonElement | null)?.formNoValidate) return;
       const cur = textRef.current?.value ?? text;
       const r = evaluate(cur, true);
       if (!r.ok) {
@@ -266,8 +275,8 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
   const describedBy = [callerDescribedBy, error ? errorId : undefined].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className="space-y-2">
-      <div className="flex w-full items-center rounded-[12px] border border-field-border bg-field focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 focus-within:ring-offset-surface has-[input:disabled]:bg-canvas has-[input[aria-invalid=true]]:border-2 has-[input[aria-invalid=true]]:border-danger">
+    <div className={`space-y-2${className ? ` ${className}` : ''}`}>
+      <div className="flex w-full max-w-44 items-center rounded-[12px] border border-field-border bg-field focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 focus-within:ring-offset-surface has-[input:disabled]:bg-canvas has-[input[aria-invalid=true]]:border-2 has-[input[aria-invalid=true]]:border-danger">
         <input
           ref={textRef}
           id={id}
@@ -304,7 +313,6 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
         />
         <button
           type="button"
-          data-erp-size="free"
           tabIndex={-1}
           disabled={disabled}
           aria-label="Open calendar"

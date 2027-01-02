@@ -204,6 +204,43 @@ describe('T-811 S1 Round 2 - Input type="date" (DateInput)', () => {
     expect(text.value).toBe('01/02/2027');
   });
 
+  it('follows a date the page itself changed, unless the person typed in the box [kills: an old date beside a new report]', async () => {
+    const page = (d: string) => createElement('form', null, createElement(Input, { type: 'date', name: 'from', defaultValue: d }));
+    const show = (d: string) => act(async () => root.render(page(d)));
+    await show('2027-01-02');
+    host.querySelector<HTMLInputElement>('input[type="date"]')!.value = '2026-12-01'; // the browser moves an untouched native box to its new default, without an event
+    await show('2026-12-01');
+    const text = host.querySelector<HTMLInputElement>('input[type="text"]')!;
+    const native = host.querySelector<HTMLInputElement>('input[type="date"]')!;
+    expect([text.value, native.value]).toEqual(['12/01/2026', '2026-12-01']);
+    await setInputValue(text, '3/4/2027');
+    await show('2026-11-01');
+    expect([text.value, native.value]).toEqual(['3/4/2027', '2027-03-04']);
+  });
+
+  it('a switched-off fieldset and a button that skips the checks do not stop the form', async () => {
+    let sent = 0;
+    const onSubmit = (e: Event) => {
+      e.preventDefault();
+      sent += 1;
+    };
+    const form = (off: boolean) =>
+      act(async () =>
+        root.render(
+          createElement('form', { onSubmit, noValidate: true }, createElement('fieldset', { disabled: off }, createElement(Input, { type: 'date', name: 'd', required: true })), createElement('button', { type: 'submit' }, 'Save'), createElement('button', { type: 'submit', formNoValidate: true }, 'Preview')),
+        ),
+      );
+    const press = (word: string) => act(async () => [...host.querySelectorAll('button')].find((b) => b.textContent === word)!.click());
+    await form(false);
+    await press('Save');
+    expect(sent, 'an empty required date still stops Save').toBe(0);
+    await press('Preview');
+    expect(sent).toBe(1);
+    await form(true);
+    await press('Save');
+    expect(sent).toBe(2);
+  });
+
   it('a <form> with two boxes of the same name sends both dates', async () => {
     const submitted: FormData[] = [];
     await act(async () =>

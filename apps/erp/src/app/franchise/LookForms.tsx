@@ -5,7 +5,7 @@ import { useState, useTransition, type FormEvent, type ReactNode } from 'react';
 import { Button, Field, FormGrid, Input, Select, Textarea } from '@/components/ui';
 import { CheckedForm } from '@/components/forms/CheckedForm';
 import { FRANCHISE_SALES_LOOK_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { viewFranchiseSalesAction, viewFranchiseStockAction } from './actions';
+import { viewFranchiseSalesAction as viewOnServer, viewFranchiseStockAction } from './actions';
 
 type LookAction = (prev: ReactNode | null, fd: FormData) => Promise<ReactNode>;
 
@@ -50,14 +50,15 @@ export function SalesLookForm({ choices, selected, from, to }: { choices: Franch
   const [result, setResult] = useState<ReactNode | null>(null);
   const [pending, start] = useTransition();
   const name = choices.find((c) => c.id === selected)?.name ?? 'The franchise';
-  const run = (fd: FormData) => {
+  // A forwarder to the server action of the same name: it only keeps the answer on screen.
+  const viewFranchiseSalesAction = (fd: FormData) => {
     start(async () => {
-      setResult(await viewFranchiseSalesAction(null, fd));
+      setResult(await viewOnServer(null, fd));
     });
   };
   return (
     <div className="space-y-4">
-      <CheckedForm rules={FRANCHISE_SALES_LOOK_RULES} action={run} className="space-y-4">
+      <CheckedForm rules={FRANCHISE_SALES_LOOK_RULES} action={viewFranchiseSalesAction} className="space-y-4">
         <FormGrid>
           <FranchiseePick choices={choices} selected={selected} />
           <Field label="From" rule={FRANCHISE_SALES_LOOK_RULES.from}>
