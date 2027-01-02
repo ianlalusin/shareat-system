@@ -112,7 +112,7 @@ function TileCard({ tile, loaded, selected, nowMs, warnMinutes, onSelect }: { ti
             {tile.packageName ? ` · ${tile.packageName}` : tile.mode === 'dine_in' && loaded ? ' · à la carte only' : ''}
           </span>
           {tile.needsHeads ? (
-            <span role="note" className="shrink-0" aria-label="Heads not checked yet. The server confirms the count at the stand." title="Heads not checked yet. The server confirms the count at the stand.">
+            <span role="note" className="shrink-0 whitespace-nowrap" aria-label="Heads not checked yet. The server confirms the count at the stand." title="Heads not checked yet. The server confirms the count at the stand.">
               Heads: not checked
             </span>
           ) : null}
