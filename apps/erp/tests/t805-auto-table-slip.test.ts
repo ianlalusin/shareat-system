@@ -228,7 +228,7 @@ describe('in the shell', () => {
     vi.unstubAllGlobals();
   });
   const mount = () =>
-    act(async () => root.render(createElement(PosShell, { person: { personId: PERSON, displayName: 'Test Cashier' }, heldPos: ['record_sale'], stores: [{ id: STORE, name: 'Sample Store' }], pairedStoreId: STORE, erpHref: null }, createElement('p', null, 'page'))));
+    act(async () => root.render(createElement(PosShell, { person: { personId: PERSON, displayName: 'Test Cashier' }, heldPos: ['record_sale'], stores: [{ id: STORE, name: 'Sample Store' }], pairedStoreId: STORE, erpHref: null, children: createElement('p', null, 'page') })));
   const send = (sent: unknown[], results: unknown[]) =>
     act(async () => {
       h.handler!(sent, results);

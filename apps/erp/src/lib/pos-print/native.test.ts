@@ -15,6 +15,7 @@ function fake(over: { printReceipt?: ReturnType<typeof vi.fn<ThermalPrinterPlugi
     connectBluetoothPrinter: vi.fn(async () => undefined),
     disconnectBluetoothPrinter: vi.fn(async () => undefined),
     printReceipt: over.printReceipt ?? vi.fn<ThermalPrinterPlugin['printReceipt']>(async () => undefined),
+    printPinSlip: vi.fn<ThermalPrinterPlugin['printPinSlip']>(async () => undefined),
   };
   w.Capacitor = { Plugins: { ThermalPrinter: plugin } };
   return plugin;

@@ -54,7 +54,7 @@ export interface TabletRowView {
   /** T-676 R7: who is signed in on this tablet right now (a live PIN session), with since when; null = nobody. */
   readonly signedIn: { readonly name: string; readonly since: Date } | null;
   /** The cash register this tablet holds (Cashier job), with its receipt printer settings, or null. */
-  readonly register: { readonly terminalId: string; readonly terminalNo: number; readonly copies: number; readonly autoPrint: boolean } | null;
+  readonly register: { readonly terminalId: string; readonly terminalNo: number; readonly copies: number; readonly autoPrint: boolean; tableQr: boolean } | null;
 }
 
 export interface EarlierTabletView {
