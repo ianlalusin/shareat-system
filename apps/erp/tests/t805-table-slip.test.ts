@@ -6,7 +6,7 @@
 import qrcode from 'qrcode-generator';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { printLines, printTableSlip } from '@/lib/pos-print/adapter';
-import { installPrinterBridge, printViaPlugin, type SavedPrinter, type ThermalPrinterPlugin } from '@/lib/pos-print/native';
+import { PRINT_JOB_LIMIT_MS, installPrinterBridge, printViaPlugin, type SavedPrinter, type ThermalPrinterPlugin } from '@/lib/pos-print/native';
 import { qrSizeFor, slipLines, tableSlip, type TableSlipView } from '@/lib/pos-print/table-slip';
 
 const URL_ = 'https://customer.shareat.net/join?t=QX7M2KABCDEFGH';
@@ -125,6 +125,24 @@ describe('the native path', () => {
     await expect(first).rejects.toThrow('Paper out');
     await expect(second).resolves.toBeUndefined();
     expect(order).toEqual(['connect', 'disconnect', 'connect', 'receipt', 'disconnect']);
+  });
+
+  it('a job that never answers is given up, and the next one prints [kills: a frozen printer holding every later receipt]', async () => {
+    vi.useFakeTimers();
+    try {
+      const { plugin, order } = fake();
+      plugin.printReceipt.mockImplementationOnce(() => new Promise<void>(() => undefined));
+      const frozen = printViaPlugin(plugin, SAVED, ['A'], 1);
+      const gaveUp = expect(frozen).rejects.toThrow('did not answer');
+      const next = printViaPlugin(plugin, SAVED, ['B'], 1);
+      await vi.advanceTimersByTimeAsync(PRINT_JOB_LIMIT_MS);
+      await gaveUp;
+      await vi.advanceTimersByTimeAsync(10);
+      await next;
+      expect(order).toEqual(['connect', 'connect', 'receipt', 'disconnect']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a slip with no printer chosen is "failed" and connects to nothing', async () => {

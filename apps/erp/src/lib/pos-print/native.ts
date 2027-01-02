@@ -65,9 +65,24 @@ export const NO_PRINTER_CHOSEN = 'No printer chosen yet. Open the Printer screen
 
 let queue: Promise<unknown> = Promise.resolve();
 
-/** One print job at a time: every job connects and disconnects the one printer, which would cut another off. A failed job does not block the next. */
+/** Longer than any real slip takes. A printer that froze mid-job must not hold every later receipt. */
+export const PRINT_JOB_LIMIT_MS = 60_000;
+
+async function withinLimit(job: () => Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('the printer device did not answer in time')), PRINT_JOB_LIMIT_MS);
+  });
+  try {
+    await Promise.race([job(), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** One print job at a time: every job connects and disconnects the one printer, which would cut another off. A failed or frozen job does not block the next. */
 function inTurn(job: () => Promise<void>): Promise<void> {
-  const run = queue.then(job);
+  const run = queue.then(() => withinLimit(job));
   queue = run.catch(() => undefined);
   return run;
 }
