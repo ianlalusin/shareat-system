@@ -177,6 +177,30 @@ describe('use-device-sync pendingLoaded and paging', () => {
     spy.mockRestore();
   });
 
+  it.each([
+    ['deposit.taken', 1],
+    ['reservation.created', 1],
+    ['lines.added', 0],
+  ] as const)('a sent %s reads the snapshot again at once: %i time(s) (T-814) [kills: a deposit missing on the Pay screen for up to 5 minutes]', async (kind, extra) => {
+    let reads = 0;
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('/api/pos/snapshot')) reads += 1;
+      return new Response(JSON.stringify({ stateVersion: 1, results: [{ seq: 1, status: 'posted' }] }), { status: url.includes('/api/pos/events') ? 200 : 503 });
+    });
+    const mod = await import('@/lib/pos-device');
+    const spy = vi.spyOn(mod, 'drain').mockImplementation(async (send) => {
+      await send([{ seq: 1, pairingId: 'pair', kind, personId: 'p', occurredAtDevice: '2026-11-07T11:59:00.000Z', payload: {} }]);
+      return { stopped: 'empty', sent: 1, removed: 1, conflicts: [], stateVersion: 1, heldOrigins: [] };
+    });
+    await act(async () => root.render(createElement(Sync)));
+    await settle();
+    const before = reads;
+    await act(async () => latest!.drainNow());
+    await settle();
+    expect(reads - before).toBe(extra);
+    spy.mockRestore();
+  });
+
   it('reads the WHOLE outbox in one call (1,200 events come back in ONE read sized by the count, in order)', async () => {
     DEVICE.outbox = Array.from({ length: 1200 }, (_, i) => ORDER(i + 1)) as never;
     latest = null;
