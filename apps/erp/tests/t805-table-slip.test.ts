@@ -66,7 +66,7 @@ function fake() {
   const slow = () => new Promise<void>((r) => setTimeout(r, 5));
   const plugin = {
     listBluetoothPrinters: vi.fn(async () => ({ devices: [] })),
-    connectBluetoothPrinter: vi.fn(async () => void order.push('connect')),
+    connectBluetoothPrinter: vi.fn<ThermalPrinterPlugin['connectBluetoothPrinter']>(async () => void order.push('connect')),
     disconnectBluetoothPrinter: vi.fn(async () => void order.push('disconnect')),
     printReceipt: vi.fn<ThermalPrinterPlugin['printReceipt']>(async () => {
       await slow();
