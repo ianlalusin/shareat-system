@@ -5,9 +5,9 @@
  * come back as words, not crashes.
  */
 import { createElement, type ReactNode } from 'react';
+import { parseTypedDate } from '@shareat/core/datetime';
 import { pgErrorOf } from '@shareat/db/pg-error';
-import { assertFieldRules, viewLicenseeSales } from '@shareat/domain';
-import { LICENSEE_SALES_LOOK_RULES } from '@shareat/domain/field-rules';
+import { viewLicenseeSales } from '@shareat/domain';
 import { errorMessage } from '@/lib/constraint-messages';
 import { requireActor } from '../../../lib/session';
 import { withActorPrincipal } from '../../expenses/lib';
@@ -42,11 +42,11 @@ function words(err: unknown): string {
 export async function viewLicenseeSalesAction(_prev: ReactNode | null, fd: FormData): Promise<ReactNode> {
   const actor = await requireActor('/licensees/sales');
   const licenseeOrgId = str(fd, 'licenseeOrgId');
+  const from = parseTypedDate(str(fd, 'from'));
+  const to = parseTypedDate(str(fd, 'to'));
   if (!UUID.test(licenseeOrgId)) return createElement(LicenseeSalesRefused, { words: 'Pick the licensee to look at.' });
+  if (!from || !to) return createElement(LicenseeSalesRefused, { words: 'Enter both dates as mm/dd/yyyy, for example 01/02/2027.' });
   try {
-    const checked = assertFieldRules(LICENSEE_SALES_LOOK_RULES, fd);
-    const from = checked.from!;
-    const to = checked.to!;
     const lines = await withActorPrincipal(actor.orgId, actor.personId, (tx) => viewLicenseeSales(tx, actor, { licenseeOrgId, from, to }));
     return createElement(LicenseeSalesResult, { lines });
   } catch (err) {

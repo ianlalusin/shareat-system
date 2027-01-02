@@ -87,6 +87,9 @@ const EXEMPT: Record<string, (typeof EXEMPT_REASONS)[number]> = {
   'apps/erp/src/app/dashboard/lib.ts::eachDay::i < n': 'not-a-column-value',
   'apps/erp/src/app/dashboard/lib.ts::resolveRange::dayCount(from, to) > MAX_RANGE_DAYS': 'not-a-column-value',
   'apps/erp/src/app/dashboard/lib.ts::resolveRange::prev.from < MIN_RANGE_START': 'not-a-column-value',
+  // T-811 (date box): ISO business-date ordering (lexicographic by design), never a numeric(p,s) column value
+  'apps/erp/src/components/ui/DateInput.tsx::rangeError::iso < min': 'not-a-column-value',
+  'apps/erp/src/components/ui/DateInput.tsx::rangeError::iso > max': 'not-a-column-value',
   // T-635 (slicer pay rate in force): ISO effective-date ordering (lexicographic by design), never a numeric(p,s) column value
   'packages/domain/src/production/slicer-pay-math.ts::latest::r.effectiveFrom <= on': 'not-a-column-value',
   'packages/domain/src/production/slicer-pay-math.ts::latest::r.effectiveFrom > a.effectiveFrom': 'not-a-column-value',

@@ -8,13 +8,3 @@ export const REPORTS_DUAL_RUN_DISPOSITION_RULES = defineFieldRules('reports.reco
   ref: { label: 'The defect reference', kind: 'pattern', pattern: '^DEF-[0-9]+$', patternSays: 'like DEF-123', requires: 'The defect reference must look like DEF-123.' },
   note: { label: 'The note', kind: 'text', min: 1, max: 500, requires: 'The note is required and may be at most 500 characters.' },
 });
-
-export const FRANCHISE_SALES_LOOK_RULES = defineFieldRules('franchise.viewSales', {
-  from: { label: 'From', kind: 'date', required: true },
-  to: { label: 'To', kind: 'date', required: true },
-});
-
-export const LICENSEE_SALES_LOOK_RULES = defineFieldRules('licensees.viewSales', {
-  from: { label: 'From', kind: 'date', required: true },
-  to: { label: 'To', kind: 'date', required: true },
-});

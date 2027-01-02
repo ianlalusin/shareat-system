@@ -71,6 +71,7 @@ describe('T-736 design checklist guards', () => {
     const ALLOW: Allow = {
       'erp/app/pos/_orders/OrderDialogs.tsx': { n: 1, why: 'a heading focused by code (tabIndex -1) so a screen reader lands on it; it is not a control, so a ring would be noise' },
       'erp/components/documents/DocumentEditor.tsx': { n: 1, why: 'the ProseMirror writing area; its wrapper shows the focus ring through focus-within (T-736 S2 item 8)' },
+      'erp/components/ui/DateInput.tsx': { n: 1, why: 'the typed half of the date box; the box around it shows the focus ring through focus-within (T-811)' },
     };
     // A class string is any quoted or backticked literal that holds an outline-none token.
     const literal = /(["'`])((?:(?!\1)[^\n\\]|\\.)*?\boutline-none\b(?:(?!\1)[^\n\\]|\\.)*?)\1/g;
