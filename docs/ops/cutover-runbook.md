@@ -152,7 +152,7 @@ Rows from 1 Jan 2027 also survive in fiscal periods, lobby and POS bridge tables
 
 ### 2.6 Replay practice (T-809): one command, on a copy
 
-It runs the guards, `start`, `migrate`, `predump`, `purge`, opens the missing months, posts a **made-up** opening the day before `--from`, replays every money kind for one store, compares with v1 and replays the first three days again. It needs no `.env` file and changes nothing outside the copy.
+It runs the guards, `start`, `migrate`, `predump`, `purge`, opens the missing months, posts a **made-up** opening the day before `--from`, replays every money kind for one store, compares with v1 and replays the first three days again. Run it from Ian's usual checkout; it writes only to the copy and `REHEARSAL_DIR`.
 
 | # | Ian does |
 |---|---|
