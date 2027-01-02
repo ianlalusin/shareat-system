@@ -9,7 +9,7 @@
  * call: it needs the internet, and the manager's PIN goes straight into that one request and is cleared after every attempt. Nothing here decides: the server judges every rule.
  */
 import { standShortLabel } from '@shareat/domain/pos/stand-label';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PosEvent } from '@/lib/pos-device';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
@@ -82,17 +82,24 @@ export function Reservations() {
   const tenders = (snapshot?.payment?.tenders ?? []) as DepositTender[];
   const stands = snapshot?.stands ?? [];
   const openStands = (pos?.openStands ?? null) as ServerStand[] | null;
+  // T-814: local overlay so bookings, seats, cancellations, and deposits show immediately even after the outbox drains before the next snapshot arrives (no timer).
+  const [localEvents, setLocalEvents] = useState<PosEvent[]>([]);
+  const baseReservations = snapshot?.reservations;
+  useEffect(() => {
+    setLocalEvents([]);
+  }, [baseReservations]);
   const outbox = pos?.pendingEvents ?? NO_EVENTS;
+  const combinedEvents = useMemo(() => [...outbox, ...localEvents], [outbox, localEvents]);
   const tiles = useMemo(() => {
     const menu = (snapshot?.menu ?? null) as MenuLike | null;
-    return projectOrders({ openStands, sessions: {} }, outbox, snapshot && menu ? { stands: snapshot.stands, menu } : null).tiles;
-  }, [openStands, outbox, snapshot]);
+    return projectOrders({ openStands, sessions: {} }, combinedEvents, snapshot && menu ? { stands: snapshot.stands, menu } : null).tiles;
+  }, [openStands, combinedEvents, snapshot]);
   /** The tiles as they stood when a table was tapped, so this tablet's own seating does not empty the window under the finger. */
   const [sentTiles, setSentTiles] = useState<Tile[] | null>(null);
   const free = seatStandChoices(stands, sentTiles ?? tiles);
   const rows = useMemo(
-    () => sortReservations(projectReservations((snapshot?.reservations ?? []) as ReservationRow[], pos?.pendingEvents ?? [])).filter((r) => r.status !== 'closed'),
-    [snapshot?.reservations, pos?.pendingEvents],
+    () => sortReservations(projectReservations((baseReservations ?? []) as ReservationRow[], combinedEvents)).filter((r) => r.status !== 'closed'),
+    [baseReservations, combinedEvents],
   );
   if (!pos) return null;
   const paired = pos.paired;
@@ -112,6 +119,7 @@ export function Reservations() {
   const send = async (event: Parameters<typeof submitPosEvent>[1]): Promise<boolean> => {
     const r = await submitPosEvent({ enqueue: queueOf(pos), requestDrain: pos.requestDrain }, event);
     if (!r.ok) setProblem(r.message);
+    else setLocalEvents((prev) => [...prev, r.event]);
     return r.ok;
   };
 

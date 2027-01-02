@@ -70,15 +70,21 @@ const TILE = 'flex min-h-24 w-full flex-col gap-1 rounded-2xl border bg-surface 
 
 const standLabel = (t: Tile): string => standLabelOf({ number: t.standNumber, name: t.standName });
 const headsText = (t: Tile): string =>
-  t.online ? 'Online order' : t.mode === 'take_out' ? 'Take-out' : `${t.headsCashier} heads${t.headsServer !== null && t.headsServer !== t.headsCashier ? ` (server counted ${t.headsServer})` : ''}`;
+  t.online
+    ? 'Online order'
+    : t.mode === 'take_out'
+      ? t.customerName?.trim()
+        ? `Take-out · ${t.customerName.trim()}`
+        : 'Take-out'
+      : `${t.headsCashier} heads${t.headsServer !== null && t.headsServer !== t.headsCashier ? ` (server counted ${t.headsServer})` : ''}`;
 
-function TimeBar({ openedAtDevice, nowMs, warnMinutes }: { openedAtDevice: string; nowMs: number; warnMinutes: number | null }) {
+function TimeBar({ openedAtDevice, nowMs, warnMinutes, takeOut }: { openedAtDevice: string; nowMs: number; warnMinutes: number | null; takeOut?: boolean }) {
   const clock = tileClock(openedAtDevice, nowMs, warnMinutes);
   const pct = warnMinutes === null ? 0 : Math.min(100, Math.round((clock.minutes / warnMinutes) * 100));
   return (
     <div className="mt-auto pt-2">
       <p className={`text-sm ${clock.warn ? 'font-semibold text-danger' : 'text-muted'}`}>
-        Seated {clock.label}
+        {takeOut ? 'Ordered' : 'Seated'} {clock.label}
         {clock.warn ? ` · over ${offlineFor((warnMinutes ?? 0) * 60_000)}` : ''}
       </p>
       <div className="mt-1 h-2 w-full rounded-full bg-closed-soft" aria-hidden="true">
@@ -99,19 +105,19 @@ function TileCard({ tile, loaded, selected, nowMs, warnMinutes, onSelect }: { ti
           {tile.paid ? <Badge tone="success" label="Paid, sending" /> : null}
           {tile.billRequestedAt && !tile.paid ? <Badge tone="warning" label={SETTLING_TAG} /> : null}
         </span>
-        {/* One line, never wrapping, so the grid stays even; the full sentence is the accessible label (T-528 Addendum, P1). */}
-        <span className="flex min-w-0 items-center gap-2 whitespace-nowrap text-sm text-muted">
-          <span className="min-w-0 truncate">
+        {/* T-814: let "Heads: not checked" wrap onto its own line when both do not fit, keeping the package name readable. */}
+        <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted">
+          <span className="min-w-0">
             {headsText(tile)}
             {tile.packageName ? ` · ${tile.packageName}` : tile.mode === 'dine_in' && loaded ? ' · à la carte only' : ''}
           </span>
           {tile.needsHeads ? (
-            <span role="note" className="shrink-0 truncate" aria-label="Heads not checked yet. The server confirms the count at the stand." title="Heads not checked yet. The server confirms the count at the stand.">
+            <span role="note" className="shrink-0" aria-label="Heads not checked yet. The server confirms the count at the stand." title="Heads not checked yet. The server confirms the count at the stand.">
               Heads: not checked
             </span>
           ) : null}
         </span>
-        <TimeBar openedAtDevice={tile.openedAtDevice} nowMs={nowMs} warnMinutes={warnMinutes} />
+        <TimeBar openedAtDevice={tile.openedAtDevice} nowMs={nowMs} warnMinutes={warnMinutes} takeOut={tile.mode === 'take_out'} />
       </button>
     </li>
   );

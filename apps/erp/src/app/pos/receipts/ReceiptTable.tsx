@@ -27,7 +27,7 @@ export const RECEIPT_NEEDS_INTERNET = 'This needs the internet.';
 export const REPRINT_FAILED = 'The receipt did not print. Tap Reprint again.';
 
 // Plain literals: the touch-target census reads them.
-const OPEN_BUTTON = `min-h-11 min-w-11 inline-flex items-center rounded-lg px-1 font-mono ${ROW_LINK_STRETCH} text-sm font-semibold text-ink underline underline-offset-2 hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink`;
+const OPEN_BUTTON = `min-h-11 min-w-11 inline-flex items-center whitespace-nowrap rounded-lg px-1 font-mono ${ROW_LINK_STRETCH} text-sm font-semibold text-ink underline underline-offset-2 hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink`;
 const SECONDARY = 'min-h-12 min-w-12 inline-flex items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 
 type Row = ListTodaysSalesReceipts['receipts'][number];
@@ -84,8 +84,8 @@ export function ReceiptTable({ label, rows, showDate, paired, storeId, tenders, 
                   {r.receiptNo}
                 </button>
               </Td>
-              <Td>{formatBusinessDateTime(r.issuedAtDevice, showDate ? { dateStyle: 'medium', timeStyle: 'short' } : { timeStyle: 'short' })}</Td>
-              <Td>{r.table}</Td>
+              <Td className="whitespace-nowrap">{formatBusinessDateTime(r.issuedAtDevice, showDate ? { dateStyle: 'medium', timeStyle: 'short' } : { timeStyle: 'short' })}</Td>
+              <Td className="whitespace-nowrap">{r.table}</Td>
               <NumTd>{peso(add(money(r.total), money(r.chargeTotal ?? '0.00')))}</NumTd>
               <Td>
                 {r.tenders === '' ? '—' : r.tenders}
