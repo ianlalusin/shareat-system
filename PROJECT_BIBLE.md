@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1975` 13. Decision log
-- `1976–1995` 14. Amendment protocol
-- `1996–2000` 15. Engineering standards — the industry practices this project follows
-  - `2001–2006` 15.1 Build order: walking skeleton first
-  - `2007–2018` 15.2 Golden-master testing — the most important practice here
-  - `2019–2027` 15.3 Strangler Fig, not big-bang cutover
-  - `2028–2032` 15.4 No dual-write
-  - `2033–2041` 15.5 Expand/contract migrations
-  - `2042–2050` 15.6 Observability from day zero, not later
-  - `2051–2055` 15.7 CI gates
-  - `2056–2060` 15.8 Backups and a tested restore
-  - `2061–2065` 15.9 Twelve-Factor config
-  - `2066–2073` 15.10 Append-only ledgers — but not event sourcing
-  - `2074–2078` 15.11 Defence in depth
-  - `2079–2107` 15.12 Skills are lenses, not assurance
-  - `2108–2114` 15.13 Reconciliation is a permanent feature
-- `2115–2119` 16. The accounting spine
-  - `2120–2151` 16.0 What we are actually fixing — the diagnosis
-  - `2152–2195` 16.1 The ten invariants — non-negotiable
-  - `2196–2210` 16.2 The oracle: how "correct" is tested
-  - `2211–2232` 16.3 The model — header + lines, not legs
-  - `2233–2252` 16.4 Deliberately simpler than ERPNext
-  - `2253–2322` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2323–2347` 16.6 What v1 already gets right — preserve the intent
-  - `2348–2369` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2370–2384` 16.8 What v1's accounting already gets right
-  - `2385–2428` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2429–2479` 16.10 Posting patterns — one canonical pattern per business event
-  - `2480–2512` 16.11 Inventory's accounting integration
+- `1350–1989` 13. Decision log
+- `1990–2009` 14. Amendment protocol
+- `2010–2014` 15. Engineering standards — the industry practices this project follows
+  - `2015–2020` 15.1 Build order: walking skeleton first
+  - `2021–2032` 15.2 Golden-master testing — the most important practice here
+  - `2033–2041` 15.3 Strangler Fig, not big-bang cutover
+  - `2042–2046` 15.4 No dual-write
+  - `2047–2055` 15.5 Expand/contract migrations
+  - `2056–2064` 15.6 Observability from day zero, not later
+  - `2065–2069` 15.7 CI gates
+  - `2070–2074` 15.8 Backups and a tested restore
+  - `2075–2079` 15.9 Twelve-Factor config
+  - `2080–2087` 15.10 Append-only ledgers — but not event sourcing
+  - `2088–2092` 15.11 Defence in depth
+  - `2093–2121` 15.12 Skills are lenses, not assurance
+  - `2122–2128` 15.13 Reconciliation is a permanent feature
+- `2129–2133` 16. The accounting spine
+  - `2134–2165` 16.0 What we are actually fixing — the diagnosis
+  - `2166–2209` 16.1 The ten invariants — non-negotiable
+  - `2210–2224` 16.2 The oracle: how "correct" is tested
+  - `2225–2246` 16.3 The model — header + lines, not legs
+  - `2247–2266` 16.4 Deliberately simpler than ERPNext
+  - `2267–2336` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2337–2361` 16.6 What v1 already gets right — preserve the intent
+  - `2362–2383` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2384–2398` 16.8 What v1's accounting already gets right
+  - `2399–2442` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2443–2493` 16.10 Posting patterns — one canonical pattern per business event
+  - `2494–2526` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1956,6 +1956,11 @@ just a patch.**
 | 623 | 2026-12-24 | **A DINE-IN TABLE WITH A PENDING ORDER CANNOT BE BILLED OUT OR VOIDED (T-787).** Pending is a line with something still to serve (part-served and refills included) or a phone order not yet confirmed or declined. Staff mark it Served or cancel it first. Changes row 507 (1): paying no longer stands in for serving at the till, which asks before Finish. Changes row 505 (2): voiding a table no longer cancels its unserved lines online. **When the kitchen cannot be asked** (offline, sales not sending, an offline sign-in, or no list of pending orders from the server): Pay and Void stay usable with a note, a void is recorded (stored as offline), and a sale is never refused (the receipt is already printed and the money taken); a sale with leftovers serves them and writes `pos.paid_with_pending_orders`. Take-out is unchanged (Ian, 25 Dec 2026: "leave take-out as it is"). | Ian, 24 Dec 2026: "when a table is billed out or voided all its orders must be voided served or cancelled. if there is a pending order disable voiding or billing out until orders are cleared" | Yes |
 | 624 | 2026-12-24 | **A LOYALTY CARD IS OPENED OR CLAIMED ONLY WITH A CARD CODE FROM THE CASHIER (T-758).** The cashier types the customer's phone number on the till and gives the 8-character code shown for it. Any cashier gives one for a new card. Only a manager gives one for an old v1 card with points. This change is merged and deployed BEFORE the customer sign-up server settings are set. | Ian, 24 Dec 2026: "Yes ok" to both questions: only a manager gives the code for an old card with points (any cashier for a new card), and the code is 8 characters. | Yes |
 | 625 | 2026-12-25 | **WHEN WAITING GOODS ARE COUNTED INTO A ROOM, THE THIRD COUNT IS FINAL (T-785).** Changes the "one recount" in row 620. A count that does not match what was recorded moves nothing and may be done again. The same number twice, or a third count whatever its number, moves the goods and leaves the difference for a manager on the Waiting tab, which shows "3 tries". This way the recorded number cannot be guessed. | BOSS ruling, 25 Dec 2026 (coordination board: "the third count is final"); built in PR #702 | Yes |
+| 626 | 2026-12-26 | **A CASH REQUEST THAT HOLDS NOTHING IS SETTLED, WHATEVER ITS STATUS SAYS (DEF-1100), AND JANUARY'S RETURNS ARE COPIED ON THE DAY THE CASH CAME BACK (T-777 S6).** BOSS ruling. (1) "Money is out" is read from the ledger, not from the status: a released request with 0.00 left counts as settled everywhere and no longer blocks the person's next one. The status is not changed, because a voided expense puts money back on the request and it must then be open again by itself. (2) v1 books a late return on the request's own day but counts it in the till on the day it came back. The replay follows the till. | BOSS ruling, 26 Dec 2026, from read-only counts of v1; spec `docs/tasks/777-wo-27-replay-cash-requests.md` | Yes |
+| 627 | 2026-12-26 | **A HANDOVER SAYS WHICH DAYS IT COVERS (DEF-1102, WO-29).** BOSS ruling inside rows 144, 146 and 157: still oldest day first, still one handover for several days, and a shortage still lands on the last day covered. New: the person may say "through this day", and only those days are compared with the cash. Left empty, it covers every owed day, as before. A shortage is charged only against days up to its own date. | Lipa hands over one day while others wait at 59 of 84 handovers (v1, read-only count); without this each would read as money missing, and a shortage is always charged to a person (row 253) | Yes |
+| 628 | 2026-12-26 | **EACH CASHIER ACCOUNT STANDS ALONE IN WHAT A DAY OWES: ALL THE ONLINE MONEY IS HANDED OVER EVEN WHEN THE DRAWER PAID OUT MORE CASH THAN IT TOOK IN (DEF-1103, WO-32).** Ian: *“yes hand over all gcash”*. The office puts the missing cash back in the drawer with an ordinary transfer (Top up). Amends rows 145 and 157 on this one point: a day owes the sum of its cashier accounts, and an account below zero counts as zero instead of lowering the others. The reads stay derived from the ledger, and nothing else about oldest day first, shortages or the float changes. | It happened on 16 of Lipa’s last 86 days, and v1 already hands over all the online money on those days (read-only count) | Yes |
+| 629 | 2026-12-27 | **THE OPENING BALANCE IS NEVER A DAY'S TAKINGS (DEF-1108, WO-30).** BOSS ruling inside rows 144, 145 and 157: what the cashier's accounts already held when the books opened is custody, like a transfer, so it is left out of what 1 January owes. The entry, its date and the account balances do not change. December cash still in the drawer leaves it in January as an ordinary transfer on the day it is made. | Found on a scratch database with made-up figures: the first day owed its takings plus the whole opening, so an honest handover recorded a shortage of the opening amount, and a shortage is always charged to a person (row 253) | Yes |
+| 630 | 2026-12-26 | **ONE PHOTO BOX FOR EVERY PICTURE, AND A PICTURE OPENS INSIDE THE APP (T-791).** Ian: *“for the entire app all that requires photo share this photo place holder that has an upload icon inside this replaces tha need for an upload button for picture/images only”*, and *“when opening a picture contain it on app on modal or page dont open externallly or on new tab”*. A picture field is the shared photo box, never a separate upload button; files that are not pictures keep theirs. On a checklist, an item that needs no photo shows a white box with a state icon: orange clock waiting, green check done, red X rejected. | Ian, 26 Dec 2026, chat with BOSS | Yes |
 | 631 | 2026-12-30 | **A STORE CHARGE MARKED "SERVICE CHARGE FOR STAFF" IS HELD FOR STAFF (2160), NOT INCOME.** Every other store charge stays other income (4500). The mark is off by default and is copied onto each bill, so changing it later does not change paid bills. A refund of it lowers 2160, not sales. This settles the account question in row 612; row 612 still stands, no service charge is collected for now. | Applies rows 134 and 135; PR #734 | Yes |
 | 632 | 2026-12-30 | **A NEW DELIVERY COST NEVER CHANGES A SELLING PRICE BY ITSELF; A PRICE WORKED OUT FROM COST IS ROUNDED UP TO A WHOLE PESO.** An item may have a rule, cost plus pesos or cost plus a percent. When the cost moves, Prices shows the new price and a person who may set prices saves it. A typed price is always allowed, even with no cost, and wins over the rule. | Spec `docs/tasks/menu-cost-pricing-ux.md`, approved by Ian, 30 Dec 2026; PR #740 | Yes |
 | 633 | 2026-12-30 | **A SIZE WITH ITS OWN PRICE KEEPS IT WHEN THE MAIN ITEM'S PRICE CHANGES.** A size copies the main price only when it has no price yet, or its price equals the main price from before the change, and its copy switch is not off. A size priced by bundle or menu hour, or taken off sale, never copies. | Spec `docs/tasks/menu-cost-pricing-ux.md` section 5; PR #748 | Yes |
@@ -1972,6 +1977,15 @@ just a patch.**
 | 644 | 2027-01-01 | **ONE ITEM CAN BE SOLD BY THE PIECE AND BY THE PACK; STOCK STAYS IN THE ITEM'S OWN UNIT (T-795).** An item has at most one pack ("1 pack = 6 pcs"). A price setup gives a piece price and a pack price, and a wholesale line to an outside buyer is sold by either. Own stores and partner companies get no pack choice. Returns are counted in pieces and never add up to more than was billed. An order keeps the pack and price it was saved with. Row 374 stands: sizes counted on their own are separate items. | The owner's request of 31 Dec 2026, as written in docs/tasks/795-item-pack.md; PR #767 | Yes |
 | 645 | 2027-01-01 | **A VOUCHER GIVES FREE ITEMS, A PERCENT OFF OR PESOS OFF, WITH TERMS FROM TEMPLATES; A PERCENT OR PESO VOUCHER IS A DISCOUNT, FREE ITEMS STAY A MARKETING COST (T-801).** Changes row 554. Percent and peso vouchers post to 4920 Vouchers redeemed; the food cost of free items stays in 6650. One percent or peso voucher per bill, never with a senior or PWD discount, never any change back, with an optional minimum bill. Terms can be edited after issue; what a batch gives cannot. A changed template never changes issued vouchers. | Ian, 31 Dec 2026: "improve voucher page add a % discount, peso value, free items, add terms and conditions, templated terms so easy to attach to voucher and can also be edited if needed"; "yes to the voucher drawing and rules, show as discount"; PR #771 | Yes |
 | 646 | 2027-01-01 | **A PAGE'S STATUS MESSAGES SIT IN ONE BLACK STRIP BESIDE THE TITLE THAT OPENS OVER THE PAGE, ONE LINE PER STORE; WHAT A PAGE IS FOR SITS BEHIND THE (!) CIRCLE (T-802).** Warnings that something never ran, stopped or failed stay in sight as banners. Record details (store, date, status, amounts) stay visible. Sales days, Prepaid expenses and Fixed assets have it first; log pages are left out. Adds to row 642. | Ian, 1 Jan 2027: important ones "in one box which has different color like blk and white text", in a part "that does not push the pages content downwards"; PR #773 | Yes |
+| 647 | 2027-01-01 | **JANUARY'S RECEIPTS, ORDER TICKETS AND DINER COMMENTS ARE COPIED FROM THE OLD POS AS RECORDS ONLY (T-803).** They can be looked up in v2 and each day's receipts are compared with that day's sales total. They post nothing, move no stock and earn no points. Phone numbers and names are not copied. | Ian, 1 Jan 2027: "about the sales tickets and receipts it must be replayed from pos and customer app v1" | Yes |
+| 648 | 2027-01-01 | **THE PERSON WHO COUNTED PRESSES DONE; A MANAGER STILL SAVES OR CANCELS THE COUNT (T-804).** Done marks the count "Ready to check", stops its time limit and shows it on the manager's Home. A blank becomes 0 only when the manager saves. | Ian, 1 Jan 2027: "yes add the Done button, manager still does the final save" | Yes |
+| 649 | 2027-01-01 | **THE TABLE QR PRINTS BY ITSELF ONCE WHEN A DINE-IN TABLE STARTS; A RECEIPT DOES NOT LIST FREE FLAVORS (T-805).** One switch per cash register, on by default, on the POS Printer page and in Settings > Tablets. Nothing prints by itself when the customer app is off, or when the table started more than 15 minutes before the tablet synced. Sizes, paid extras and a flavor that changes the price stay on the receipt, because they explain the price. The QR link is the table code plus a short signature, so the squares are bigger. | Ian, 1 Jan 2027: "after every session start it must print the customer qr like v1"; "take out the flavor from the receipt its not needed"; the exceptions are BOSS rulings; PR #787 | Yes |
+| 650 | 2027-01-01 | **THE COMPANY LOGO GOES ON THE SALES RECEIPT ONLY (T-806).** 80 mm paper: logo left, text right. 58 mm paper: stacked in the middle. Not on the refund slip or the table QR slip. A receipt always prints, with or without the logo. | Ian, 1 Jan 2027, approved the preview | Yes |
+| 651 | 2027-01-01 | **AN AI MODEL THAT ITS PROVIDER RETIRES IS REPLACED BY ITSELF (T-807).** | Ian, 1 Jan 2027: "yes build the automatic ai model updates next"; PR #778 | Yes |
+| 652 | 2027-01-01 | **A BUDGET CAN REFUSE AN EXPENSE THAT GOES OVER IT (T-808).** Each cap has the switch "Block when over", on for new caps. Changes the older rule that a cap only warns. Employee food has its own category and its own cap. | Ian, 1 Jan 2027: "block over budget"; PR #782 | Yes |
+| 653 | 2027-01-02 | **EVERY DATE A PERSON READS OR TYPES IS mm/dd/yyyy (T-811).** A single digit gets its zero: 1/2/2027 becomes 01/02/2027. The month always comes first and is never guessed. The database and the links keep YYYY-MM-DD. | Ian, 2 Jan 2027: "for date i want the whole app to use mm/dd/yyyy format" | Yes |
+| 654 | 2027-01-02 | **A PARTNER COMPANY IS ADDED WITH THREE FIELDS: NAME, CODE AND TYPE; THE REST IS FILLED IN LATER (T-810).** Only the main company can add partner companies. A name that is already a customer on the books is refused at Add. | Ian, 2 Jan 2027: "can we simplify adding company with only kts basic info and other info can be furnished later"; the two limits are BOSS rulings | Yes |
+| 655 | 2027-01-02 | **SEATED GUESTS ARE NOT MOVED TO ANOTHER TABLE FOR NOW.** Only the number of guests and the package can be changed. | Ian, 2 Jan 2027: "no for now not covered they can only adjust count and package no transfer of guest to table" | Yes |
 
 ## 14. Amendment protocol
 

@@ -60,3 +60,6 @@ Also update: CAPABILITY-MATRIX (with the ✗ test), position defaults, classific
 - A supplier return from Receiving, and Add bill on a waiting delivery, are refused to anyone who is not a manager or the recorder, so no refusal tells them the number.
 - Every caller of `consume`: commissary dispatch and discrepancy, POS sale usage, production (save, post, edit), count commit, supplier return, usage and wastage, trade dispatch, trade returns. Only a supplier return and a count correction may take from Receiving.
 - The settings field is at Settings > Waiting goods.
+
+## Done, 25 Dec 2026
+PR #698, 9df1039dc, migration 0364, DEF-1093.

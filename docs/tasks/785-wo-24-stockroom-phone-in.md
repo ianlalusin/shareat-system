@@ -24,3 +24,8 @@ Not: barcode, offline, counting, prices or costs anywhere on this phone.
 Tests first: the switch off refuses sign-in and ends the session; a session from the phone cannot open another page or call another action; no cost and no recorded number in the page source; a lost reply then Confirm moves once; the other person never sees the first one's numbers.
 Browser proof at 360 and 412 wide: a match, a short count, more to come, an extra, no connection. Then Ian's test on the real phone.
 Also update: tablets page and README, kit ledgers, t687, t691, touch-target, SMOKETEST.
+
+## Done, 26 Dec 2026
+PR #702, 23820cddb, migration 0365. Also here: the third count of an item is final whatever the number (BOSS ruling; Ian may overrule), and the Waiting list shows "3 tries".
+Rulings on the builder's questions: the button reads "More coming" (two-word rule) and shows on a low count only, as WO-23's table says; the three tries stay per person; after 5 idle minutes the phone stays on /stockroom until Sign out.
+Owed: Ian's test on a real phone with "Add to home screen". Open: DEF-1097.

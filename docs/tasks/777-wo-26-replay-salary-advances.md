@@ -1,6 +1,6 @@
 # WO-26 / T-777 S7 - Copy January's salary advances from v1
 
-**Status:** spec, 26 Dec 2026 (BOSS). Parent: `docs/tasks/777-replay-r1c.md` §5 (order, wipe, totals, refusals) and §10. No migration.
+**Status:** done, 26 Dec 2026 (PR #706, live as 9af4ccf5b). Parent: `docs/tasks/777-replay-r1c.md` §5 (order, wipe, totals, refusals) and §10. No migration.
 **Goal:** after the January replay each person's 1230 balance at Lipa on 31 January equals what v1 says they owe, the till and the office safe moved on the same days, and nothing is posted twice.
 
 ## What v1 holds (Lipa, 1 Nov to 26 Dec, read-only counts, 281 records, 24 people)
@@ -73,3 +73,6 @@ Run them all, plus every existing replay test, `posting-patterns` checks and the
 
 ## Left out
 Advances of Malvar and Davao (they stay on v1); a per-person view on the match page (the script is enough for one run); any change to the live rules.
+
+## Done
+Built as written, with one audit action (`replay.salary_advance_landed`). Accepted: a replayed charge has no line in the person's history, and a wiped repayment leaves a 0.00 line there. Not proven: real v1 data, and the balance script end to end; both belong to the January rehearsal.
