@@ -10,8 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHttpCustomerData } from '../http-customer-data';
 import { CustomerProvider, useCart, useCustomerData, useSession } from '../provider';
 import { RequireSession } from '@/components/app-shell';
+import FeedbackPage from '@/app/feedback/page';
+import { createFixtureCustomerData } from '../fixture-data';
 import type { CustomerData } from '../customer-data';
 import type { TableSession } from '../types';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => undefined }), usePathname: () => '/feedback' }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -113,7 +117,7 @@ describe('WO-41 / T-813 - weak signal keeps session and cart; 410 ends it', () =
       };
       return createElement('p', null, s.session ? 'active' : 'none');
     }
-    await act(async () => root.render(createElement(CustomerProvider, { data }, createElement(Probe))));
+    await act(async () => root.render(createElement(CustomerProvider, { data, children: null }, createElement(Probe))));
     expect(ctxRef.session?.sessionId).toBe('sess-1');
     await act(async () => ctxRef.add());
     expect(ctxRef.cartSize).toBe(1);
@@ -130,11 +134,11 @@ describe('WO-41 / T-813 - weak signal keeps session and cart; 410 ends it', () =
     });
     await act(async () =>
       root.render(
-        createElement(CustomerProvider, { data }, createElement(RequireSession, null, createElement('p', null, 'inner'))),
+        createElement(CustomerProvider, { data, children: null }, createElement(RequireSession, null, createElement('p', null, 'inner'))),
       ),
     );
     expect(host.textContent).toContain('Thank you!');
-    expect(host.textContent).toContain('Your table is closed.');
+    expect(host.textContent).toContain('Your visit has ended.');
     expect(host.textContent).toContain('Rate us');
     expect(host.textContent).toContain('Join');
     expect(host.textContent?.toLowerCase()).not.toContain('paid');
@@ -153,11 +157,35 @@ describe('WO-41 / T-813 - weak signal keeps session and cart; 410 ends it', () =
     window.sessionStorage.setItem('shareat.customer.finished', JSON.stringify(old));
     await act(async () =>
       root.render(
-        createElement(CustomerProvider, { data: makeData() }, createElement(RequireSession, null, createElement('p', null, 'inner'))),
+        createElement(CustomerProvider, { data: makeData(), children: null }, createElement(RequireSession, null, createElement('p', null, 'inner'))),
       ),
     );
     expect(host.textContent).toContain('Join a table first');
     expect(window.sessionStorage.getItem('shareat.customer.finished')).toBeNull();
+  });
+
+  const FINISHED = { sessionId: 'sess-old', participantId: 'part-old', storeName: 'SharEat Practice', tableLabel: 'Table 1', closedAt: Date.now() };
+
+  it('no Rate us once this phone sent its stars', async () => {
+    window.sessionStorage.setItem('shareat.customer.finished', JSON.stringify({ ...FINISHED, rated: true }));
+    await act(async () => root.render(createElement(CustomerProvider, { data: makeData(), children: null }, createElement(RequireSession, null, createElement('p', null, 'inner')))));
+    expect(host.textContent).toContain('Thank you!');
+    expect(host.textContent).not.toContain('Rate us');
+  });
+
+  it('feedback after the end goes out with the finished visit\'s ids and is remembered as sent', async () => {
+    window.sessionStorage.setItem('shareat.customer.finished', JSON.stringify(FINISHED));
+    const submitFeedback = vi.fn<CustomerData['submitFeedback']>(async () => ({ ok: true, value: { managerAlerted: false, googleReviewUrl: null } }));
+    await act(async () => root.render(createElement(CustomerProvider, { data: makeData({ submitFeedback }), children: null }, createElement(FeedbackPage))));
+    await act(async () => host.querySelectorAll<HTMLElement>('[role="radio"], input[type="radio"]')[4]!.click());
+    await act(async () => [...host.querySelectorAll('button')].find((b) => /^send/i.test((b.textContent ?? '').trim()))!.click());
+    expect(submitFeedback).toHaveBeenCalledWith('sess-old', 'part-old', 5, '', undefined);
+    expect(JSON.parse(window.sessionStorage.getItem('shareat.customer.finished')!)).toMatchObject({ rated: true });
+  });
+
+  it('the demo data ends a table it no longer knows, so a reload does not leave the phone stuck', async () => {
+    const r = await createFixtureCustomerData().getMenu('unknown');
+    expect(r).toMatchObject({ ok: false, ended: true });
   });
 
   it('joining again clears the finished visit', async () => {
@@ -175,7 +203,7 @@ describe('WO-41 / T-813 - weak signal keeps session and cart; 410 ends it', () =
       joinFn = () => s.setSession(SESSION);
       return createElement('p', null, s.session ? 'active' : 'none');
     }
-    await act(async () => root.render(createElement(CustomerProvider, { data: makeData() }, createElement(Probe))));
+    await act(async () => root.render(createElement(CustomerProvider, { data: makeData(), children: null }, createElement(Probe))));
     await act(async () => joinFn());
     expect(window.sessionStorage.getItem('shareat.customer.finished')).toBeNull();
   });

@@ -119,7 +119,7 @@ export function RequireSession({ children }: { children: ReactNode }) {
   if (!ready) return <SkeletonRows rows={3} label="Loading" />;
   if (!session && finished) {
     return (
-      <EmptyState icon={<Utensils aria-hidden="true" />} title="Thank you!" hint="Your table is closed.">
+      <EmptyState icon={<Utensils aria-hidden="true" />} title="Thank you!" hint="Your visit has ended. Still at the table? Ask your server for a new slip.">
         <div className="flex w-full flex-col gap-2">
           {finished.rated ? null : (
             <Link href="/feedback" className={buttonClass('primary', 'w-full')}>
