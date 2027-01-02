@@ -17,6 +17,7 @@ import { assertFieldRules } from '../shared/field-rules-assert';
 import { gone, refuse } from '../shared/refusal';
 import { bareRow, priceOf } from './price';
 import { storedLabel, whyNotReplaced } from './replace';
+import { isLeftOut, isNewModel } from './worth-showing';
 import {
   authorizeHub,
   masterKeyOf,
@@ -88,6 +89,8 @@ export interface AiHubView {
   lastCheckedAt: Date | null;
   providers: AiProviderView[];
   models: AiModelView[];
+  /** Some stored models were left off `models` as not worth picking. */
+  olderHidden: boolean;
   /** The active models, first choice first. */
   order: { provider: AiProvider; model: string; label: string; priority: number }[];
   settings: { enabled: boolean; autoReplace: boolean; monthlyCapPesos: number; dailyLimitPerPerson: number; pesosPerUsd: string; warnAtPercent: number; saved: boolean };
@@ -116,7 +119,8 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
 
   const storedOf = new Map(stored.map((m) => [`${m.provider}/${m.model}`, m]));
   const listed = MODEL_CATALOGUE.map((c) => ({ provider: c.provider as AiProvider, model: c.model }));
-  const unlisted = stored.filter((m) => !offeredModel(m.provider, m.model)).map((m) => ({ provider: m.provider as AiProvider, model: m.model }));
+  const leftOut = new Set(stored.filter((m) => isLeftOut(m, stored)));
+  const unlisted = stored.filter((m) => !offeredModel(m.provider, m.model) && !leftOut.has(m)).map((m) => ({ provider: m.provider as AiProvider, model: m.model }));
   const models: AiModelView[] = [...listed, ...unlisted].map(({ provider, model }) => {
     const row = storedOf.get(`${provider}/${model}`);
     const hasKey = keyOf.has(provider);
@@ -130,7 +134,7 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
       centsPerMillionIn: price.centsPerMillionIn,
       centsPerMillionOut: price.centsPerMillionOut,
       priceNeeded: price.source === 'standin',
-      isNew: !!row?.foundAt && Date.now() - row.foundAt.getTime() < NEW_FOR_MS,
+      isNew: !!row && isNewModel(row, stored),
       since: row?.releasedAt ?? row?.foundAt ?? null,
       retired: !!row?.retiredAt,
       replaced: row?.replacesModel && row.replacedAt ? { label: storedLabel(stored.find((x) => x.provider === provider && x.model === row.replacesModel) ?? { provider, model: row.replacesModel, label: null }), on: row.replacedAt } : null,
@@ -158,6 +162,7 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
     lastCheckedAt: keys.reduce<Date | null>((latest, k) => (k.modelsReadAt && (!latest || k.modelsReadAt > latest) ? k.modelsReadAt : latest), null),
     providers,
     models,
+    olderHidden: [...leftOut].some((m) => !m.retiredAt && keyOf.has(m.provider as AiProvider)),
     order,
     settings: {
       enabled: settings.enabled,
@@ -179,9 +184,6 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
     },
   };
 }
-
-/** How long a found model wears the "New" badge. */
-const NEW_FOR_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** The Home tile: switched-on models that still need a price or are retired. Zero for anyone who may not use the hub. */
 export async function countAiModelsToCheck(tx: Tx, actor: Actor): Promise<number> {

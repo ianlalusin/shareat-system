@@ -167,7 +167,7 @@ describe('T-807 a 404 replaces a retired model', () => {
     retire(n);
     await expect(ask(f, n)).rejects.toBeTruthy();
     expect(await active(f.orgId)).toEqual([OLD]);
-    expect((await models(f.orgId)).map((m) => m.model)).toEqual([OLD, NEW, NEWER_SONNET, 'claude-sonnet-5-5'].sort());
+    expect((await models(f.orgId)).map((m) => m.model)).toEqual([OLD, NEW, NEWER_SONNET, 'claude-sonnet-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'].sort());
     expect(await replaced(f.orgId)).toHaveLength(0);
   });
 
@@ -278,6 +278,10 @@ describe('T-807 what the screen and the Home tile are told', () => {
     const f = await ready('view', n);
     const count = (who = f.sup) => asOrg(f.orgId, (tx) => countAiModelsToCheck(tx, who));
     expect(await count()).toBe(0);
+    // the first read of a list marks nothing New
+    n.ids = [OLD, 'claude-sonnet-4'];
+    await checkModelsNow(runnerFor(f.orgId), f.sup, deps(n));
+    await setChecked(f, '2 hours');
     retire(n);
     n.status.set(NEW, 500);
     await expect(ask(f, n)).rejects.toBeTruthy();
