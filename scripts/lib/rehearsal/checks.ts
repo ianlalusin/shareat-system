@@ -161,6 +161,17 @@ export async function checkPostPurge(
   return { ok: failures.length === 0, failures };
 }
 
+/** Every post-condition of a committed purge: the checks above and one C2 row per organisation. Used after the purge and when a stopped practice goes on. */
+export async function checkPurged(sql: Sql, start: StartSnapshot, o: { conversionDate: string }): Promise<{ ok: boolean; lines: string[]; detail: string }> {
+  const post = await checkPostPurge(sql, start, o);
+  const noC2 = await sql<{ id: string }[]>`
+    select o.id::text as id from organizations o
+    where not exists (select 1 from cutover_steps c where c.org_id = o.id and c.step_code = 'C2')`;
+  const lines = post.failures.map((f) => `post-purge ${f.check}: ${f.detail}`);
+  if (noC2.length > 0) lines.push(`post-purge c2_recorded: no C2 row for organisation(s) ${noC2.map((x) => x.id).join(', ')}`);
+  return { ok: post.ok && noC2.length === 0, lines, detail: post.failures.map((f) => `${f.check}: ${f.detail}`).join(' | ') || 'ok' };
+}
+
 // ---------------------------------------------------------------------------------------------- I11
 
 /**
