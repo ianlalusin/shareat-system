@@ -41,6 +41,8 @@ export interface ServerLine {
   id: string;
   kind: string;
   name: string;
+  /** T-805: the name without flavours, for the receipt; an older server answer lacks it. */
+  receiptName?: string;
   qty: number;
   unitPrice: string | null;
   kitchenStatus: string;

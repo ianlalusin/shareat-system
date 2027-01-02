@@ -14,9 +14,9 @@ import { standLabel } from '../pos/stand-label';
 import { isUniqueViolation, lockOpenSession } from '../pos/order';
 import { audit, requireContext, uuidInput } from '../pos/shared';
 import { loadRuleBook } from '../business-rules/rules';
-import { refuse } from '../shared/refusal';
+import { RefusalError, refuse } from '../shared/refusal';
 import { DINER_CODE_ALPHABET, DINER_CODE_ATTEMPTS, DINER_CODE_LENGTH } from './constants';
-import { DINER_SENTENCES, DinerRefusal, dinerRefusal } from './refusal';
+import { DinerRefusal, dinerRefusal } from './refusal';
 import { joinUrlFor, type JoinLinkDeps } from './qr';
 import { storeAllowsDiner } from './switches';
 
@@ -60,8 +60,11 @@ async function gate(tx: Tx, actor: Actor, input: DinerCodeInput) {
   const rules = await readCustomerRules(tx, actor.orgId);
   const store = await dinerJoinRepo.getStoreForDiner(tx, actor.orgId, storeId); // the staff role reads the same columns
   // T-727 rule 1: the org switch AND the store's switch AND the POS mode, through the one shared helper.
-  if (!rules.appEnabled || !store || !storeAllowsDiner(store)) throw refuse('diner: customer app or store switch off', DINER_SENTENCES.DINER_OFF);
-  const session = await lockOpenSession(tx, actor.orgId, storeId, sessionId);
+  if (!rules.appEnabled || !store || !storeAllowsDiner(store)) throw dinerRefusal('DINER_OFF', 'customer app or store switch off');
+  const session = await lockOpenSession(tx, actor.orgId, storeId, sessionId).catch((err: unknown) => {
+    // typed, so a slip printing by itself can tell a table that is already closed from a fault; the sentence stays the same
+    throw err instanceof RefusalError ? new DinerRefusal('DINER_ENDED', err.message, err.userMessage) : err;
+  });
   if (session.mode !== 'dine_in' || session.standId === null) throw refuse('diner: code on a take-out order', 'Only an open dine-in table has a table code.');
   const stand = await posV2Repo.getStand(tx, actor.orgId, storeId, session.standId);
   return { storeId, sessionId, session, rules, storeName: store.name, tableLabel: standLabel({ number: stand?.number, name: stand?.name }) };
@@ -89,7 +92,7 @@ const viewOf = (g: { storeId: string; sessionId: string; storeName: string; tabl
   code: row.code,
   version: row.version,
   expiresAt: row.expiresAt,
-  joinUrl: joinUrlFor({ storeId: g.storeId, sessionId: g.sessionId, version: row.version, expiresAt: row.expiresAt }, link),
+  joinUrl: joinUrlFor(row, link),
   tableLabel: g.tableLabel,
   storeName: g.storeName,
 });

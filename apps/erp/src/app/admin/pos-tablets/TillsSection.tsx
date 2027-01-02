@@ -84,6 +84,10 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
                     <input type="hidden" name="autoPrintReceiptSent" value="1" form={`printer-${t.id}`} />
                     <SwitchField name="autoPrintReceipt" form={`printer-${t.id}`} defaultOn={t.autoPrintReceipt} label={`Print automatically at payment for cash register ${t.terminalNo}`} text="Print automatically at payment" />
                   </span>
+                  <span className="inline-flex items-center">
+                    <input type="hidden" name="autoPrintTableCodeSent" value="1" form={`printer-${t.id}`} />
+                    <SwitchField name="autoPrintTableCode" form={`printer-${t.id}`} defaultOn={t.autoPrintTableCode} label={`Print table QR when a table starts for cash register ${t.terminalNo}`} text="Print table QR when a table starts" />
+                  </span>
                   <form id={`printer-${t.id}`} action={setTillPrinterAction}>
                     <input type="hidden" name="storeId" value={store.id} />
                     <input type="hidden" name="returnTo" value={returnTo} />

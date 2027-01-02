@@ -4,6 +4,8 @@
  * sale is already saved, so a failure is a result ('failed'), not an exception.
  */
 import { installPrinterBridge, printerErrorMessage } from './native';
+import { slipLines, tableSlip, type TableSlip, type TableSlipView } from './table-slip';
+import type { PrintLayout } from './types';
 
 export type PrintResult = 'printed' | 'fallback' | 'failed';
 
@@ -13,6 +15,7 @@ export interface PrintOptions {
 
 interface ShareatPrinterPlugin {
   print(lines: string[], opts: PrintOptions): void | Promise<void>;
+  printTableCode(slip: TableSlip): Promise<void>;
 }
 
 const ROOT_ID = 'pos-print-root';
@@ -37,19 +40,29 @@ export const printFailedNotice = (base: string): string => (lastFailure ? `${las
 
 export async function printLines(lines: string[], opts: PrintOptions): Promise<PrintResult> {
   const plugin = getPlugin();
-  if (plugin) {
-    try {
-      await plugin.print(lines, opts);
-      lastFailure = null;
-      return 'printed';
-    } catch (err) {
-      // C-10: keep the reason (paper out, printer not reachable, ...) for the sentence, and log it.
-      console.error('[pos print] the printer plugin failed', err);
-      lastFailure = printerErrorMessage(err);
-      return 'failed';
-    }
-  }
+  if (plugin) return onPlugin(async () => plugin.print(lines, opts));
   return browserPrint(lines);
+}
+
+async function onPlugin(job: () => Promise<void>): Promise<PrintResult> {
+  try {
+    await job();
+    lastFailure = null;
+    return 'printed';
+  } catch (err) {
+    // C-10: keep the reason (paper out, printer not reachable, ...) for the sentence, and log it.
+    console.error('[pos print] the printer plugin failed', err);
+    lastFailure = printerErrorMessage(err);
+    return 'failed';
+  }
+}
+
+/** T-805: a table's slip. In the tablet app, with a join link, it carries the QR; otherwise it is the words-only slip. Never throws. */
+export async function printTableSlip(view: TableSlipView, layout: PrintLayout): Promise<PrintResult> {
+  const plugin = getPlugin();
+  const slip = plugin ? tableSlip(view) : null;
+  if (plugin && slip) return onPlugin(() => plugin.printTableCode(slip));
+  return printLines(slipLines(view, layout), { copies: 1 });
 }
 
 /**

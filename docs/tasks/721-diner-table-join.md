@@ -7,9 +7,9 @@ A diner at an open dine-in table joins that table's session from their phone by 
 
 ## Rules (copied from v1, with the v2 improvements marked NEW)
 1. A code is issued only for an OPEN `table_sessions` row with mode `dine_in` (never take-out). (v1: dine-in/package only.)
-2. Code: 6 chars from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, unique among LIVE codes of the org. QR: `{DINER_BASE_URL}/join?t=<b64url(JSON{s:storeId,i:sessionId,v:version,e:expSeconds})>.<HMAC-SHA256 first 16 bytes, b64url>` keyed by a new env secret `DINER_JOIN_SECRET` (≥32 chars). `DINER_BASE_URL` is env (a host, not a business value).
+2. Code: 6 chars from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, unique among LIVE codes of the org. QR (T-805): `{DINER_BASE_URL}/join?t=<the 6-character code><8 characters of signature>`, the signature being the first 40 bits of HMAC-SHA256 over `diner-join-qr2:<code>`, written in the code alphabet, keyed by a new env secret `DINER_JOIN_SECRET` (≥32 chars). `DINER_BASE_URL` is env (a host, not a business value).
 3. Life: a code expires at issue + the store's `customer.join_code_hours` (business rule, ERP "Customer app" group, default 2) OR when the session stops being open, whichever first. NEW: closing/voiding the table ends it at once.
-4. Re-issue (POS "New code") bumps the session's join `version`, expires the old code, and revokes every participant (they must re-join). The QR's `v` must equal the live version ("Use the latest slip.").
+4. Re-issue (POS "New code") bumps the session's join `version`, expires the old code, and revokes every participant (they must re-join). The old slip's QR carries the old code, which is no longer live, so it answers "ended" (T-805).
 5. Seat limit = the session's billed heads (`billedHeads`, greatest of cashier/server heads). A device re-joining keeps its slot. A full table is refused: "This table is full. Ask your server."
 6. A participant = one device (HMAC of a device cookie). Diners have no person row.
 7. Wrong-code limits (security constants in ONE file, not business values): 40 wrong tries per 10 min per IP (/64 for IPv6), 30 per 10 min per code value. Only wrong codes count.
@@ -33,10 +33,10 @@ A diner at an open dine-in table joins that table's session from their phone by 
 - ERP: the two business rules appear in Settings > Business rules "Customer app". (Code list/clear page is C6, not here.)
 
 ## Plain refusals (all user-facing text)
-Wrong code: "That code doesn't match an open table. Check the slip or ask your server." Expired/ended: "This table's code has ended. Ask your server for a new slip." Old QR: "Use the latest slip from your server." Too many tries: "Too many tries. Wait a few minutes, then try again." Full: rule 5. Off: rule 8.
+Wrong code: "That code doesn't match an open table. Check the slip or ask your server." Expired/ended: "This table's code has ended. Ask your server for a new slip." Too many tries: "Too many tries. Wait a few minutes, then try again." Full: rule 5. Off: rule 8.
 
 ## Tests (each must fail if its rule is removed)
-Issue refused for take-out / paid / voided / app off / POS mode off; code format + uniqueness among live codes; expiry at hours and at session close; re-issue revokes participants and old QR `v`; seat limit = billed heads, re-join keeps slot, full refused; wrong-try limits per IP and per code (only wrong tries count); diner role cannot read table_session_lines or any other table (RLS/grant test); purge nulls device/IP 24 h after close; lobby hand-off URL set; production guard never returns fixture data; capability: a person without record_sale cannot issue. Migration/RLS/classification guards; t398 FK census; seed pins; audit catalogue ceilings (t402-s1b, t453); t440 live-check + t440-s9 auth-first; spacing/touch/form-grid censuses.
+Issue refused for take-out / paid / voided / app off / POS mode off; code format + uniqueness among live codes; expiry at hours and at session close; re-issue revokes participants and the old QR; seat limit = billed heads, re-join keeps slot, full refused; wrong-try limits per IP and per code (only wrong tries count); diner role cannot read table_session_lines or any other table (RLS/grant test); purge nulls device/IP 24 h after close; lobby hand-off URL set; production guard never returns fixture data; capability: a person without record_sale cannot issue. Migration/RLS/classification guards; t398 FK census; seed pins; audit catalogue ceilings (t402-s1b, t453); t440 live-check + t440-s9 auth-first; spacing/touch/form-grid censuses.
 
 ## Bible
 §13 next free row, 6 pipes, `npm run toc`.

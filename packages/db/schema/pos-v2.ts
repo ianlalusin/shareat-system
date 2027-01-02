@@ -191,6 +191,8 @@ export const posTerminals = pgTable(
     receiptCopies: smallint('receipt_copies').notNull().default(1),
     /** T-671 S3 (0307): print the receipt automatically at payment. Default false, like v1 (Ian, 2 Dec 2026); when off the receipt screen shows a Print receipt button. */
     autoPrintReceipt: boolean('auto_print_receipt').notNull().default(false),
+    /** T-805 (migration 0378): print the table's QR slip by itself when a table starts; on by default, as v1 always does. */
+    autoPrintTableCode: boolean('auto_print_table_code').notNull().default(true),
     createdBy: personCol('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }),

@@ -7,6 +7,7 @@
  * so another app (GrabFood) can use the printer between jobs. A failure THROWS from `print`; `adapter.printLines` turns it into 'failed'.
  */
 import { getMeta, setMeta } from '@/lib/pos-device/meta';
+import { qrSizeFor, type TableSlip } from './table-slip';
 
 export const PRINTER_META_KEY = 'app.printer';
 
@@ -29,6 +30,8 @@ export interface ThermalPrinterPlugin {
   connectBluetoothPrinter(opts: { address: string }): Promise<void>;
   disconnectBluetoothPrinter(): Promise<void>;
   printReceipt(opts: { text: string; widthMm: number; cut: boolean; beep: boolean; encoding: string; font: string }): Promise<void>;
+  /** In every build of the app (it prints v1's PIN slip): text, a QR, text. */
+  printPinSlip(opts: { top: string; bottom: string; qrData: string; qrMode: 'native'; qrSize: number; qrModules: number; qrImageBase64: string; paperWidthMm: number; encoding: string }): Promise<void>;
 }
 
 interface CapacitorWindow {
@@ -60,6 +63,71 @@ export function printerErrorMessage(e: unknown): string {
 
 export const NO_PRINTER_CHOSEN = 'No printer chosen yet. Open the Printer screen and pick one.';
 
+let queue: Promise<unknown> = Promise.resolve();
+
+/** Longer than any real slip takes. A printer that froze mid-job must not hold every later receipt. */
+export const PRINT_JOB_LIMIT_MS = 60_000;
+
+/** A job is told when it was given up, so one that wakes up late prints nothing and does not disconnect the job after it. */
+type Job = (givenUp: () => boolean) => Promise<void>;
+
+async function withinLimit(job: Job): Promise<void> {
+  let over = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      over = true;
+      reject(new Error('the printer device did not answer in time'));
+    }, PRINT_JOB_LIMIT_MS);
+  });
+  try {
+    await Promise.race([job(() => over), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** One print job at a time: every job connects and disconnects the one printer, which would cut another off. A failed or frozen job does not block the next. */
+function inTurn(job: Job): Promise<void> {
+  const run = queue.then(() => withinLimit(job));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+/** Connect, send, and always disconnect once a connect was tried. */
+function printJob(plugin: ThermalPrinterPlugin, saved: SavedPrinter, send: () => Promise<void>): Promise<void> {
+  return inTurn(async (givenUp) => {
+    try {
+      await plugin.connectBluetoothPrinter({ address: saved.address });
+      if (!givenUp()) await send();
+    } finally {
+      try {
+        if (!givenUp()) await plugin.disconnectBluetoothPrinter();
+      } catch {
+        /* a disconnect that fails must not hide the print result */
+      }
+    }
+  });
+}
+
+/** The table's slip with its QR, on the saved printer's paper. Throws on any failure. */
+export async function printSlipViaPlugin(plugin: ThermalPrinterPlugin, saved: SavedPrinter | null, slip: TableSlip): Promise<void> {
+  if (!saved?.address) throw new Error(NO_PRINTER_CHOSEN);
+  await printJob(plugin, saved, () =>
+    plugin.printPinSlip({
+      top: forPrinter(slip.top),
+      bottom: forPrinter(slip.bottom),
+      qrData: slip.qrData,
+      qrMode: 'native',
+      qrSize: qrSizeFor(slip.qrModules, saved.widthMm),
+      qrModules: slip.qrModules,
+      qrImageBase64: '',
+      paperWidthMm: saved.widthMm,
+      encoding: 'CP437',
+    }),
+  );
+}
+
 /** Print `lines` `copies` times. Throws on any failure; the disconnect always runs once a connect was tried. */
 export async function printViaPlugin(
   plugin: ThermalPrinterPlugin,
@@ -70,18 +138,11 @@ export async function printViaPlugin(
   if (!saved?.address) throw new Error(NO_PRINTER_CHOSEN);
   const text = lines.map(forPrinter).join('\n');
   const count = Math.max(1, Math.floor(copies) || 1);
-  try {
-    await plugin.connectBluetoothPrinter({ address: saved.address });
+  await printJob(plugin, saved, async () => {
     for (let i = 0; i < count; i++) {
       await plugin.printReceipt({ text, widthMm: saved.widthMm, cut: true, beep: i === 0, encoding: 'CP437', font: saved.font });
     }
-  } finally {
-    try {
-      await plugin.disconnectBluetoothPrinter();
-    } catch {
-      /* a disconnect that fails must not hide the print result */
-    }
-  }
+  });
 }
 
 /** Define `window.ShareatPrinter` when the plugin exists. Safe to call twice; returns whether the bridge is in place. */
@@ -92,6 +153,7 @@ export function installPrinterBridge(load: () => Promise<SavedPrinter | null> = 
   if (w.ShareatPrinter) return true;
   w.ShareatPrinter = {
     print: async (lines: string[], opts: { copies: number }) => printViaPlugin(plugin, await load(), lines, opts.copies),
+    printTableCode: async (slip: TableSlip) => printSlipViaPlugin(plugin, await load(), slip),
   };
   return true;
 }
