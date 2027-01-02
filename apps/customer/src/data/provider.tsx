@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { newId } from '@/lib/ids';
+import { newUuid } from '@/lib/ids';
 import * as cartOps from '@/lib/cart';
 import type { Cart, Pick } from '@/lib/cart';
 import type { CustomerData } from './customer-data';
@@ -133,7 +133,7 @@ export function CustomerProvider({ children, data: injected }: { children: React
   useEffect(() => {
     let id = readStorage('local', DEVICE_KEY);
     if (!id) {
-      id = newId('dev');
+      id = `dev-${newUuid()}`;
       writeStorage('local', DEVICE_KEY, id);
     }
     setDeviceId(id);
@@ -154,11 +154,12 @@ export function CustomerProvider({ children, data: injected }: { children: React
     };
   }, [source]);
 
-  // The newest status change pushed for this table shows in the notice strip. No polling.
+  // The newest status change pushed for this table shows in the notice strip. An event with no order is only the 5-second "read again" tick, not news.
   const sessionId = session?.sessionId ?? null;
   useEffect(() => {
     if (!sessionId) return;
     return source.subscribe(sessionId, (event) => {
+      if (!event.orderId) return;
       noticeSeq.current += 1;
       setNotice({ id: noticeSeq.current, text: STATUS_TEXT[event.status] });
     });

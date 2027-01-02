@@ -10,7 +10,7 @@ import type { MenuItem, OrderLine } from '@/data/types';
 import { cartSummary, lineUnit } from '@/lib/cart-view';
 import { lineKey, toOrderLines } from '@/lib/cart';
 import { peso } from '@/lib/format';
-import { newId } from '@/lib/ids';
+import { newUuid } from '@/lib/ids';
 import { MOTION, stagger } from '@/lib/motion';
 import { clock } from '@/lib/refill-wait';
 import { useCountdown } from '@/lib/use-countdown';
@@ -73,7 +73,7 @@ export function CartView({ panel = false }: { panel?: boolean }) {
     setError(null);
     let allSent = true;
     for (const s of sections) {
-      const id = (requestIds.current[s.kind] ??= newId('req'));
+      const id = (requestIds.current[s.kind] ??= newUuid());
       const r = await data.placeOrder(session.sessionId, toOrderLines({ lines: s.lines }), id, s.kind);
       if (!r.ok) {
         setError({ text: r.reason, cooldown: r.retryAfterMs !== undefined });
