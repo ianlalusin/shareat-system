@@ -12,7 +12,7 @@ import { Dialog, Table, Td, NumTd, Th } from '@/components/ui';
 // Imported from the file itself (not the barrel) so the touch-target census can read the class statically.
 import { ROW_LINK_STRETCH } from '@/components/ui/Table';
 import { peso } from '@/lib/format';
-import { printLines, type PrintResult } from '@/lib/pos-print/adapter';
+import { printFailedNotice, printLines, type PrintResult } from '@/lib/pos-print/adapter';
 import type { PrintLayout } from '@/lib/pos-print/types';
 import { usePos } from '../_shell/pos-context';
 import { CorrectPayment } from './CorrectPayment';
@@ -139,7 +139,7 @@ function ReceiptDialog({ row, paired, storeId, tenders, canApprove, context, lay
     }
     // The paper gets the full ID numbers (a paired tablet only); the screen never had them.
     const result = await (print ?? printLines)(shown.printText, { copies: 1 });
-    setNotice(result === 'failed' ? REPRINT_FAILED : null);
+    setNotice(result === 'failed' ? printFailedNotice(REPRINT_FAILED) : null);
   };
   return (
     <Dialog
