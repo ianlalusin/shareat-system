@@ -8,7 +8,24 @@
 RULES.md is a digest and cites the bible for every rule. **The bible wins any
 disagreement** — if they differ, RULES.md is stale and that is a bug.
 
-This file exists so that any agent — Claude Code, Codex, Cursor, or anything else — lands on
+## Which role are you?
+
+| You are | When | Your part |
+|---|---|---|
+| **BOSS** | Ian opened you as the main chat (any app, Antigravity included) | Plans, writes specs, reserves numbers, reviews, merges, talks to Ian. Writes no feature code itself |
+| **Builder** | You were given a spec or a work order | Builds it in its own worktree and branch, commits, reports. Never merges |
+| **Auditor** | You were asked to review a branch | Reads only. Always a **fresh** chat or subagent, never the one that built it |
+
+**BOSS starts here:** `C:\Users\ianla\webapps\shareat-coord\antigravity-move\START-HERE.md` (private, on Ian's
+laptop: what is running, what waits, every standing ruling), then `shareat-coord\BOARD.md`.
+Never copy anything from `shareat-coord` into this repository: **this repository is public.**
+
+`.claude/skills/*/SKILL.md` and `.claude/agents/*.md` are plain instructions for every app, not only
+Claude Code. If your app does not load them itself, open the file and follow it: `wrap-up`,
+`daily-review`, `knowledge-intake`, and the helpers `shareat-builder`, `shareat-auditor`,
+`shareat-planner`, `shareat-sweeper`. A tool they name that you do not have: do the step by hand and say so.
+
+This file exists so that any agent — Claude Code, Codex, Antigravity, Cursor, or anything else — lands on
 the same rules. It is a pointer, not a second source of truth. **`PROJECT_BIBLE.md` is the
 authority**; if this file and the bible ever disagree, the bible wins and this file is a bug.
 
@@ -140,17 +157,47 @@ opening it. Read them as *requirements*, not as design (bible section 1.2b).
 > The smoketest is not ceremony. A green build and green tests have already shipped an app
 > that could not start.
 
+## Merging, pushing and machines (Ian's standing rules)
+
+- **Merge every green PR without asking, one at a time** (Ian, 29 Oct 2026). Green means every check
+  passed on the PR's current head and it is 0 commits behind `main`. A merge deploys: wait for Deploy and
+  check `https://erp2.shareat.net/api/health` shows the new commit before the next one.
+- Never `gh pr merge --auto` (it skips the checks with Ian's login), never force-push, never `--no-verify`.
+- **Migrations merge in number order.** A lower number merged after a higher one is silently skipped.
+- Money, permission, stock and schema work gets an auditor's read-only pass before its PR is queued.
+- Before a PR, run ALL of `tests/unit`: the repo-wide guards there are what builders miss.
+- Builds and tests run on the PC named BIBO first. On the laptop: one builder, single test files, never above
+  90% memory. The PC named DELL takes light work only.
+- Never print a value from `.env.local`, a database address, or any part of a password, even masked.
+- No agent reads or writes production data. Ian types server steps himself.
+- Files are LF. Check that a changed file holds no CR and no literal backspace byte (`\x08`).
+
+## Screens (Ian's standing rules; a guard test holds most of them)
+
+- Build from the shared parts in `apps/erp/src/components/ui`. Fix a shared part once, never page by page.
+- Compact: no spare white space. Lists are tables on desktop and tablet, cards only on phones. Square table corners.
+- Buttons: 1 or 2 words, side by side, no arrows, at most 3 controls on a row. One Edit per record, saved all or nothing.
+- The busiest card comes first. Long explanations sit behind the "!" circle; errors, amounts and warnings stay visible.
+- No business setting is hard-coded: each has a screen to change it. PIN length and lockouts are the fixed exception.
+- Say "check the internet" only when the device is offline. Otherwise show the server's own refusal.
+- Look at the real screen at desktop and 390 px before calling it done, and show Ian a picture.
+
+## Next.js here is newer than your training
+
+APIs, conventions and file structure may differ. Read the guide in `node_modules/next/dist/docs/` before writing
+code, and heed deprecation notices.
+
 ## Layout
 
 ```
 packages/   core (money·datetime·logger·env) · db (schema·migrations·client)
-apps/       erp 9008 · customer 9004 · website 9007
+apps/       erp 9008 · customer 9010 · website 9007
 docs/       decisions/ · discovery/ · plans/ · tasks/
 ```
 
 Ports are reserved and never shared. Never pass a different `-p`.
 
-## ⭐ Building from a work order (apps outside Claude Code)
+## ⭐ Building from a work order
 
 If you were pointed at a **work order** (Ian, 2026-11-06), you are a **builder**. The work order is
 your whole brief, written so you need no memory of this project. The format is
@@ -239,6 +286,8 @@ on a branch, and never touches `main`. This one is a closer.
 
 ## Communication rules (Ian)
 
+- **Use plain words** (Ian, 2026-10-13: beginner coding knowledge). Explain a technical term the first time. Say what a
+  thing means for the business. When he must decide: the options, what each changes, and which you recommend.
 - **Be concise.** Lead with the point, the problem, or the decision. No fluff, no recaps, no over-explaining.
 - **Flag token-heavy approaches first.** If a request will burn more tokens than a cheaper alternative, stop and give the cheaper option with a 1-line trade-off so Ian can pick.
 - **Teach non-negotiable standards.** Ian is self-taught (vibe coding). Whenever a request touches a non-negotiable practice or risks data, money, security, or integrity, call it out briefly: what the standard is, why it matters, and the safe way.
