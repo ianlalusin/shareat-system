@@ -206,6 +206,21 @@ describe('T-721 join - the code, the seats, the re-issue', () => {
     expect(await codeOf(joinCode(f, v.code, 'a'))).toBe('DINER_ENDED');
   });
 
+  it('✅ a code that ran out and was made again: the same phone joins again, as a new participant; the old one is signed out (DEF-1125) [kills: the live-device unique index refusing the phone for the rest of the meal]', async () => {
+    const f = await fixture();
+    await appOn(f);
+    const s = await openTable(f);
+    const v1 = await issue(f, s);
+    const first = await joinCode(f, v1.code, 'dev-long-meal');
+    await sql`update diner_join_codes set issued_at = now() - interval '3 hours', expires_at = now() - interval '1 hour' where session_id = ${s}`;
+    const v2 = await issue(f, s);
+    expect(v2.version).toBe(2);
+    const again = await joinCode(f, v2.code, 'dev-long-meal');
+    expect(again.participantId).not.toBe(first.participantId);
+    const [old] = await sql<{ revoked: boolean }[]>`select revoked_at is not null as revoked from diner_participants where id = ${first.participantId}`;
+    expect(old!.revoked).toBe(true);
+  });
+
   it('✗ closing the table ends the code and every participant\'s later calls at once [kills: rule 3 close]', async () => {
     const f = await fixture();
     await appOn(f);
