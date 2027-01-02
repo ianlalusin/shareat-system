@@ -16,7 +16,7 @@ import { audit, requireContext, uuidInput } from '../pos/shared';
 import { loadRuleBook } from '../business-rules/rules';
 import { refuse } from '../shared/refusal';
 import { DINER_CODE_ALPHABET, DINER_CODE_ATTEMPTS, DINER_CODE_LENGTH } from './constants';
-import { DINER_SENTENCES, DinerRefusal, dinerRefusal } from './refusal';
+import { DinerRefusal, dinerRefusal } from './refusal';
 import { joinUrlFor, type JoinLinkDeps } from './qr';
 import { storeAllowsDiner } from './switches';
 
@@ -60,7 +60,7 @@ async function gate(tx: Tx, actor: Actor, input: DinerCodeInput) {
   const rules = await readCustomerRules(tx, actor.orgId);
   const store = await dinerJoinRepo.getStoreForDiner(tx, actor.orgId, storeId); // the staff role reads the same columns
   // T-727 rule 1: the org switch AND the store's switch AND the POS mode, through the one shared helper.
-  if (!rules.appEnabled || !store || !storeAllowsDiner(store)) throw refuse('diner: customer app or store switch off', DINER_SENTENCES.DINER_OFF);
+  if (!rules.appEnabled || !store || !storeAllowsDiner(store)) throw dinerRefusal('DINER_OFF', 'customer app or store switch off');
   const session = await lockOpenSession(tx, actor.orgId, storeId, sessionId);
   if (session.mode !== 'dine_in' || session.standId === null) throw refuse('diner: code on a take-out order', 'Only an open dine-in table has a table code.');
   const stand = await posV2Repo.getStand(tx, actor.orgId, storeId, session.standId);

@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Banner, Switch } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { usePos } from '../_shell/pos-context';
 import { POS_SNAPSHOT_REFRESH_EVENT } from '../_shell/constants';
 import { setPrintByItselfAction } from '../printer/actions';
@@ -35,12 +36,12 @@ export function PrintByItself({ own }: { own: OwnPrinting | null }) {
     setError(null);
     try {
       const result = await setPrintByItselfAction({ [key]: !values[key] });
+      if (isNavigating(result)) return;
       if (!result.ok) return setError(result.error);
       setSaved(result.own);
       document.dispatchEvent(new CustomEvent(POS_SNAPSHOT_REFRESH_EVENT));
     } catch (err) {
-      console.error('[pos printer] could not save the setting', err instanceof Error ? err.name : 'unknown');
-      setError('Could not save. Check the connection and try again.');
+      setError(actionFailureSentence(err, online));
     } finally {
       setBusy(false);
     }

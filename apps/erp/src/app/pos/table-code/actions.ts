@@ -5,7 +5,7 @@
  * function, which authorizes `record_sale` at the store FIRST and owns every refusal sentence (app off, POS off, take-out, closed table). ⛔ No rule here. A refusal comes back as a
  * RESULT, never a thrown error. The join link is signed from DINER_JOIN_SECRET and DINER_BASE_URL (environment, read per call): without them the code still works by typing.
  */
-import { issueDinerJoinCode, reissueDinerJoinCode, type IssuedDinerCode } from '@shareat/domain';
+import { DinerRefusal, issueDinerJoinCode, reissueDinerJoinCode, type IssuedDinerCode } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { actionErrorMessage } from '@/lib/constraint-messages';
 import { tabletPairing } from '@/lib/pos-api';
@@ -24,7 +24,7 @@ export interface TableCodeView {
   storeName: string;
 }
 
-export type TableCodeResult = { ok: true; view: TableCodeView; signedOut?: number } | { ok: false; error: string };
+export type TableCodeResult = { ok: true; view: TableCodeView; signedOut?: number } | { ok: false; error: string; /** T-805: the diner app is off here, so a slip printing by itself stays silent. */ appOff?: true };
 
 const linkDeps = () => ({ secret: process.env.DINER_JOIN_SECRET ?? null, baseUrl: process.env.DINER_BASE_URL ?? null });
 const viewOf = (v: IssuedDinerCode): TableCodeView => ({ code: v.code, version: v.version, expiresAt: v.expiresAt.toISOString(), joinUrl: v.joinUrl, tableLabel: v.tableLabel, storeName: v.storeName });
@@ -42,7 +42,8 @@ async function run(input: { storeId: string; sessionId: string }, reissue: boole
     );
     return { ok: true, view: viewOf(r), ...('signedOut' in r ? { signedOut: Number(r.signedOut) } : {}) };
   } catch (err) {
-    return { ok: false, error: actionErrorMessage(err, reissue ? 'newTableCodeAction' : 'tableCodeAction') };
+    const appOff = err instanceof DinerRefusal && err.code === 'DINER_OFF';
+    return { ok: false, error: actionErrorMessage(err, reissue ? 'newTableCodeAction' : 'tableCodeAction'), ...(appOff ? { appOff: true as const } : {}) };
   }
 }
 

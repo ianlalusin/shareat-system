@@ -88,6 +88,7 @@ describe('T-721 issue - who and when', () => {
     const f = await fixture();
     const s = await openTable(f);
     expect(await refusalOf(issue(f, s))).toBe("Ordering from your phone isn't on at this store.");
+    expect(await codeOf(issue(f, s)), 'T-805: a typed code, so a slip printing by itself can stay silent').toBe('DINER_OFF');
   });
 
   it('✗ refused when the store\'s POS mode is off [kills: rule 8 POS mode]', async () => {
