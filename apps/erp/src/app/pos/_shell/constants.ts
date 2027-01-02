@@ -26,3 +26,5 @@ export const POS_PIN_PAUSE_MS = STAFF_CODE_LOCK_COOLDOWN_SECONDS * 1000;
 
 /** T-526 R4: the short-lived, non-secret flag the tablet-PIN sign-in sets (path /pos, 5 minutes) so only THAT sign-in can promote a pending verifier. */
 export const POS_PROMOTE_COOKIE = 'shareat_pos_promote';
+/** T-805: a screen that changed a setting the snapshot carries asks for it now, not at the next 5-minute refresh. */
+export const POS_SNAPSHOT_REFRESH_EVENT = 'pos:snapshot-refresh';

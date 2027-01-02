@@ -162,18 +162,6 @@ export async function findLiveCodeByText(tx: Tx, orgId: string, code: string): P
   return r ? tableOf(r) : undefined;
 }
 
-/** The session's LIVE code and table (the QR's path: it names the session, then its version is compared). */
-export async function findLiveCodeOfSession(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<TableOfCode | undefined> {
-  const [r] = rowsOf(
-    await tx.execute(sql`
-      select c.id, c.org_id, c.store_id, c.session_id, c.code, c.version, c.expires_at, (c.expires_at > now()) as in_life,
-             s.mode as s_mode, s.status as s_status, s.stand_id, s.heads_cashier, s.heads_server
-        from diner_join_codes c join table_sessions s on s.store_id = c.store_id and s.id = c.session_id
-       where c.org_id = ${orgId} and c.store_id = ${storeId} and c.session_id = ${sessionId} and c.ended_at is null limit 1`),
-  );
-  return r ? tableOf(r) : undefined;
-}
-
 /**
  * T-722f - names the store this phone's table belongs to, for the rest of the transaction (`app.diner_store`). The RESTRICTIVE policies of migration 0333 on every store-keyed menu table
  * (offers, option offers, dayparts, stations, routes, sold-out marks, day closes) read it, so a diner transaction sees ONE store's rows. Unset = no row (fail closed).

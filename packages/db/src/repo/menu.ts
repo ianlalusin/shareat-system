@@ -420,6 +420,16 @@ export async function optionGroupsOfOrg(tx: Tx, orgId: string): Promise<MenuOpti
   return tx.select().from(menuOptionGroups).where(eq(menuOptionGroups.orgId, orgId)).orderBy(menuOptionGroups.name, menuOptionGroups.id);
 }
 
+/** These option values with their group's name and role, and whether any store has ever priced them, whatever their status (a sold line keeps the ids of retired options). */
+export async function optionValuesWithGroup(tx: Tx, orgId: string, valueIds: readonly string[]): Promise<{ id: string; name: string; groupName: string; role: string; priced: boolean }[]> {
+  if (valueIds.length === 0) return [];
+  return tx
+    .select({ id: menuOptionValues.id, name: menuOptionValues.name, groupName: menuOptionGroups.name, role: menuOptionGroups.role, priced: sql<boolean>`exists (select 1 from ${menuOptionOffers} where ${menuOptionOffers.optionValueId} = ${menuOptionValues.id} and ${menuOptionOffers.orgId} = ${menuOptionValues.orgId} and ${menuOptionOffers.priceDelta} <> 0)` })
+    .from(menuOptionValues)
+    .innerJoin(menuOptionGroups, and(eq(menuOptionGroups.id, menuOptionValues.optionGroupId), eq(menuOptionGroups.orgId, menuOptionValues.orgId)))
+    .where(and(eq(menuOptionValues.orgId, orgId), inArray(menuOptionValues.id, [...valueIds])));
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Package refills
 // ---------------------------------------------------------------------------------------------------------------------

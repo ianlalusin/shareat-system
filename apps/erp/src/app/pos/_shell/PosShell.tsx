@@ -19,6 +19,7 @@ import { purgePosShell, registerPosServiceWorker } from './offline-sw';
 import { POS_CONFLICT_MESSAGE, POS_STORE_ACCESS_LOST, POS_TABLET_UNPAIRED_MESSAGE, POS_UPDATE_HELD, posHeldSalesMessage, posHttpErrorMessage, testBandText } from './messages';
 import { makeShellEnqueue } from './offline-flag';
 import { SnapshotBanner } from './SnapshotBanner';
+import { autoPrintTableSlips } from './auto-table-slip';
 import { SwitchCashierDialog } from './SwitchCashierDialog';
 import { posOfflineBandText } from './offline-band';
 import { showUnsentWarning, unsentSalesCentavos, unsentWarningText } from './unsent-total';
@@ -185,8 +186,9 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
   const showErp = erpHref && !offline;
   // T-527: a refusal is told on EVERY tab, not only Orders. The drain's send wrapper hands the results over before the outbox drops those events, so the
   // view (which still holds them) can name the stand. Read through a ref: the handler is registered once and must see the latest lists.
-  const latest = useRef({ openStands: state.body?.openStands ?? null, pending: sync.pendingEvents ?? [], snapshot: sync.ordersSnapshot ?? null });
-  latest.current = { openStands: state.body?.openStands ?? null, pending: sync.pendingEvents ?? [], snapshot: sync.ordersSnapshot ?? null };
+  const latestNow = { openStands: state.body?.openStands ?? null, pending: sync.pendingEvents ?? [], snapshot: sync.ordersSnapshot ?? null, storeId, signedIn: !state.signedOut && !actor };
+  const latest = useRef(latestNow);
+  latest.current = latestNow;
   const setResultsHandler = sync.setResultsHandler;
   useEffect(() => {
     setResultsHandler?.((sent, results) => {
@@ -194,6 +196,9 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
       const view = projectOrders({ openStands: openStands as ServerStand[] | null, sessions: bodiesRef.current }, pending, snapshot ? { stands: snapshot.stands, menu: snapshot.menu as MenuLike } : null);
       const found = refusalNotices(sent, results, view);
       if (found.length > 0) setNotices((n) => [...n, ...found]);
+      // T-805: the same answers say which tables started. Inside this handler: a second one would replace it and drop the notices.
+      const { storeId: at, signedIn } = latest.current;
+      void autoPrintTableSlips(sent, results, { storeId: at, signedIn, on: snapshot !== null && snapshot.payment?.store.autoPrintTableCode !== false, notify: (m) => setNotices((n) => [...n, m]) });
     });
     return () => setResultsHandler?.(null);
   }, [setResultsHandler]);

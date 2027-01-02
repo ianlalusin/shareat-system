@@ -2325,6 +2325,13 @@
       "when": 1818646307084,
       "tag": "0377_t808_budget_block",
       "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1818732707084,
+      "tag": "0378_t805_auto_print_table_code",
+      "breakpoints": true
     }
   ]
 }

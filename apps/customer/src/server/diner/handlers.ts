@@ -24,13 +24,13 @@ const feedbackReadLimit = lazyLimit(FEEDBACK_READ_LIMIT);
 const feedbackSendLimit = lazyLimit(FEEDBACK_SEND_LIMIT);
 
 /**
- * T-721 - the two diner join routes as thin glue. Every rule (the live code, the store switches, the seat limit, the QR version) is in packages/domain/src/diner; this file only:
+ * T-721 - the two diner join routes as thin glue. Every rule (the live code, the store switches, the seat limit) is in packages/domain/src/diner; this file only:
  * reads the settings, reads the capped body, turns the cookie and the address into keyed hashes, counts WRONG tries (rule 7), runs the domain call as the NOLOGIN role
  * `shareat_diner`, and answers a typed refusal with its one plain sentence. The diner is identified only by the device cookie; the reply sets the signed session pass.
  */
 type Route = 'join-code' | 'join-qr' | 'feedback';
 
-export const STATUS: Record<DinerRefusalCode, number> = { DINER_NO_MATCH: 404, DINER_BAD_INPUT: 404, DINER_ENDED: 410, DINER_OLD_QR: 410, DINER_TOO_MANY: 429, DINER_FULL: 409, DINER_OFF: 409, DINER_ORDER_REFUSED: 422, DINER_REQUEST_CHANGED: 409, DINER_FEEDBACK_SENT: 409, DINER_FEEDBACK_CLOSED: 410, DINER_FEEDBACK_BAD: 400 };
+export const STATUS: Record<DinerRefusalCode, number> = { DINER_NO_MATCH: 404, DINER_BAD_INPUT: 404, DINER_ENDED: 410, DINER_TOO_MANY: 429, DINER_FULL: 409, DINER_OFF: 409, DINER_ORDER_REFUSED: 422, DINER_REQUEST_CHANGED: 409, DINER_FEEDBACK_SENT: 409, DINER_FEEDBACK_CLOSED: 410, DINER_FEEDBACK_BAD: 400 };
 export const COUNTER = 'Ordering from your phone is not available right now. Ask your server.';
 
 const keyed = (secret: string, label: string, value: string): string => createHmac('sha256', secret).update(`diner-limit:${label}:${value}`).digest('hex');
@@ -114,12 +114,11 @@ export async function handleJoinQr(req: Request): Promise<Response> {
     if (!body || typeof body.token !== 'string') return fail(400, DINER_SENTENCES.DINER_BAD_INPUT);
     const cfg = readDinerConfig();
     if (!cfg) return fail(503, COUNTER);
-    const payload = verifyJoinToken(body.token, cfg.secret);
+    const code = verifyJoinToken(body.token, cfg.secret);
     // A forged or garbled link is a wrong try; a genuine one is limited per table, so one table's diners are not locked out by a stranger's guesses elsewhere.
-    return join('join-qr', req, payload ? `qr:${payload.i}` : 'qr:forged', payload !== null, async (tx, who) => {
-      if (!payload) throw new DinerRefusal('DINER_NO_MATCH', 'forged link', DINER_SENTENCES.DINER_NO_MATCH);
-      if (payload.e * 1000 < Date.now()) throw new DinerRefusal('DINER_ENDED', 'link expired', DINER_SENTENCES.DINER_ENDED);
-      return joinTableByQr(tx, who, payload);
+    return join('join-qr', req, code ? `qr:${code}` : 'qr:forged', code !== null, async (tx, who) => {
+      if (!code) throw new DinerRefusal('DINER_NO_MATCH', 'forged link', DINER_SENTENCES.DINER_NO_MATCH);
+      return joinTableByQr(tx, who, code);
     });
   });
 }
