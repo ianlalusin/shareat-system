@@ -5,6 +5,7 @@
  * person; the franchisee and store are choices, never an identity. Refusals (the database's own sentences, or authorize()) come back as words, not crashes.
  */
 import { createElement, type ReactNode } from 'react';
+import { parseTypedDate } from '@shareat/core/datetime';
 import { pgErrorOf } from '@shareat/db/pg-error';
 import { viewFranchiseSales, viewFranchiseStock } from '@shareat/domain';
 import { errorMessage } from '@/lib/constraint-messages';
@@ -13,7 +14,6 @@ import { withActorPrincipal } from '../expenses/lib';
 import { LookRefused, SalesResult, StockResult } from './views';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);
@@ -47,11 +47,11 @@ const refused = (w: string): ReactNode => createElement(LookRefused, { words: w 
 export async function viewFranchiseSalesAction(_prev: ReactNode | null, fd: FormData): Promise<ReactNode> {
   const actor = await requireActor('/franchise/sales');
   const franchiseeOrgId = str(fd, 'franchiseeOrgId');
-  const from = str(fd, 'from');
-  const to = str(fd, 'to');
+  const from = parseTypedDate(str(fd, 'from'));
+  const to = parseTypedDate(str(fd, 'to'));
   const reason = str(fd, 'reason');
   if (!UUID.test(franchiseeOrgId)) return refused('Pick the franchise to look at.');
-  if (!DATE.test(from) || !DATE.test(to)) return refused('Enter both dates as YYYY-MM-DD.');
+  if (!from || !to) return refused('Enter both dates as mm/dd/yyyy, for example 01/02/2027.');
   try {
     const lines = await withActorPrincipal(actor.orgId, actor.personId, (tx) =>
       viewFranchiseSales(tx, actor, { franchiseeOrgId, from, to, reason: reason === '' ? null : reason }),

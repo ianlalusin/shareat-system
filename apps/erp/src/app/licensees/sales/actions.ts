@@ -5,6 +5,7 @@
  * come back as words, not crashes.
  */
 import { createElement, type ReactNode } from 'react';
+import { parseTypedDate } from '@shareat/core/datetime';
 import { pgErrorOf } from '@shareat/db/pg-error';
 import { viewLicenseeSales } from '@shareat/domain';
 import { errorMessage } from '@/lib/constraint-messages';
@@ -13,7 +14,6 @@ import { withActorPrincipal } from '../../expenses/lib';
 import { LicenseeSalesRefused, LicenseeSalesResult } from './views';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);
@@ -42,10 +42,10 @@ function words(err: unknown): string {
 export async function viewLicenseeSalesAction(_prev: ReactNode | null, fd: FormData): Promise<ReactNode> {
   const actor = await requireActor('/licensees/sales');
   const licenseeOrgId = str(fd, 'licenseeOrgId');
-  const from = str(fd, 'from');
-  const to = str(fd, 'to');
+  const from = parseTypedDate(str(fd, 'from'));
+  const to = parseTypedDate(str(fd, 'to'));
   if (!UUID.test(licenseeOrgId)) return createElement(LicenseeSalesRefused, { words: 'Pick the licensee to look at.' });
-  if (!DATE.test(from) || !DATE.test(to)) return createElement(LicenseeSalesRefused, { words: 'Enter both dates as YYYY-MM-DD.' });
+  if (!from || !to) return createElement(LicenseeSalesRefused, { words: 'Enter both dates as mm/dd/yyyy, for example 01/02/2027.' });
   try {
     const lines = await withActorPrincipal(actor.orgId, actor.personId, (tx) => viewLicenseeSales(tx, actor, { licenseeOrgId, from, to }));
     return createElement(LicenseeSalesResult, { lines });

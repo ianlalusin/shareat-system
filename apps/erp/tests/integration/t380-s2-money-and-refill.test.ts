@@ -443,7 +443,7 @@ describe('M4 / M4b (A3, B1, REV-8) - an invalid opening date is refused before a
       expect(scrubbed(signal.url)).not.toContain('2026-13-40');
       expect(signal.url).toMatch(new RegExp(`^/admin/stores/${f.storeId}\\?f=[\\w-]+$`));
       const out = outcomeOf(signal);
-      expect(out.flash.error).toBe('"2026-13-40" is not a valid date. Use the date picker, or type it as YYYY-MM-DD.');
+      expect(out.flash.error).toBe('"2026-13-40" is not a valid date. Use mm/dd/yyyy, for example 01/02/2027.');
       // T-389 ruling (2026-10-10): the typed slot supersedes the T-380 keep key for record forms. The date rides the
       // signed cookie's typed slot (bound to the actor), never the address; the server draws only the STORED date.
       const { decodeFlash } = await import('../../src/lib/flash');

@@ -295,7 +295,8 @@ describe('Guard 10 — no \'use client\', no hooks (§9 R4)', () => {
     // T-672 S3: StatusBadge is a leaf client island: its list opens on a TAP (a phone has no hover), which needs one open/closed state.
     // T-784: Combobox is a leaf client island: what is typed, and whether its list is open.
     // T-802: StatusCard is a leaf client island: whether its list is open.
-    for (const file of COMPONENT_FILES.filter((f) => !/(ConfirmDestructive|Dialog|DialogActions|HelpTip|SignalTip|SignalCount|TooltipLayer|StatusBadge|RowActions|InlineCell|EditDialog|BulkBar|StorePicker|RememberStore|TabsStrip|PagedTable|Combobox|StatusCard)\.tsx$/.test(f))) {
+    // T-811: DateInput is a leaf client island: what is typed, next to the real date box.
+    for (const file of COMPONENT_FILES.filter((f) => !/(ConfirmDestructive|Dialog|DialogActions|HelpTip|SignalTip|SignalCount|TooltipLayer|StatusBadge|RowActions|InlineCell|EditDialog|BulkBar|StorePicker|RememberStore|TabsStrip|PagedTable|Combobox|StatusCard|DateInput)\.tsx$/.test(f))) {
       expect(findClientDirectiveOrHook(readFileSync(file, 'utf8')), file).toBeNull();
     }
   });

@@ -271,7 +271,7 @@ export function checkField(rule: FieldRule, raw: string | null | undefined): Fie
       try {
         d = parseBusinessDate(v);
       } catch {
-        return bad(rule, `${rule.label} must be a real date.`, 'Use a real date (YYYY-MM-DD)');
+        return bad(rule, `${rule.label} must be a real date.`, 'Use mm/dd/yyyy, for example 01/02/2027');
       }
       const today = toBusinessDate();
       if (rule.notAfterToday && lt(ymdNumber(today), ymdNumber(d))) return bad(rule, `${rule.label} can't be after today.`, `Can't be after today (${humanYmd(today)})`);

@@ -163,11 +163,14 @@ async function rawEntry(s: S, o: { status?: string; ageMin?: number; closedMinAg
   const status = o.status ?? 'waiting';
   const terminal = ['seated', 'cancelled', 'removed', 'expired'].includes(status);
   const source = o.source ?? 'lobby';
+  // checkIn picks its own random code, so the next raw one may already be taken in this store.
+  let code = rawCode(s.storeId);
+  while ((await sql`select 1 from lobby_entries where store_id = ${s.storeId} and code = ${code}`).length) code = rawCode(s.storeId);
   const row: Raw = {
     org_id: s.orgId,
     store_id: s.storeId,
     source,
-    code: rawCode(s.storeId),
+    code,
     display_name: 'Ana Reyes',
     party_size: 3,
     note: 'near the door',
