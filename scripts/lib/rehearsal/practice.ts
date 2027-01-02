@@ -337,7 +337,7 @@ export async function runPractice(argv: string[], deps: PracticeDeps): Promise<0
     return refused('set POS_API_URL and POS_API_KEY in this window (sales days come from the old POS feed, read only), or add --without-sales');
   }
   const posSettings: PosSettings | undefined = args.withoutSales ? undefined : { POS_API_URL: posUrl!, POS_API_KEY: posKey! };
-  if (args.withoutSales) say('without sales: sales days and handovers will refuse');
+  if (args.withoutSales) say('without sales: sales days and handovers will refuse, and the run ends as FAILED where v1 has them');
   const facts = await checkCopy(url, args);
   if (typeof facts === 'string') return refused(facts);
 
@@ -411,7 +411,7 @@ export async function runPractice(argv: string[], deps: PracticeDeps): Promise<0
         if (!start) return refused('the journal has no start snapshot: use a fresh copy and an empty REHEARSAL_DIR');
         say('purge: already committed on this copy, checking it again (it is not run twice)');
         const post = await withCopy(url, (sql) => checkPurged(sql, start, { conversionDate: KEEP_FROM }));
-        for (const line of post.lines) say(line);
+        for (const line of post.lines) say(scrubSentence(line, []));
         remember((j) => {
           j.purgeCommittedAt = committed;
           recordCheck(j, 'post_purge', post.ok, post.detail, new Date());

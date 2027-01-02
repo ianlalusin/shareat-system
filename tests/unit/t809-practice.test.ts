@@ -168,6 +168,13 @@ describe('T-809: an address that overrides the checked database or user is refus
 });
 
 describe('T-809: one scrubber for every sentence on the screen', () => {
+  it('an error nobody caught names no host', () => {
+    const r = run('scripts/cutover-rehearsal.ts', ['start', '--confirm-database', 'shareat_rehearsal_20270102'], { REHEARSAL_DATABASE_URL: COPY, DATABASE_URL: DEV, REHEARSAL_DIR: journalDir });
+    expect(r.out).toContain('FAILED. ');
+    expect(r.out).not.toContain('127.0.0.1');
+    expect(r.code).toBe(1);
+  }, 60_000);
+
   it('drops the v1 ids and paths, the name, the amounts and the hosts of a real refusal, and keeps the date', async () => {
     const { scrubSentence } = await import('../../scripts/lib/rehearsal/practice');
     const out = scrubSentence(

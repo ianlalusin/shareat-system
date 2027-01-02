@@ -141,7 +141,7 @@ async function verifyLandedDays(input: ChildInput, submitter: Actor, verifier: A
     } catch (e) {
       // The transaction is rolled back, so the day stays as it was.
       if (e instanceof RefusalError) out.refused.push(e.userMessage);
-      else notes.push(`verify sales day ${link.businessDate}: ${e instanceof Error ? e.message : 'error'}`);
+      else notes.push(`verify sales day ${link.businessDate}: ${e instanceof Error ? (e.cause instanceof Error ? e.cause.message : e.message) : 'error'}`);
     }
   }
   return out;

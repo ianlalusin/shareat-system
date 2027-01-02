@@ -327,7 +327,7 @@ describe('T-809: the replay practice, one command', () => {
       const j = JSON.parse(original) as J;
       delete j.purgeCommittedAt;
       j.checks = j.checks.filter((c) => c.name !== 'post_purge');
-      if (brokenSnapshot) j.start.snapshot.keepCounts.persons += 1;
+      if (brokenSnapshot) j.start.snapshot.keepCounts.persons += 123_456;
       writeFileSync(file, JSON.stringify(j));
       return j;
     };
@@ -339,6 +339,8 @@ describe('T-809: the replay practice, one command', () => {
     const bad = await practice();
     expect(bad.code, bad.out).toBe(1);
     expect(bad.out).toContain('post-conditions did not hold');
+    expect(bad.out).toContain('post-purge ');
+    expect(bad.out).not.toMatch(/1234\d\d/);
     expect(spawned).toEqual([]);
     expect(now().start.snapshot).toEqual(broken.start.snapshot);
 

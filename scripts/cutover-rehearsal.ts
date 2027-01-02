@@ -34,7 +34,7 @@ import {
 import { KEEP_FROM, realSpawn, runMigrateChild, runPredumpChild, runPurgeChildren, type ChildrenResult } from './lib/rehearsal/children';
 import { CUTOVER_CLASSIFICATION } from '../packages/db/src/cutover/classification';
 import { checkTargetGuards, databaseRefusals, resolveTargetUrl } from './lib/rehearsal/guards';
-import { runPractice } from './lib/rehearsal/practice';
+import { runPractice, scrubSentence } from './lib/rehearsal/practice';
 import {
   durationOf,
   markEnd,
@@ -101,7 +101,7 @@ async function connect(url: string): Promise<postgres.Sql> {
   } catch (e) {
     await sql.end({ timeout: 5 }).catch(() => {});
     if (e instanceof Exit) throw e;
-    return fail(`could not connect to the target: ${e instanceof Error ? e.message.replace(/postgres(ql)?:\/\/\S+/gi, '<url>') : 'error'}`);
+    return fail(`could not connect to the target: ${scrubSentence(e instanceof Error ? e.message : 'error', [])}`);
   }
   return sql;
 }
@@ -257,7 +257,7 @@ async function main(argv: string[]): Promise<void> {
       j.purgeCommittedAt = (clk?.t ?? new Date()).toISOString();
       writeJournal(dir, j);
       const post = await checkPurged(sql, start, { conversionDate: KEEP_FROM });
-      for (const line of post.lines) say(line);
+      for (const line of post.lines) say(scrubSentence(line, []));
       const jp = readJournal(dir, database) ?? j;
       recordCheck(jp, 'post_purge', post.ok, post.detail, new Date());
       writeJournal(dir, jp);
@@ -443,7 +443,7 @@ main(process.argv.slice(2)).then(
       if (e.message) console.error(e.message);
       process.exit(e.code);
     }
-    console.error(`FAILED. ${e instanceof Error ? e.message.replace(/postgres(ql)?:\/\/\S+/gi, '<url>') : String(e)}`);
+    console.error(`FAILED. ${scrubSentence(e instanceof Error ? e.message : String(e), [])}`);
     process.exit(1);
   },
 );
