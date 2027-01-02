@@ -196,7 +196,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
   const pickerHeads = mode.kind === 'add' ? mode.heads : mode.kind === 'take_out' ? null : heads;
   // A panel under the shell's header, not a full-screen cover: the status pill and the tabs stay in view the whole time (T-527b).
   return (
-    <section aria-label={title} className="flex flex-col gap-4 lg:flex-row lg:items-start">
+    <section aria-label={title} className="flex flex-col gap-4 xl:flex-row xl:items-start">
       <div className="min-w-0 flex-1 space-y-5 rounded-2xl border border-surface-border bg-surface p-4">
         <div className="flex items-center justify-between gap-3">
           <h2 ref={heading} tabIndex={-1} className="font-display text-3xl font-bold focus:outline-none">{title}</h2>
@@ -280,7 +280,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
           <p className="text-sm text-muted">The menu is not on this tablet yet. It loads once the tablet has been online.</p>
         )}
       </div>
-      <aside aria-label="New order summary" className="flex flex-col gap-4 rounded-2xl border border-surface-border bg-surface p-4 lg:w-96 lg:shrink-0">
+      <aside aria-label="New order summary" className="flex flex-col gap-4 rounded-2xl border border-surface-border bg-surface p-4 xl:w-96 xl:shrink-0">
         <h2 className="font-display text-2xl font-bold">{asideTitle}</h2>
         {seat && prefill && prefill.byHand.length > 0 ? (
           <ul aria-label="Tap in by hand" className="space-y-1 rounded-2xl border border-surface-border bg-canvas p-3 text-sm text-muted">

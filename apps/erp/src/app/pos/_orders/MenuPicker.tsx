@@ -246,7 +246,7 @@ export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onCha
                       data-erp-size="free"
                       disabled={!item.orderable}
                       aria-disabled={!item.orderable}
-                      className={`${ITEM} ${canMark ? 'select-none pb-14 [-webkit-touch-callout:none]' : ''} ${item.orderable ? idle : 'border-dashed border-surface-border bg-canvas text-muted'}`}
+                      className={`${ITEM} ${canMark ? 'select-none pr-16 [-webkit-touch-callout:none]' : ''} ${item.orderable ? idle : 'border-dashed border-surface-border bg-canvas text-muted'}`}
                       // a long press opens the sold-out panel: the browser's own context menu (Android/Chrome fire it on a long press) must not open on top of it
                       onContextMenu={canMark ? (e) => e.preventDefault() : undefined}
                       onClick={() => (press.current.fired ? (press.current.fired = false) : tap(item))}
@@ -264,7 +264,7 @@ export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onCha
                       </span>
                     </button>
                     {canMark ? (
-                      <div className="absolute bottom-2 right-2">
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2">
                         <SoldOutControl
                           itemId={item.id}
                           itemName={item.name}
