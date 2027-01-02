@@ -95,3 +95,12 @@ export function checkTargetGuards(input: { url: string | undefined; confirmDatab
   }
   return result;
 }
+
+/** T-809: a sentence when SYSTEM_DATABASE_URL is set and is not the database DATABASE_URL names (the user may differ), else null. */
+export function systemUrlRefusal(env: Env): string | null {
+  const system = env.SYSTEM_DATABASE_URL?.trim();
+  if (!system) return null;
+  const a = parseDbUrl(env.DATABASE_URL);
+  const b = parseDbUrl(system);
+  return a && b && a.host === b.host && a.database === b.database ? null : 'SYSTEM_DATABASE_URL names another host or database than DATABASE_URL';
+}
