@@ -23,17 +23,17 @@ describe('budgetRefusal', () => {
 
   it('says the limit, what is recorded, what waits, and how far over', () => {
     expect(budgetRefusal(facts('5000.00', '3000.00', '1500.00'), money('800.00'), 'save')).toBe(
-      'Employee Food has a limit of ₱5,000.00 for January 2027. ₱4,500.00 is recorded already, ₱1,500.00 of it waiting for approval. This expense of ₱800.00 goes ₱300.00 over. A manager can raise the limit in Budgets.',
+      'This expense of ₱800.00 goes ₱300.00 over the Employee Food limit of ₱5,000.00 for January 2027. ₱4,500.00 is recorded already, ₱1,500.00 of it waiting for approval. A manager can raise the limit in Budgets.',
     );
     expect(budgetRefusal(facts('5000.00', '4500.00'), money('800.00'), 'save')).toBe(
-      'Employee Food has a limit of ₱5,000.00 for January 2027. ₱4,500.00 is recorded already. This expense of ₱800.00 goes ₱300.00 over. A manager can raise the limit in Budgets.',
+      'This expense of ₱800.00 goes ₱300.00 over the Employee Food limit of ₱5,000.00 for January 2027. ₱4,500.00 is recorded already. A manager can raise the limit in Budgets.',
     );
   });
 
   it('approving judges posted only, never the other drafts', () => {
     expect(budgetRefusal(facts('5000.00', '4000.00', '9000.00'), money('1000.00'), 'approve')).toBeNull();
     expect(budgetRefusal(facts('5000.00', '4500.00', '9000.00'), money('800.00'), 'approve')).toBe(
-      'Employee Food has a limit of ₱5,000.00 for January 2027. ₱4,500.00 is recorded already. This expense of ₱800.00 goes ₱300.00 over. A manager can raise the limit in Budgets.',
+      'This expense of ₱800.00 goes ₱300.00 over the Employee Food limit of ₱5,000.00 for January 2027. ₱4,500.00 is recorded already. A manager can raise the limit in Budgets.',
     );
   });
 

@@ -33,9 +33,10 @@ export function budgetRefusal(facts: BudgetFacts, amount: Money, mode: BudgetMod
   if (compare(after, facts.cap) <= 0) return null;
   const waiting = mode === 'save' && compare(facts.drafts, ZERO) > 0 ? `, ${formatMoney(facts.drafts)} of it waiting for approval` : '';
   return (
-    `${facts.categoryName} has a limit of ${formatMoney(facts.cap)} for ${periodLabel(facts.periodKey)}. ` +
-    `${formatMoney(recorded)} is recorded already${waiting}. This expense of ${formatMoney(amount)} goes ` +
-    `${formatMoney(subtract(after, facts.cap))} over. A manager can raise the limit in Budgets.`
+    // The overspend comes first: a banner shows only the first sentence and keeps the rest behind its (!).
+    `This expense of ${formatMoney(amount)} goes ${formatMoney(subtract(after, facts.cap))} over the ${facts.categoryName} limit of ` +
+    `${formatMoney(facts.cap)} for ${periodLabel(facts.periodKey)}. ${formatMoney(recorded)} is recorded already${waiting}. ` +
+    `A manager can raise the limit in Budgets.`
   );
 }
 

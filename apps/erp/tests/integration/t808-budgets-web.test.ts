@@ -79,7 +79,7 @@ describe('T-808 /budgets', () => {
     for (const [k, v] of Object.entries({ ...typed, storeId: c.storeId, supplierId: sup!.id, categoryId: c.blocking })) fd.set(k, v);
     const { createExpenseAction } = await import('../../src/app/expenses/actions');
     const signal = await captureRedirect(() => createExpenseAction(fd));
-    expect(outcomeOf(signal).flash.error).toMatch(/has a limit of ₱100\.00/);
+    expect(outcomeOf(signal).flash.error).toMatch(/limit of ₱100\.00/);
     const { default: NewPage } = await import('../../src/app/expenses/new/page');
     const html = renderToStaticMarkup((await NewPage({ searchParams: Promise.resolve(pageParamsOf(signal.url)) })) as never);
     expect(html).toContain('value="Chicken"');

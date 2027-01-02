@@ -97,6 +97,7 @@ export async function setExpenseBudget(
       blockOver,
       createdBy: actor.personId,
     });
+    if (before?.autoReissue && !autoReissue) await budgetsRepo.stopEarlierRenewals(trx, before);
     await auditLogRepo.append(trx, actor.orgId, {
       actorPersonId: actor.personId,
       action: 'expense_budget.set',
@@ -129,6 +130,7 @@ export async function removeExpenseBudget(
     if (!budget) throw new Error('removeExpenseBudget: that budget does not exist.');
     await authorize(trx, actor, 'manage_expense_budgets', { storeId: budget.storeId });
     await budgetsRepo.removeBudget(trx, actor.orgId, input.budgetId);
+    if (budget.autoReissue) await budgetsRepo.stopEarlierRenewals(trx, budget);
     await auditLogRepo.append(trx, actor.orgId, {
       actorPersonId: actor.personId,
       action: 'expense_budget.removed',

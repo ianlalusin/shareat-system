@@ -428,7 +428,7 @@ describe('T-808 - a blocking cap and a recurring bill', () => {
     await sql`update supplier_invoices set receipt_file_id = ${file!.id} where id = ${invoice!.id}`;
     await expect(
       asOrg(f.orgId, (tx) => verifyInvoice(tx, f.admin, invoice!.id, { supplier: true, invoice: true, items: true, price: true })),
-    ).rejects.toMatchObject({ userMessage: expect.stringMatching(/has a limit of ₱0\.00 for September 2026/) });
+    ).rejects.toMatchObject({ userMessage: expect.stringMatching(/limit of ₱0\.00 for September 2026/) });
   });
 });
 

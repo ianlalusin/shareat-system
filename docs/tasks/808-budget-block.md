@@ -18,6 +18,7 @@ This replaces, for a cap that is set to block, the T-215 / T-175 rule "a cap onl
 8. A zero cap that blocks refuses every expense in the category. No cap = no limit.
 9. A Monthly cap also holds in a month whose row does not exist yet (the daily renewal has not run, or the expense is dated ahead). When the expense's month has no row, the cap is the row the renewal job itself would roll
    forward to that month: one shared rule, no second copy; that row is the one locked. Never backwards: a month before the cap began has no limit. A removed or not-renewing cap does not reach later months.
+   Turning renewal off, or removing a renewing cap, also turns it off on the earlier months' rows of that store and category, or last month's copy would bring it back. A one-month cap set ahead for a month with no row does not.
 10. Only expenses with status `draft` count as waiting. A rejected, voided or deleted one holds no room. The amount is `total_amount`, the same one the Budgets page sums, so the sentence and the page always agree.
 
 ## 2. Build
@@ -30,7 +31,7 @@ The monthly renewal (`scheduler/index.ts`, `insertReissued`) carries the switch 
 - `lock` = `FOR UPDATE` on the budget row, so two expenses at once cannot both use the last pesos. ⛔ Order everywhere: invoice, store pairs, budget rows (by id), cash requests, money accounts.
   The verify cascade locks the budget rows of ALL its drafts once, where it calls `lockApprovalPairs`, before the first draft.
 - Pure `budgetRefusal(facts, amount, mode)` returns the sentence or null; exact money (`@shareat/core/money`), no floats.
-  Save: "Employee Food has a limit of ₱X for January 2027. ₱Y is recorded already, ₱Z of it waiting for approval. This expense of ₱A goes ₱B over. A manager can raise the limit in Budgets."
+  Save: "This expense of ₱A goes ₱B over the Employee Food limit of ₱X for January 2027. ₱Y is recorded already, ₱Z of it waiting for approval. A manager can raise the limit in Budgets."
   (the "waiting" part only when there is some). Approve: the same without the drafts.
 - Called in `createExpense`, `editExpense` and the approval facts + verdict (`gatherApprovalFacts`, `approvalVerdict`), so the approval card and the invoice's verify preview show the same sentence before anyone presses;
   `previewInvoiceDrafts` carries what earlier drafts of the same category and month use up. It is not a liftable blocker.

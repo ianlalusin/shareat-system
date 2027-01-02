@@ -22,6 +22,7 @@ import {
   previewInvoiceDrafts,
   recordExpenseForInvoice,
   recordInvoiceExpensesBatch,
+  removeExpenseBudget,
   setExpenseBudget,
   verifyInvoice,
   voidExpense,
@@ -65,7 +66,7 @@ const statusOf = async (id: string) => (await sql<{ status: string }[]>`select s
 const countExpenses = async (f: Fixture) => (await sql<{ n: number }[]>`select count(*)::int as n from expenses where org_id = ${f.orgId}`)[0]!.n;
 const credit = (amount: string) => [{ method: 'credit' as const, amount }];
 const OVER = (limit: string, recorded: string, amount: string, over: string, waiting?: string) =>
-  `${GENERAL} has a limit of ₱${limit} for January 2026. ₱${recorded} is recorded already${waiting ? `, ₱${waiting} of it waiting for approval` : ''}. This expense of ₱${amount} goes ₱${over} over. A manager can raise the limit in Budgets.`;
+  `This expense of ₱${amount} goes ₱${over} over the ${GENERAL} limit of ₱${limit} for January 2026. ₱${recorded} is recorded already${waiting ? `, ₱${waiting} of it waiting for approval` : ''}. A manager can raise the limit in Budgets.`;
 
 describe('T-808 - saving a draft', () => {
   it('allows under and exactly at the cap; refuses one centavo over, counting posted and drafts', async () => {
@@ -109,7 +110,7 @@ describe('T-808 - saving a draft', () => {
     expect(await refusal(save(f, '900.00'))).toBeNull();
     const g = await ap475Fixture(sql, 'zero');
     await cap(g, '0.00');
-    expect(await refusal(save(g, '0.01'))).toMatch(/has a limit of ₱0\.00/);
+    expect(await refusal(save(g, '0.01'))).toMatch(/limit of ₱0\.00/);
   });
 });
 
@@ -131,7 +132,7 @@ describe('T-808 - editing a draft', () => {
 
     await cap(f, '100.00', { periodKey: '202602' });
     const feb = await invoice(f, { on: '2026-02-10' });
-    expect(await refusal(edit(f, id, { supplierInvoiceId: feb }))).toMatch(/for February 2026\. .* goes ₱600\.00 over/);
+    expect(await refusal(edit(f, id, { supplierInvoiceId: feb }))).toMatch(/goes ₱600\.00 over .* for February 2026\./);
   });
 });
 
@@ -249,7 +250,7 @@ describe('T-808 - record-and-post doors keep nothing of a refused save', () => {
         recordInvoiceExpensesBatch(tx, f.admin, { storeId: f.storeId, supplierInvoiceId: inv, supplierId: f.supplierId, groups: cats.map((c) => ({ categoryId: c.id })), payments: credit('1000.00') }),
       ),
     );
-    expect(msg).toMatch(/has a limit of ₱100\.00 for January 2026/);
+    expect(msg).toMatch(/limit of ₱100\.00 for January 2026/);
     expect(await countExpenses(f)).toBe(0);
   });
 });
@@ -262,7 +263,7 @@ describe('T-808 - the callers that may skip it', () => {
     const { id } = await asOrg(f.orgId, (tx) =>
       createExpense(tx, f.admin, { storeId: f.storeId, supplierId: f.supplierId, supplierInvoiceId: inv, businessDate: '2026-01-10', categoryId: f.categoryId, particulars: 'From v1', payments: credit('50.00'), requireItemised: false, budgetBlock: false }),
     );
-    expect(await refusal(approve(f, id))).toMatch(/has a limit of ₱0\.00/);
+    expect(await refusal(approve(f, id))).toMatch(/limit of ₱0\.00/);
     await asOrg(f.orgId, (tx) => approveExpense(tx, f.admin, id, { budgetBlock: false }));
     expect(await statusOf(id)).toBe('posted');
   });
@@ -274,7 +275,7 @@ describe('T-808 - which cap judges a month', () => {
   it('a Monthly blocking cap holds next month before its row exists', async () => {
     const f = await ap475Fixture(sql, 'roll');
     await cap(f, '100.00', monthly);
-    expect(await refusal(save(f, '100.01', { on: '2026-02-10' }))).toMatch(/has a limit of ₱100\.00 for February 2026/);
+    expect(await refusal(save(f, '100.01', { on: '2026-02-10' }))).toMatch(/limit of ₱100\.00 for February 2026/);
     expect(await refusal(save(f, '100.00', { on: '2026-02-10' }))).toBeNull();
   });
 
@@ -285,6 +286,29 @@ describe('T-808 - which cap judges a month', () => {
     const g = await ap475Fixture(sql, 'one');
     await cap(g, '100.00');
     expect(await refusal(save(g, '500.00', { on: '2026-02-10' }))).toBeNull();
+  });
+
+  it('turning renewal off, or removing a renewing cap, stops it for later months even when earlier months renewed', async () => {
+    const f = await ap475Fixture(sql, 'stop');
+    for (const periodKey of ['202601', '202602', '202603']) await cap(f, '100.00', { ...monthly, periodKey });
+    expect(await refusal(save(f, '500.00', { on: '2026-04-10' }))).not.toBeNull();
+    await cap(f, '100.00', { periodKey: '202603' });
+    expect(await refusal(save(f, '500.00', { on: '2026-04-10' }))).toBeNull();
+    expect(await refusal(save(f, '500.00', { on: '2026-03-10' })), 'March keeps its own cap').not.toBeNull();
+
+    const g = await ap475Fixture(sql, 'gone');
+    for (const periodKey of ['202601', '202602']) await cap(g, '100.00', { ...monthly, periodKey });
+    const [feb] = await sql<{ id: string }[]>`select id from expense_budgets where org_id = ${g.orgId} and period_key = '202602'`;
+    await asOrg(g.orgId, (tx) => removeExpenseBudget(tx, g.admin, { budgetId: feb!.id }));
+    expect(await refusal(save(g, '500.00', { on: '2026-02-10' }))).toBeNull();
+    expect(await refusal(save(g, '500.00', { on: '2026-01-10' })), 'January keeps its own cap').not.toBeNull();
+  });
+
+  it('a one-month cap set ahead does not stop the renewing one', async () => {
+    const f = await ap475Fixture(sql, 'ahead');
+    await cap(f, '100.00', monthly);
+    await cap(f, '900.00', { periodKey: '202603' });
+    expect(await refusal(save(f, '500.00', { on: '2026-02-10' }))).not.toBeNull();
   });
 
   it('a weekly cap changed to Monthly counts the calendar month', async () => {

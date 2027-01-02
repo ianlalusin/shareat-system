@@ -13,7 +13,7 @@
  * `budgets.test.ts` case 2 is that exact scenario, and it is the one test that catches a wrong
  * implementation. (DEF-193 records the same collision from the other direction.)
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { expenseBudgets, type ReissueInterval } from '../../schema/expense-budgets';
 import { compare, money, subtract, type Money } from '@shareat/core/money';
@@ -233,6 +233,25 @@ export async function setBudget(
 }
 
 /** ⚠️ Removing a cap is not the same as setting it to zero — it means "no cap", so the row goes. */
+/**
+ * Stop the caps of earlier months from rolling forward. Each month's row keeps its own renewal switch, so without this a manager who
+ * ends the newest one leaves last month's still renewing, and the cap comes back (T-808).
+ */
+export async function stopEarlierRenewals(tx: Tx, b: Pick<ExpenseBudgetRow, 'orgId' | 'storeId' | 'categoryId' | 'periodKey'>): Promise<void> {
+  await tx
+    .update(expenseBudgets)
+    .set({ autoReissue: false, updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(expenseBudgets.orgId, b.orgId),
+        eq(expenseBudgets.storeId, b.storeId),
+        eq(expenseBudgets.categoryId, b.categoryId),
+        eq(expenseBudgets.autoReissue, true),
+        lt(expenseBudgets.periodKey, b.periodKey),
+      ),
+    );
+}
+
 export async function removeBudget(tx: Tx, orgId: string, id: string): Promise<void> {
   await tx.delete(expenseBudgets).where(and(eq(expenseBudgets.id, id), eq(expenseBudgets.orgId, orgId)));
 }
