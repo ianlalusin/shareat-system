@@ -1686,7 +1686,7 @@ so a late replay posts today (audited: "Posted today: <date> stock month is clos
 
 ## Voucher free item (`pos_voucher_usage`) — v2-only, T-729
 
-A one-time promo or complaint voucher gives one free à la carte item. The bill line is at ₱0, so no revenue and no discount is recorded. The stock the item used is charged to
+A one-time promo or complaint voucher can give free à la carte items (a percent or peso voucher is `sale.voucher-discount` instead). Each free line on the bill is at ₱0, so no revenue and no discount is recorded. The stock the item used is charged to
 marketing at its FIFO cost, in the same per-sale stock step as `stock.sale-usage`.
 
 ### `sale.voucher` — A free item given by a voucher, marketing cost at food cost
