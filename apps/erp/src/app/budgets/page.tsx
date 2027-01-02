@@ -350,7 +350,7 @@ function CapForm({
           />
         </Field>
         <SwitchField name="autoReissue" defaultOn={defaultAutoReissue ?? false} label="Renew automatically" />
-        <div className="erp-form-field erp-fs-S min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
           <SwitchField name="blockOver" defaultOn={defaultBlockOver ?? false} label="Block when over" />
           <SignalTip kind="note" label="Block when over">{BLOCK_NOTE}</SignalTip>
         </div>
@@ -382,7 +382,7 @@ function CapForm({
           />
         </Field>
         <SwitchField name="autoReissue" label="Renew automatically" />
-        <div className="erp-form-field erp-fs-S min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
           <SwitchField name="blockOver" defaultOn label="Block when over" />
           <SignalTip kind="note" label="Block when over">{BLOCK_NOTE}</SignalTip>
         </div>

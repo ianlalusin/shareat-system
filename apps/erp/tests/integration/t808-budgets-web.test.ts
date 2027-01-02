@@ -13,7 +13,8 @@ vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await import
 
 import { setExpenseBudget } from '@shareat/domain';
 import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accounts';
-import { actor, asOrg, captureRedirect, closeAfterAll, outcomeOf, person, sql, uid } from './t389-s3-common';
+import { testItemCode } from '../../../../packages/domain/tests/integration/_fixtures/item-code';
+import { actor, asOrg, captureRedirect, closeAfterAll, outcomeOf, pageParamsOf, person, sql, uid } from './t389-s3-common';
 
 closeAfterAll();
 
@@ -56,6 +57,33 @@ describe('T-808 /budgets', () => {
     // The two existing caps keep their own state (on, off); the one uncapped category's new-cap form starts on.
     expect(switches.filter(Boolean)).toHaveLength(2);
     expect(switches).toHaveLength(3);
+  });
+
+  it('a refused new expense keeps everything typed', async () => {
+    const c = await setup();
+    const [sup] = await sql<{ id: string }[]>`insert into suppliers (org_id, name, created_by, credit_terms_days) values (${c.orgId}, ${uid('sup')}, ${h.actor!.personId}, 30) returning id`;
+    const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
+    const [inv] = await sql<{ id: string }[]>`
+      insert into supplier_invoices (org_id, store_id, supplier_id, invoice_date, total_amount, status, created_by)
+      values (${c.orgId}, ${c.storeId}, ${sup!.id}, ${today}, '900.00', 'pending', ${h.actor!.personId}) returning id`;
+    const [item] = await sql<{ id: string }[]>`
+      insert into items (org_id, code, name, kind, base_unit, created_by, expense_category_id)
+      values (${c.orgId}, ${testItemCode()}, ${uid('item')}, 'raw_material', 'kg', ${h.actor!.personId}, ${c.blocking}) returning id`;
+    await sql`insert into supplier_invoice_lines (supplier_invoice_id, line_no, item_id, quantity, purchase_unit, conversion_factor, unit_price, line_total)
+      values (${inv!.id}, 1, ${item!.id}, '1', 'pcs', '1', '900.00', '900.00')`;
+    const typed = {
+      supplierInvoiceId: inv!.id, partKey: c.blocking, pickedCategoryId: '', particulars: 'Chicken', lineCount: '1',
+      lineMethod_0: 'credit', lineAmount_0: '900.00', lineAccount_0: '', lineRequest_0: '',
+    };
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({ ...typed, storeId: c.storeId, supplierId: sup!.id, categoryId: c.blocking })) fd.set(k, v);
+    const { createExpenseAction } = await import('../../src/app/expenses/actions');
+    const signal = await captureRedirect(() => createExpenseAction(fd));
+    expect(outcomeOf(signal).flash.error).toMatch(/has a limit of ₱100\.00/);
+    const { default: NewPage } = await import('../../src/app/expenses/new/page');
+    const html = renderToStaticMarkup((await NewPage({ searchParams: Promise.resolve(pageParamsOf(signal.url)) })) as never);
+    expect(html).toContain('value="Chicken"');
+    expect(html).toMatch(new RegExp(`<option value="${inv!.id}"[^>]*selected`));
   });
 
   it('the action saves the switch, and refuses it with a weekly renewal', async () => {

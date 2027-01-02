@@ -27,7 +27,7 @@ export interface BudgetCap {
 }
 
 const peso = (v: number) =>
-  `₱${v.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `${v < 0 ? '-' : ''}₱${Math.abs(v).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function BudgetHint({
   defaultPeriod,

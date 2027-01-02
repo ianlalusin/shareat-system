@@ -4,6 +4,13 @@
  */
 import { defineTypedForm } from '@/lib/keep-typing';
 
+/** "New expense" (T-808): a refused save, over a budget cap or otherwise, reopens with everything typed. An add form, so no record id. */
+export const EXPENSE_NEW = defineTypedForm({
+  form: 'expense.new',
+  fields: ['supplierInvoiceId', 'partKey', 'pickedCategoryId', 'particulars', 'lineCount', /^line(Method|Amount|Account|Request|Staff|Ref)_\d{1,2}$/],
+  singleton: true,
+});
+
 /** "Correct this draft" (category + particulars). The record is the expense id. */
 export const EXPENSE_DRAFT_EDIT = defineTypedForm({
   form: 'expense.draft',
