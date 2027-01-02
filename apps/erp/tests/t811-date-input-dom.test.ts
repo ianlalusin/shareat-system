@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Input } from '@/components/ui/Input';
+import { NumericEntryBehaviour } from '@/components/forms/NumericEntry';
 import { EditableRecord, formChangedNames, runEditableAction } from '@/components/forms/EditableRecord';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -38,6 +39,19 @@ const blur = async (el: HTMLInputElement) => {
 };
 
 describe('T-811 S1 Round 2 - Input type="date" (DateInput)', () => {
+  it('keeps the slashes inside the whole app, where NumericEntry cleans every number box [kills: 1/2/2027 becomes 122027]', async () => {
+    await act(async () => root.render(createElement('div', null, createElement(NumericEntryBehaviour), createElement(Input, { type: 'date', name: 'd' }))));
+    const box = host.querySelector<HTMLInputElement>('input[type="text"]')!;
+    await act(async () => {
+      box.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, '1/2/2027');
+      box.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '7' }));
+    });
+    expect(box.value).toBe('1/2/2027');
+    await act(async () => box.blur());
+    expect([box.value, host.querySelector<HTMLInputElement>('input[type="date"]')!.value]).toEqual(['01/02/2027', '2027-01-02']);
+  });
+
   it('keeps Input.tsx without "use client"', () => {
     const src = readFileSync(join(__dirname, '..', 'src', 'components', 'ui', 'Input.tsx'), 'utf8');
     expect(src).not.toMatch(/^\s*['"]use client['"]/m);

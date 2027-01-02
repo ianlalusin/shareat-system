@@ -277,11 +277,11 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
   return (
     <div className={`space-y-2${className ? ` ${className}` : ''}`}>
       <div className="flex w-full max-w-44 items-center rounded-[12px] outline outline-1 -outline-offset-1 outline-field-border bg-field focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 focus-within:ring-offset-surface has-[input:disabled]:bg-canvas has-[input[aria-invalid=true]]:outline-2 has-[input[aria-invalid=true]]:-outline-offset-2 has-[input[aria-invalid=true]]:outline-danger">
+        {/* no inputMode: "numeric" makes NumericEntry drop the slashes, and a phone's number pad has none */}
         <input
           ref={textRef}
           id={id}
           type="text"
-          inputMode="numeric"
           data-erp-control="single"
           placeholder={placeholder ?? 'mm/dd/yyyy'}
           value={text}
