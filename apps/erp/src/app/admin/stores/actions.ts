@@ -54,7 +54,7 @@ import { pgMessageOf } from '@shareat/db/pg-error';
 import { isUuid } from '../../menu/lib';
 
 function invalidDateMessage(raw: string): string {
-  return `"${raw}" is not a valid date. Use the date picker, or type it as YYYY-MM-DD.`;
+  return `"${raw}" is not a valid date. Use mm/dd/yyyy, for example 01/02/2027.`;
 }
 
 function str(fd: FormData, key: string): string {

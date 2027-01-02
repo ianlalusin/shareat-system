@@ -24,8 +24,8 @@ function Sample({ actions }: { readonly actions?: boolean }) {
           </FieldGroup>
           <FieldGroup>
             {/* The long label wraps to two lines: every control in this row must still sit on one line. */}
-            <Field size="S" label="Invoice date as printed on the supplier's own copy"><Input name="invoiceDate" placeholder="yyyy-mm-dd" /></Field>
-            <Field size="S" label="Due date"><Input name="dueDate" placeholder="yyyy-mm-dd" /></Field>
+            <Field size="S" label="Invoice date as printed on the supplier's own copy"><Input name="invoiceDate" placeholder="mm/dd/yyyy" /></Field>
+            <Field size="S" label="Due date"><Input name="dueDate" placeholder="mm/dd/yyyy" /></Field>
           </FieldGroup>
         </FormSection>
         <FormSection title="Amounts">

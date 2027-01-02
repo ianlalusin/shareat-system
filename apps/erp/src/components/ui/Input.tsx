@@ -6,6 +6,7 @@
  * other two component sources for the full reasoning.
  */
 import type { InputHTMLAttributes } from 'react';
+import { DateInput } from './DateInput';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   readonly invalid?: boolean;
@@ -33,6 +34,9 @@ export function Input({
   'aria-invalid': _callerAriaInvalid,
   ...rest
 }: InputProps) {
+  if (rest.type === 'date') {
+    return <DateInput invalid={invalid} className={className} {...rest} />;
+  }
   return (
     <input
       data-erp-control="single"

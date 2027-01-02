@@ -45,7 +45,7 @@ export async function viewLicenseeSalesAction(_prev: ReactNode | null, fd: FormD
   const from = str(fd, 'from');
   const to = str(fd, 'to');
   if (!UUID.test(licenseeOrgId)) return createElement(LicenseeSalesRefused, { words: 'Pick the licensee to look at.' });
-  if (!DATE.test(from) || !DATE.test(to)) return createElement(LicenseeSalesRefused, { words: 'Enter both dates as YYYY-MM-DD.' });
+  if (!DATE.test(from) || !DATE.test(to)) return createElement(LicenseeSalesRefused, { words: 'Use mm/dd/yyyy, for example 01/02/2027.' });
   try {
     const lines = await withActorPrincipal(actor.orgId, actor.personId, (tx) => viewLicenseeSales(tx, actor, { licenseeOrgId, from, to }));
     return createElement(LicenseeSalesResult, { lines });

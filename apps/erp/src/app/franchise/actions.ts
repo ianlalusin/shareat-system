@@ -51,7 +51,7 @@ export async function viewFranchiseSalesAction(_prev: ReactNode | null, fd: Form
   const to = str(fd, 'to');
   const reason = str(fd, 'reason');
   if (!UUID.test(franchiseeOrgId)) return refused('Pick the franchise to look at.');
-  if (!DATE.test(from) || !DATE.test(to)) return refused('Enter both dates as YYYY-MM-DD.');
+  if (!DATE.test(from) || !DATE.test(to)) return refused('Use mm/dd/yyyy, for example 01/02/2027.');
   try {
     const lines = await withActorPrincipal(actor.orgId, actor.personId, (tx) =>
       viewFranchiseSales(tx, actor, { franchiseeOrgId, from, to, reason: reason === '' ? null : reason }),

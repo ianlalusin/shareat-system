@@ -52,11 +52,11 @@ export function SalesLookForm({ choices, selected, from, to }: { choices: Franch
       <form method="post" onSubmit={onSubmit} className="space-y-4">
         <FormGrid>
           <FranchiseePick choices={choices} selected={selected} />
-          <Field label="From (YYYY-MM-DD)">
-            <Input name="from" type="text" defaultValue={from} placeholder="2026-11-02" />
+          <Field label="From">
+            <Input name="from" type="date" defaultValue={from} />
           </Field>
-          <Field label="To (YYYY-MM-DD)">
-            <Input name="to" type="text" defaultValue={to} placeholder="2026-11-08" />
+          <Field label="To">
+            <Input name="to" type="date" defaultValue={to} />
           </Field>
           <Field label="Reason (optional)" span="full">
             <Textarea name="reason" rows={2} />

@@ -33,11 +33,11 @@ export function LicenseeSalesLookForm({ choices, selected, from, to }: { choices
               ))}
             </Select>
           </Field>
-          <Field label="From (YYYY-MM-DD)">
-            <Input name="from" type="text" defaultValue={from} placeholder="2026-12-01" />
+          <Field label="From">
+            <Input name="from" type="date" defaultValue={from} />
           </Field>
-          <Field label="To (YYYY-MM-DD)">
-            <Input name="to" type="text" defaultValue={to} placeholder="2026-12-07" />
+          <Field label="To">
+            <Input name="to" type="date" defaultValue={to} />
           </Field>
         </FormGrid>
         <p className="text-sm text-muted">You see their sales only: not their staff, costs or stock. Each press is kept in your activity log.</p>

@@ -11,7 +11,7 @@
  * ⛔ No sentence here ever interpolates the typed value (government numbers are personal data, Audit A5); the one exception
  * is money, whose sentence is `parseMoneyInput`'s own.
  */
-import { parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
+import { parseTypedDate, toBusinessDate } from '@shareat/core/datetime';
 import { compare, money as exactMoney } from '@shareat/core/money';
 import { screenSentence } from '@shareat/core/sentence';
 import { EASY_PIN_SENTENCE, isEasyPin } from '@shareat/core/pin-rules';
@@ -267,11 +267,9 @@ export function checkField(rule: FieldRule, raw: string | null | undefined): Fie
       return { ok: true, value: money };
     }
     case 'date': {
-      let d: string;
-      try {
-        d = parseBusinessDate(v);
-      } catch {
-        return bad(rule, `${rule.label} must be a real date.`, 'Use a real date (YYYY-MM-DD)');
+      const d = parseTypedDate(v);
+      if (d === null) {
+        return bad(rule, `${rule.label} must be a real date.`, 'Use mm/dd/yyyy, for example 01/02/2027');
       }
       const today = toBusinessDate();
       if (rule.notAfterToday && lt(ymdNumber(today), ymdNumber(d))) return bad(rule, `${rule.label} can't be after today.`, `Can't be after today (${humanYmd(today)})`);

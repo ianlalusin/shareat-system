@@ -64,6 +64,55 @@ export function parseBusinessDate(value: string): BusinessDate {
   return value as BusinessDate;
 }
 
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+
+/**
+ * Parse a date typed by a person (month first, always) into `YYYY-MM-DD`, or null.
+ * Accepted: `1/2/2027`, `01/02/2027`, `1-2-2027`, `1.2.2027`, `1/2/27` (20yy), `01022027`,
+ * and pasted ISO `2027-01-02` / `2027-1-2`. Never swaps month and day; never guesses the year.
+ */
+export function parseTypedDate(text: string): BusinessDate | null {
+  const s = text.trim();
+  if (s === '') return null;
+  let y: number;
+  let m: number;
+  let d: number;
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  const mdy = /^(\d{1,2})([/.-])(\d{1,2})\2(\d{2}|\d{4})$/.exec(s);
+  const digits = /^(\d{2})(\d{2})(\d{4})$/.exec(s);
+  if (iso) {
+    y = Number(iso[1]);
+    m = Number(iso[2]);
+    d = Number(iso[3]);
+  } else if (mdy) {
+    m = Number(mdy[1]);
+    d = Number(mdy[3]);
+    const rawY = mdy[4]!;
+    y = rawY.length === 2 ? 2000 + Number(rawY) : Number(rawY);
+  } else if (digits) {
+    m = Number(digits[1]);
+    d = Number(digits[2]);
+    y = Number(digits[3]);
+  } else {
+    return null;
+  }
+  if (y < 1900 || y > 2999 || m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m)) {
+    return null;
+  }
+  return `${y}-${pad2(m)}-${pad2(d)}` as BusinessDate;
+}
+
+/** Format a valid `YYYY-MM-DD` business date as `mm/dd/yyyy`. Leaves empty or non-ISO strings alone. */
+export function showDate(ymd: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) return ymd;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (y < 1900 || y > 2999 || mo < 1 || mo > 12 || d < 1 || d > daysInMonth(y, mo)) return ymd;
+  return `${m[2]}/${m[3]}/${m[1]}`;
+}
+
 /**
  * The UTC instant range covering a business date: [start, end).
  * Use a half-open range in queries so nothing is double-counted or missed at the boundary.
