@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * WO-37 - POS fit on small tablets and phones:
- *   1. OrderDialogs stacks below xl (1280px) so 1024x768 is not cramped.
+ *   1. At 1024 the order summary stays beside the menu but narrower, and the menu has two columns, so no price is covered.
  *   2. MenuPicker places "..." beside the dish (no pb-14), keeps 48px touch size, and tapping "..." never adds the dish.
  *   3. PosShell header hides secondary chrome below lg so the store name stays readable at 768px.
  *   4. Reservations "New reservation" stays on one line at 390px.
@@ -131,12 +131,11 @@ describe('WO-37 Item 5 - OrdersView take-out ticket Cancel button', () => {
 });
 
 describe('WO-37 Items 1, 3, 4 - responsive breakpoints and wrapping', () => {
-  it('OrderDialogs stacks below xl so 1024x768 is not cramped', () => {
+  it('at 1024 the summary stays beside the menu, narrower, with two menu columns', () => {
     const src = read('app/pos/_orders/OrderDialogs.tsx');
-    expect(src).toContain('xl:flex-row xl:items-start');
-    expect(src).toContain('xl:w-96 xl:shrink-0');
-    expect(src).not.toContain('lg:flex-row lg:items-start');
-    expect(src).not.toContain('lg:w-96 lg:shrink-0');
+    expect(src).toContain('lg:flex-row lg:items-start');
+    expect(src).toContain('lg:w-72 lg:shrink-0 xl:w-96');
+    expect(read('app/pos/_orders/MenuPicker.tsx')).toContain('grid-cols-2 gap-3 xl:grid-cols-3');
   });
 
   it('PosShell hides secondary header items below lg so store name fits at 768', () => {
