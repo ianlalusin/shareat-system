@@ -24,8 +24,8 @@ import { parseTypedDate, showDate } from '@shareat/core/datetime';
 export const DATE_ERROR_TEXT = 'Use mm/dd/yyyy, for example 01/02/2027';
 
 // Plain string literals so the touch-target census reads them statically.
-const DATE_TEXT_CLASSES = '-my-px min-h-11 min-w-0 flex-1 rounded-l-[12px] bg-transparent px-4 py-2 text-sm text-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:text-muted';
-const CALENDAR_BUTTON_CLASSES = '-my-px inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-r-[12px] text-sm text-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-50';
+const DATE_TEXT_CLASSES = 'min-h-11 min-w-0 flex-1 rounded-l-[12px] bg-transparent px-4 py-2 text-sm text-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:text-muted';
+const CALENDAR_BUTTON_CLASSES = 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-r-[12px] text-sm text-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-50';
 
 export interface DateInputProps extends InputHTMLAttributes<HTMLInputElement> {
   readonly invalid?: boolean;
@@ -276,7 +276,7 @@ export const DateInput = forwardRef<HTMLInputElement, DateInputProps>(function D
 
   return (
     <div className={`space-y-2${className ? ` ${className}` : ''}`}>
-      <div className="flex w-full max-w-44 items-center rounded-[12px] border border-field-border bg-field focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 focus-within:ring-offset-surface has-[input:disabled]:bg-canvas has-[input[aria-invalid=true]]:border-2 has-[input[aria-invalid=true]]:border-danger">
+      <div className="flex w-full max-w-44 items-center rounded-[12px] outline outline-1 -outline-offset-1 outline-field-border bg-field focus-within:ring-2 focus-within:ring-ink focus-within:ring-offset-2 focus-within:ring-offset-surface has-[input:disabled]:bg-canvas has-[input[aria-invalid=true]]:outline-2 has-[input[aria-invalid=true]]:-outline-offset-2 has-[input[aria-invalid=true]]:outline-danger">
         <input
           ref={textRef}
           id={id}
