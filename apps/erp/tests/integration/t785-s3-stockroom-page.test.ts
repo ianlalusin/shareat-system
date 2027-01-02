@@ -60,7 +60,10 @@ async function setup(hint: string) {
 }
 
 const UUIDS = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
-const source = async () => JSON.stringify(await StockroomPage()).replace(UUIDS, 'id');
+/** The fixture's random name tag (`uid`) can hold 913 or end in -37 by chance. */
+const NAME_TAGS = /\d{13}[0-9a-f]+-\d+/g;
+const withoutIds = (text: string) => text.replace(UUIDS, 'id').replace(NAME_TAGS, 'tag');
+const source = async () => withoutIds(JSON.stringify(await StockroomPage()));
 
 describe('what reaches the phone', () => {
   it('sign-in sets the stockroom cookie only, and neither the reply nor the page carries the recorded number or a cost', async () => {
@@ -73,7 +76,7 @@ describe('what reaches the phone', () => {
     if (!reply.ok) return;
     expect(reply.view.waiting.map((w) => Object.keys(w).sort())).toEqual([['itemId', 'name', 'unit']]);
     for (const item of reply.view.items) expect(Object.keys(item).sort()).toEqual(['itemId', 'name', 'unit']);
-    for (const text of [JSON.stringify(reply).replace(UUIDS, 'id'), await source()]) {
+    for (const text of [withoutIds(JSON.stringify(reply)), await source()]) {
       expect(text).toContain('Pork');
       expect(text).not.toMatch(/\b37(\.0+)?\b|913|unitCost|cost|price/i);
     }

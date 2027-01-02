@@ -239,18 +239,18 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
         <header className="flex items-center gap-2 border-b border-surface-border px-3 py-2 sm:gap-4 sm:px-4">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <span className="shrink-0 font-display text-xl font-bold">
-              Shar<span className="text-brand-ink">E</span>at <span className="text-sm font-semibold text-muted">POS</span>
+              Shar<span className="text-brand-ink">E</span>at <span className="hidden text-sm font-semibold text-muted lg:inline">POS</span>
             </span>
             {store ? <span className="min-w-0 truncate rounded-full bg-closed-soft px-3 py-1 text-sm font-semibold text-closed">{store.name}</span> : null}
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
             {printer ? (
-              <Link href="/pos/printer" className="hidden min-h-12 items-center sm:inline-flex" aria-label="Printer settings">
+              <Link href="/pos/printer" className="hidden min-h-12 items-center lg:inline-flex" aria-label="Printer settings">
                 <Badge tone={printer === 'plugin' ? 'success' : 'info'} label={printer === 'plugin' ? 'Printer ready' : 'Browser print'} />
               </Link>
             ) : null}
-            <Badge tone={pillTone} label={pillShort} className="sm:hidden" />
-            <Badge tone={pillTone} label={pill} className="hidden sm:inline-flex" />
+            <Badge tone={pillTone} label={pillShort} className="lg:hidden" />
+            <Badge tone={pillTone} label={pill} className="hidden lg:inline-flex" />
             {/* 401: the session ended. The outbox keeps sending (events ride the device cookie); only a person can sign in again. */}
             {state.signedOut ? (
               <Button icon={null} className="hidden min-h-12 sm:inline-flex" onClick={signInAgain}>
@@ -260,7 +260,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
             {/* Tablet and up: the person, Switch cashier and ERP sit in the bar. */}
             <div className="hidden items-center gap-3 sm:flex">
               <div className="flex items-center gap-2">
-                <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">
+                <span aria-hidden="true" className="hidden h-10 w-10 items-center justify-center rounded-full bg-brand text-sm font-bold text-white lg:flex">
                   {initials(name)}
                 </span>
                 <div className="leading-tight">
