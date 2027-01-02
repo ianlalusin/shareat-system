@@ -36,6 +36,8 @@ export interface Journal {
   purgeCommittedAt?: string;
   /** S2: the latest outcome of each named check (a re-run replaces the same name). */
   checks?: JournalCheck[];
+  /** T-809: which copy this journal belongs to (the mark the practice left on it), and the purge records it held before the practice purged. */
+  practice?: { mark: string; purgeRecordsBefore?: string[] };
 }
 
 /** REHEARSAL_DIR, default the OS temp dir; never inside the repo. Throws when it is. */

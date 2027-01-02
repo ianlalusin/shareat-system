@@ -230,9 +230,9 @@ describe('the long press and the control on a narrow tile', () => {
     expect(picker).toMatch(/onContextMenu=\{canMark \? \(e\) => e\.preventDefault\(\) : undefined\}/);
     expect(picker).toContain('select-none');
   });
-  it('the tile keeps room under its price for the control so the two never overlap [kills: a control that covers the price]', () => {
-    expect(picker).toMatch(/canMark \? 'select-none pb-14/);
+  it('the tile keeps room beside its text for the control so the two never overlap [kills: a control that covers the price]', () => {
+    expect(picker).toMatch(/canMark \? 'select-none pr-16/);
     const control = read('app/pos/_shell/SoldOutControl.tsx');
-    expect(control).toContain('min-h-12'); // the 48 px control that pb-14 (56 px) makes room for
+    expect(control).toContain('min-h-12'); // the 48 px control that pr-16 makes room for
   });
 });

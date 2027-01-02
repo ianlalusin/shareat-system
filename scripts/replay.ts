@@ -11,10 +11,16 @@ import { config } from 'dotenv';
 import { closeDb } from '@shareat/db';
 import { DEFAULT_REPLAY_KINDS, liveV1ErpDocLister, liveV1PhotoReader, livePorts, replayRun, wipeReplay } from '@shareat/domain';
 import { scriptArg } from './lib/args';
+import { systemUrlRefusal } from './lib/rehearsal/guards';
 
 config({ path: '.env.local' });
 
 async function main(): Promise<number> {
+  const mismatch = systemUrlRefusal(process.env);
+  if (mismatch) {
+    console.error(`replay: REFUSED. ${mismatch}.`);
+    return 2;
+  }
   const orgId = scriptArg('org');
   const operatorId = scriptArg('as');
   const from = scriptArg('from');

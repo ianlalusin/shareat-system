@@ -150,6 +150,30 @@ npm run cutover:rehearse -- mark <STEP> end   --by <personId> --confirm-database
 
 Rows from 1 Jan 2027 also survive in fiscal periods, lobby and POS bridge tables. ⚠️ Expense budgets do not come back by themselves: the reissue job copies an existing budget, and none is left.
 
+### 2.6 Replay practice (T-809): one command, on a copy
+
+It runs the guards, `start`, `migrate`, `predump`, `purge`, opens the missing months, posts a **made-up** opening the day before `--from`, replays every money kind for one store, compares with v1 and replays the first three days again. Run it from Ian's usual checkout; it writes only to the copy and `REHEARSAL_DIR`.
+
+| # | Ian does |
+|---|---|
+| 1 | Fork the production cluster (DO panel), and rename the database to `shareat_rehearsal_YYYYMMDD` (R1, R2 above) |
+| 2 | Make and lock the two folders (§1.3) |
+| 3 | In one PowerShell window set `REHEARSAL_DATABASE_URL` (owner role, port 25060), `REHEARSAL_DIR`, `PG_BIN_DIR`, `V1_ERP_FIRESTORE_KEY_PATH`, and for sales days `POS_API_URL` and `POS_API_KEY` (set in the window: `.env.local` is not used for them; the feed is only read). **Do not** point `DATABASE_URL` at the copy. Close every other session on the copy |
+| 4 | `npm run cutover:rehearse -- practice --store <v2 store id> --from 2026-12-01 --to 2026-12-31 --by <person id> --confirm-database <db>` (one `--by` per company, comma-separated). Add `--dry-run` first: it prints the guards' answers and the plan and changes nothing. Add `--verify-by <person id>` (a manager of the store's company) unless the `--by` person is a super-admin: the person who submits a sales day may not verify it |
+| 5 | Destroy the cluster and delete the folders (R14) |
+
+After a stop, run the same line again: passed steps are skipped. If the purge committed but its checks failed, start from a fresh copy and an empty `REHEARSAL_DIR`. The screen shows counts and sentences without amounts or names; the full list is `<REHEARSAL_DIR><db>.practice-full.json` (private).
+
+**What still refuses on a real copy, and why** (the replay child has no storage or photo settings on purpose):
+- invoices land without photos, so they stay unverified, their expenses land as drafts and the payments that settle them refuse;
+- a sales day that cannot be verified stays unverified and its handover refuses. The practice verifies for you; **in the real replay a person does this**;
+- with `--without-sales` (no POS pair in the window) every sales day and handover refuses;
+- a POS key is limited to one store, so another store's days refuse.
+
+When v1 and v2 differ on any day the command ends `FAILED` with a non-zero exit; a kind with no v1 record says `nothing read`. A journal belongs to the copy it was made on: a fresh copy needs an empty `REHEARSAL_DIR`. A rerun cannot start on or before the date of the practice opening already posted.
+
+**Before the real January replay:** on the server, check that `DATABASE_URL` and `SYSTEM_DATABASE_URL` spell the same host and the same database name (and neither carries `database=`, `db=`, `dbname=` or `user=`), or `replay.ts` refuses.
+
 ## 3. Production: the v2 clean start, on 1 January 2027 or any later day before the January replay
 
 Times are Manila (`Asia/Manila`). Durations `TBD (S4)`. Evidence goes in one dated folder (screenshots of each success line, the audit-log dump, the pinned backup's key, the three purge reports in `docs/reviews/cutover-purge-2027-01-01.md`).

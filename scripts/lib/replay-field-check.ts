@@ -65,7 +65,7 @@ export interface KindResult {
 }
 
 /** Problem sentences quote pesos; the report must not. */
-const noAmounts = (s: string): string => s.replace(/₱-?[\d.,]*\d/g, '₱…');
+export const noAmounts = (s: string): string => s.replace(/₱-?[\d.,]*\d/g, '₱…');
 
 const count = (into: Record<string, number>, names: readonly string[]): void => {
   for (const n of names) into[n] = (into[n] ?? 0) + 1;

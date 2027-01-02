@@ -8,7 +8,7 @@ import { CALL_REASONS, STAFF_CALLED } from '@/components/service-panel';
 import { useCustomerData, useSession } from '@/data/provider';
 import type { CallReason } from '@/data/types';
 import { MOTION } from '@/lib/motion';
-import { newId } from '@/lib/ids';
+import { newUuid } from '@/lib/ids';
 import { useSheetA11y } from '@/lib/use-sheet-a11y';
 import { backdropHandlers } from '@shareat/core/backdrop';
 
@@ -42,7 +42,7 @@ export function CallStaffButton() {
     if (!sessionId) return;
     setBusy(true);
     setError(null);
-    requestId.current ??= newId('call');
+    requestId.current ??= newUuid();
     const r = await data.callStaff(sessionId, requestId.current, reason);
     setBusy(false);
     if (!r.ok) return setError(r.reason);

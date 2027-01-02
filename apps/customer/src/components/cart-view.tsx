@@ -10,7 +10,7 @@ import type { MenuItem, OrderLine } from '@/data/types';
 import { cartSummary, lineUnit } from '@/lib/cart-view';
 import { lineKey, toOrderLines } from '@/lib/cart';
 import { peso } from '@/lib/format';
-import { newId } from '@/lib/ids';
+import { newUuid } from '@/lib/ids';
 import { MOTION, stagger } from '@/lib/motion';
 import { clock } from '@/lib/refill-wait';
 import { useCountdown } from '@/lib/use-countdown';
@@ -40,7 +40,7 @@ export function CartView({ panel = false }: { panel?: boolean }) {
   const data = useCustomerData();
   const online = useOnline();
   const { session } = useSession();
-  const { cart, addToCart, setCartQty, clearCart } = useCart();
+  const { cart, addToCart, setCartQty, clearCart, removeFromCart } = useCart();
   const menu = useLive<MenuItem[]>((d, id) => d.getMenu(id), false);
   const waitUntil = useRefillWaitUntil();
   const waitMs = useCountdown(waitUntil);
@@ -48,11 +48,9 @@ export function CartView({ panel = false }: { panel?: boolean }) {
   const [error, setError] = useState<{ text: string; cooldown: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
-  const requestIds = useRef<Partial<Record<Kind, string>>>({});
-  // A changed cart is a new order, so it must get new ids.
-  useEffect(() => {
-    requestIds.current = {};
-  }, [cart]);
+  const [addOnsSent, setAddOnsSent] = useState(false); // the add-ons went through but the refills after them did not
+  // The id belongs to exactly these lines: a retry of the same lines keeps it, changed lines are a new order.
+  const requestIds = useRef<Partial<Record<Kind, { lines: string; id: string }>>>({});
   useEffect(() => {
     if (!sent) return;
     // Full screen: Orders opens by itself. Side panel (tablet): the panel just clears for the next order.
@@ -71,15 +69,28 @@ export function CartView({ panel = false }: { panel?: boolean }) {
     if (!session || busy || cart.lines.length === 0) return;
     setBusy(true);
     setError(null);
+    setAddOnsSent(false);
     let allSent = true;
+    const done: OrderLine[] = [];
     for (const s of sections) {
-      const id = (requestIds.current[s.kind] ??= newId('req'));
-      const r = await data.placeOrder(session.sessionId, toOrderLines({ lines: s.lines }), id, s.kind);
+      const lines = toOrderLines({ lines: s.lines });
+      const key = JSON.stringify(lines);
+      const known = requestIds.current[s.kind];
+      const id = known?.lines === key ? known.id : newUuid();
+      requestIds.current[s.kind] = { lines: key, id };
+      const r = await data.placeOrder(session.sessionId, lines, id, s.kind);
       if (!r.ok) {
         setError({ text: r.reason, cooldown: r.retryAfterMs !== undefined });
         allSent = false;
         break;
       }
+      delete requestIds.current[s.kind];
+      done.push(...s.lines);
+    }
+    // What was sent leaves the cart at once, or the next press would order and bill it again.
+    if (!allSent && done.length > 0) {
+      for (const l of done) removeFromCart(l.itemId, l);
+      setAddOnsSent(true);
     }
     setBusy(false);
     if (allSent) {
@@ -173,6 +184,11 @@ export function CartView({ panel = false }: { panel?: boolean }) {
               </div>
             </dl>
 
+            {addOnsSent ? (
+              <Strip tone="ok" className="mt-4">
+                Your add-ons were sent to your server.
+              </Strip>
+            ) : null}
             {refillWaiting ? (
               <Strip tone="warn" className="mt-4">
                 <b>Next refill in {clock(waitMs)}.</b>
@@ -183,7 +199,7 @@ export function CartView({ panel = false }: { panel?: boolean }) {
             {error && !error.cooldown ? (
               <div className="motion-item mt-4">
                 <Strip tone="bad">
-                  <b>Your order was not sent.</b>
+                  <b>{addOnsSent ? 'Your refills were not sent.' : 'Your order was not sent.'}</b>
                   <br />
                   {error.text}
                 </Strip>

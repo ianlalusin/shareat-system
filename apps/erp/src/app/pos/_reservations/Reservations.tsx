@@ -244,7 +244,7 @@ export function Reservations() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold text-ink">Reservations</h1>
-        <button type="button" className={SECONDARY} disabled={!paired} onClick={openNew}>
+        <button type="button" className={`${SECONDARY} shrink-0 whitespace-nowrap`} disabled={!paired} onClick={openNew}>
           New reservation
         </button>
       </div>
