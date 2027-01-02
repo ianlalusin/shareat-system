@@ -327,7 +327,7 @@ function NotInUse({ view }: { view: AiHubView }) {
             header: 'Actions',
             phoneBare: true,
             cell: (m) => (
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2 xl:flex-nowrap">
                 <PriceEdit m={m} />
                 <form action={testModelAction}>
                   <input type="hidden" name="provider" value={m.provider} />
