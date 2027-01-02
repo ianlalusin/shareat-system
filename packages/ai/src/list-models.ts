@@ -50,7 +50,7 @@ function anthropicModel(e: Json, id: string): FoundModel | null {
   return { model: id, label: labelOf(e.display_name, id), family: line, releasedAt: dateOf(e.created_at), retired: false };
 }
 
-const GOOGLE_NOT_TEXT = /image|tts|audio|live|embedding|robotics|computer|preview|exp/;
+const GOOGLE_NOT_TEXT = /image|tts|audio|live|embedding|robotics|computer|preview|exp|transcribe|omni|banana/;
 
 function googleModel(e: Json, id: string): FoundModel | null {
   if (!asArray(e.supportedGenerationMethods).includes('generateContent')) return null;
