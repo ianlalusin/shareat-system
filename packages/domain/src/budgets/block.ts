@@ -1,0 +1,87 @@
+/**
+ * T-808 - the one place a blocking budget cap refuses. Saving a draft counts what is posted and what waits; approving counts
+ * what is posted (first approved, first served). The cap row is locked `FOR UPDATE`, so two expenses cannot both use the last pesos.
+ * Lock order everywhere: invoice, store pairs, budget rows (by id), cash requests, money accounts.
+ */
+import { budgetsRepo, expensesRepo, type Tx } from '@shareat/db';
+import { add, compare, formatMoney, subtract, ZERO, type Money } from '@shareat/core/money';
+import { refuse } from '../shared/refusal';
+import { periodKeyOf, periodLabel } from './index';
+
+export interface BudgetFacts {
+  categoryName: string;
+  periodKey: string;
+  cap: Money;
+  posted: Money;
+  /** Other drafts of the same store, category and month. */
+  drafts: Money;
+}
+
+export interface BudgetEnvelope {
+  storeId: string;
+  categoryId: string;
+  /** YYYY-MM-DD: the expense's own business date, which picks the month. */
+  businessDate: string;
+}
+
+export type BudgetMode = 'save' | 'approve';
+
+/** The refusal sentence, or null when the expense fits. Exactly at the cap fits. */
+export function budgetRefusal(facts: BudgetFacts, amount: Money, mode: BudgetMode): string | null {
+  const recorded = mode === 'save' ? add(facts.posted, facts.drafts) : facts.posted;
+  const after = add(recorded, amount);
+  if (compare(after, facts.cap) <= 0) return null;
+  const waiting = mode === 'save' && compare(facts.drafts, ZERO) > 0 ? `, ${formatMoney(facts.drafts)} of it waiting for approval` : '';
+  return (
+    `${facts.categoryName} has a limit of ${formatMoney(facts.cap)} for ${periodLabel(facts.periodKey)}. ` +
+    `${formatMoney(recorded)} is recorded already${waiting}. This expense of ${formatMoney(amount)} goes ` +
+    `${formatMoney(subtract(after, facts.cap))} over. A manager can raise the limit in Budgets.`
+  );
+}
+
+/** What the blocking cap for this envelope stands at, or null when no cap blocks. `lock` locks the cap row. */
+export async function budgetFactsFor(
+  tx: Tx,
+  orgId: string,
+  envelope: BudgetEnvelope,
+  options: { lock: boolean; exceptExpenseId?: string },
+): Promise<BudgetFacts | null> {
+  const periodKey = periodKeyOf(envelope.businessDate);
+  const found = await budgetsRepo.blockingCapFor(tx, orgId, envelope.storeId, envelope.categoryId, periodKey, options);
+  if (!found) return null;
+  const category = await expensesRepo.getCategoryById(tx, orgId, envelope.categoryId);
+  return { categoryName: category?.category ?? 'This category', periodKey, cap: found.cap, posted: found.posted, drafts: found.drafts };
+}
+
+/** Refuse, with the sentence, an expense that goes over a blocking cap. */
+export async function assertWithinBudget(
+  tx: Tx,
+  orgId: string,
+  envelope: BudgetEnvelope,
+  amount: Money,
+  mode: BudgetMode,
+  exceptExpenseId?: string,
+): Promise<void> {
+  const facts = await budgetFactsFor(tx, orgId, envelope, { lock: true, ...(exceptExpenseId ? { exceptExpenseId } : {}) });
+  const sentence = facts && budgetRefusal(facts, amount, mode);
+  if (sentence) throw refuse(`budget cap: ${sentence}`, sentence);
+}
+
+/** Lock every cap row a run of expenses will be judged against, once, in id order, before the first of them is. */
+export async function lockBudgetsFor(tx: Tx, orgId: string, envelopes: readonly BudgetEnvelope[]): Promise<void> {
+  const ids: string[] = [];
+  for (const e of envelopes) {
+    const id = await budgetsRepo.blockingCapIdFor(tx, orgId, e.storeId, e.categoryId, periodKeyOf(e.businessDate));
+    if (id) ids.push(id);
+  }
+  await budgetsRepo.lockBudgetRows(tx, orgId, ids);
+}
+
+export async function lockBudgetsForExpenses(tx: Tx, orgId: string, expenseIds: readonly string[]): Promise<void> {
+  const envelopes: BudgetEnvelope[] = [];
+  for (const id of expenseIds) {
+    const e = await expensesRepo.getExpenseById(tx, orgId, id);
+    if (e && e.status === 'draft') envelopes.push({ storeId: e.storeId, categoryId: e.categoryId, businessDate: e.businessDate });
+  }
+  await lockBudgetsFor(tx, orgId, envelopes);
+}

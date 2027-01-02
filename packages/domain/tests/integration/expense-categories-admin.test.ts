@@ -512,7 +512,7 @@ describe('T-229 slice 2 — every raw-SQL reader of the dropped column still run
     await asOrg(f.orgId, (tx) =>
       budgetsRepo.setBudget(tx, {
         orgId: f.orgId, storeId: f.storeId, categoryId, periodKey: '202601',
-        amount: money('1000.00'), autoReissue: false, reissueInterval: null, createdBy: f.staffId,
+        amount: money('1000.00'), autoReissue: false, reissueInterval: null, blockOver: false, createdBy: f.staffId,
       }),
     );
     const rows = await asOrg(f.orgId, (tx) =>

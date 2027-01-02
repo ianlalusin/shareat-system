@@ -35,6 +35,8 @@ import { capitalizeApprovedExpense } from '../fixed-assets/capitalize';
 import { BELOW_THRESHOLD_CAPEX_ACCOUNT, readPolicyOrRefuse } from '../fixed-assets/policy';
 import { logger } from '@shareat/core/logger';
 import { refuse, gone, internalFault } from '../shared/refusal';
+import { periodKeyOf } from '../budgets';
+import { budgetFactsFor, budgetRefusal, type BudgetFacts } from '../budgets/block';
 
 export interface ApproveExpenseResult {
   journalEntryId: string;
@@ -53,6 +55,8 @@ export interface ApproveExpenseResult {
 /** T-369 S5b (DEF-314): post this one approval into a CLOSED month. Authorised inside `postEntry` against `actor`. */
 interface ApproveExpenseOptions {
   periodOverride?: { reason: PeriodOverrideReason; note?: string | null };
+  /** T-808: `false` skips the blocking budget cap. Only the v1 replay passes it. */
+  budgetBlock?: false;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -98,6 +102,8 @@ export interface ApprovalFacts {
     period: PeriodT;
     /** DEF-891: a CAPEX purchase under the capitalisation threshold gets no register row, so it posts to 6510, not 1510. */
     belowThreshold: boolean;
+    /** T-808: the blocking cap of this expense's month, or null when none blocks. */
+    budget?: BudgetFacts | null;
   } | null;
 }
 
@@ -120,6 +126,8 @@ export interface ApprovalCarried {
   requests: Map<string, Money>;
   /** T-503: the same draws per BALANCE POOL (`drawScopeKey`), so a draft is judged against what a pool-mate account already carries. When set it replaces `accounts` for the money-account check. */
   scopes?: Map<string, Money>;
+  /** T-808: what earlier drafts already use of a blocking cap, per `budgetKey`. */
+  budgets?: Map<string, Money>;
 }
 
 export interface ApprovalVerdictOptions extends ApproveExpenseOptions {
@@ -145,6 +153,8 @@ export function approvalDraws(payments: readonly PaymentRowT[]): ApprovalCarried
   }
   return { requests, accounts };
 }
+
+const budgetKey = (e: ExpenseRowT) => `${e.storeId}:${e.categoryId}:${periodKeyOf(e.businessDate)}`;
 
 /** ⭐ T-503 (DEF-807): which balance an account's `available` figure really is - the key `balanceOf` and `lockForDraw` also use. */
 export function drawScopeKey(a: Pick<MoneyAccountT, 'id' | 'storeId' | 'glAccountCode'>): string {
@@ -194,7 +204,7 @@ export async function gatherApprovalFacts(
   tx: Tx,
   actor: Actor,
   expenseId: string,
-  options: { lock: boolean },
+  options: { lock: boolean; budgetBlock?: false },
 ): Promise<ApprovalFacts> {
   let expense = await expensesRepo.getExpenseById(tx, actor.orgId, expenseId);
   if (!expense) {
@@ -219,6 +229,17 @@ export async function gatherApprovalFacts(
   const category = await expensesRepo.getCategoryById(tx, actor.orgId, expense.categoryId);
   const payments = await expensesRepo.getPaymentsForExpense(tx, expenseId);
   const draws = approvalDraws(payments);
+
+  // T-808: the cap row is locked here, ahead of the cash requests and money accounts.
+  const budget =
+    options.budgetBlock === false
+      ? null
+      : await budgetFactsFor(
+          tx,
+          actor.orgId,
+          { storeId: expense.storeId, categoryId: expense.categoryId, businessDate: expense.businessDate },
+          { lock: options.lock, exceptExpenseId: expense.id },
+        );
 
   // ⭐ T-414 (rulings 6, 7): every cash-request leg is re-checked against the request's LIVE outstanding. The real path
   // locks the request rows FIRST (`FOR UPDATE`, id order) and reads the balance AFTER the lock; a preview reads without it.
@@ -272,7 +293,7 @@ export async function gatherApprovalFacts(
     category?.group === 'CAPEX' &&
     compare(money(expense.totalAmount), money((await readPolicyOrRefuse(tx, actor.orgId)).threshold)) < 0;
 
-  return { expense, canApprove, detail: { capacity, category, payments, requests, wallets, drawers, owner: owner ?? null, period, belowThreshold } };
+  return { expense, canApprove, detail: { capacity, category, payments, requests, wallets, drawers, owner: owner ?? null, period, belowThreshold, budget } };
 }
 
 /** The routing of a gathered draft (pure). Shared by the verdict and by the posting, so both route the same facts. */
@@ -350,6 +371,12 @@ export function approvalVerdict(facts: ApprovalFacts, options: ApprovalVerdictOp
       raw: `approveExpense: category ${expense.categoryId} for expense ${expenseId} no longer exists`,
       sentence: 'The category on this expense no longer exists. Pick another category, then approve it.',
     };
+  }
+
+  if (detail.budget) {
+    const carried = options.carried?.budgets?.get(budgetKey(expense)) ?? ZERO;
+    const sentence = budgetRefusal({ ...detail.budget, posted: add(detail.budget.posted, carried) }, money(expense.totalAmount), 'approve');
+    if (sentence) return { raw: `approveExpense: expense ${expenseId} goes over its budget cap`, sentence };
   }
 
   const draws = approvalDraws(detail.payments);
@@ -468,7 +495,7 @@ export async function previewInvoiceDrafts(
   invoiceId: string,
 ): Promise<Array<{ draftId: string; particulars: string; verdict: ApprovalBlocker | null }>> {
   const live = await apRepo.liveExpensesForInvoice(tx, actor.orgId, invoiceId);
-  const carried: ApprovalCarried = { accounts: new Map(), requests: new Map(), scopes: new Map() };
+  const carried: ApprovalCarried = { accounts: new Map(), requests: new Map(), scopes: new Map(), budgets: new Map() };
   const rows: Array<{ draftId: string; particulars: string; verdict: ApprovalBlocker | null }> = [];
   for (const d of live.filter((e) => e.status === 'draft')) {
     const facts = await gatherApprovalFacts(tx, actor, d.id, { lock: false });
@@ -483,6 +510,8 @@ export async function previewInvoiceDrafts(
         carried.scopes!.set(key, add(carried.scopes!.get(key) ?? ZERO, drawer.drawn));
       }
       for (const [id, amount] of draws.requests) carried.requests.set(id, add(carried.requests.get(id) ?? ZERO, amount));
+      const key = budgetKey(facts.expense);
+      carried.budgets!.set(key, add(carried.budgets!.get(key) ?? ZERO, money(facts.expense.totalAmount)));
     }
   }
   return rows;
@@ -595,7 +624,7 @@ async function runApproveExpense(
   await lockApprovalPairs(tx, actor.orgId, [expenseId]);
 
   // Gather (locking, as the inline code did), then judge the gathered facts with the SAME function the verify preview uses.
-  const facts = await gatherApprovalFacts(tx, actor, expenseId, { lock: true });
+  const facts = await gatherApprovalFacts(tx, actor, expenseId, { lock: true, ...(options?.budgetBlock === false ? { budgetBlock: options.budgetBlock } : {}) });
   const expense = facts.expense;
 
   if (expense.status === 'posted') {

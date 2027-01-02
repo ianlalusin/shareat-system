@@ -411,6 +411,27 @@ describe('⛔ the human gate still stands in front of a machine-made draft', () 
   });
 });
 
+describe('T-808 - a blocking cap and a recurring bill', () => {
+  it('the job still drafts over the cap; approving it (by verifying the bill) is refused', async () => {
+    const f = await fixture('cap');
+    await sql`insert into expense_budgets (org_id, store_id, category_id, period_key, amount, block_over)
+      values (${f.orgId}, ${f.storeId}, ${f.categoryId}, '202609', '0.00', true)`;
+    await dueTemplate(f);
+    const result = await run(f);
+    expect(result.hadFailures).toBe(false);
+    const [expense] = await sql<{ id: string; status: string }[]>`select id, status from expenses where org_id = ${f.orgId}`;
+    expect(expense!.status).toBe('draft');
+    const [invoice] = await sql<{ id: string }[]>`select id from supplier_invoices where org_id = ${f.orgId}`;
+    const [file] = await sql<{ id: string }[]>`
+      insert into stored_files (org_id, store_id, purpose, storage_path, content_type, byte_size, checksum, uploaded_by)
+      values (${f.orgId}, ${f.storeId}, 'receipt_photo', ${`orgs/${f.orgId}/rent-cap.jpg`}, 'image/jpeg', 1024, ${uid('sum')}, ${f.managerId}) returning id`;
+    await sql`update supplier_invoices set receipt_file_id = ${file!.id} where id = ${invoice!.id}`;
+    await expect(
+      asOrg(f.orgId, (tx) => verifyInvoice(tx, f.admin, invoice!.id, { supplier: true, invoice: true, items: true, price: true })),
+    ).rejects.toMatchObject({ userMessage: expect.stringMatching(/has a limit of ₱0\.00 for September 2026/) });
+  });
+});
+
 describe('the run records itself, and the payment it derives', () => {
   it('10 — a run that drafts nothing still writes one scheduler_runs row', async () => {
     // DEF-044: "it ran and there was nothing to do" and "it never ran" must be tellable apart.

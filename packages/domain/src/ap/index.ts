@@ -43,7 +43,7 @@ import { addDays, parseBusinessDate, type BusinessDate } from '@shareat/core/dat
 import { logger } from '@shareat/core/logger';
 import { postEntry } from '../ledger/post-entry';
 import { postEntryOnce, requireRequestId } from '../ledger/replay';
-import { lockPairForAccount, lockPairsOfEntries, withInterStoreLegs } from '../ledger/inter-store';
+import { lockInterStorePairs, lockPairForAccount, lockPairsOfEntries, pairsForAccounts, withInterStoreLegs } from '../ledger/inter-store';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { assertActiveAccount, checkDraw } from '../money-accounts/overdraft';
 import { parseDecimalInput, parseMoneyInput } from '../shared/money-input';
@@ -72,6 +72,7 @@ import {
 import { CREATE_EXPENSE_CAPABILITIES, createExpense, type CreateExpensePaymentInput } from '../expenses/create';
 import { approveExpense, lockApprovalPairs, type ApproveExpenseResult } from '../expenses/approve';
 import { voidExpense } from '../expenses/void';
+import { lockBudgetsForExpenses } from '../budgets/block';
 import { deleteExpenseDraft } from '../expenses/delete';
 import { validateInvoiceLines, type InvoiceLineDraft } from '../items';
 
@@ -854,6 +855,7 @@ export async function verifyInvoice(
     const drafts = live.filter((e) => e.status === 'draft');
     // DEF-943: every draft's store pairs are locked here, in key order, before the first draft takes a draw lock - one draft's lock would otherwise precede the next draft's pair lock.
     await lockApprovalPairs(trx, actor.orgId, drafts.map((d) => d.id));
+    await lockBudgetsForExpenses(trx, actor.orgId, drafts.map((d) => d.id));
     for (const d of drafts) {
       try {
         await approveExpense(trx, actor, d.id, { periodOverride: options?.periodOverride });
@@ -1041,6 +1043,9 @@ export async function recordExpenseForInvoice(
   const run = async (trx: Tx) => {
     // DEF-505: the stronger gate first, so a person who cannot approve is told so before any of the form is judged.
     await authorize(trx, actor, RECORD_EXPENSE_FIRST_GATE, { storeId: input.storeId });
+    // T-808 lock order: the invoice and the store pairs before createExpense takes the budget cap.
+    await apRepo.lockInvoiceForRecording(trx, actor.orgId, input.supplierInvoiceId);
+    await lockInterStorePairs(trx, await pairsForAccounts(trx, actor.orgId, input.storeId, input.payments.map((p) => p.moneyAccountId)));
     const { id: expenseId } = await createExpense(trx, actor, {
       storeId: input.storeId,
       businessDate: '', // ignored — createExpense forces this from the invoice's own date

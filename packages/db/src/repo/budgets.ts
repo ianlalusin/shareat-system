@@ -13,7 +13,7 @@
  * `budgets.test.ts` case 2 is that exact scenario, and it is the one test that catches a wrong
  * implementation. (DEF-193 records the same collision from the other direction.)
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { expenseBudgets, type ReissueInterval } from '../../schema/expense-budgets';
 import { compare, money, subtract, type Money } from '@shareat/core/money';
@@ -237,14 +237,96 @@ export async function removeBudget(tx: Tx, orgId: string, id: string): Promise<v
   await tx.delete(expenseBudgets).where(and(eq(expenseBudgets.id, id), eq(expenseBudgets.orgId, orgId)));
 }
 
-/** Every auto-reissuing budget in an org, newest period first — the job's input. */
-export async function listAutoReissuing(tx: Tx, orgId: string): Promise<ExpenseBudgetRow[]> {
+/** Every auto-reissuing budget in an org (or of one store and category), newest period first — the job's input. */
+export async function listAutoReissuing(
+  tx: Tx,
+  orgId: string,
+  envelope?: { storeId: string; categoryId: string },
+): Promise<ExpenseBudgetRow[]> {
   const rows = await tx
     .select()
     .from(expenseBudgets)
-    .where(and(eq(expenseBudgets.orgId, orgId), eq(expenseBudgets.autoReissue, true)))
+    .where(
+      and(
+        eq(expenseBudgets.orgId, orgId),
+        eq(expenseBudgets.autoReissue, true),
+        envelope ? and(eq(expenseBudgets.storeId, envelope.storeId), eq(expenseBudgets.categoryId, envelope.categoryId)) : undefined,
+      ),
+    )
     .orderBy(sql`period_key desc`);
   return rows as ExpenseBudgetRow[];
+}
+
+/**
+ * The row each store and category rolls forward from: the first seen, given rows newest first. The one rule the renewal job and a
+ * blocking cap for a month with no row of its own both use (T-808).
+ */
+export function newestPerEnvelope(rows: readonly ExpenseBudgetRow[]): Map<string, ExpenseBudgetRow> {
+  const newest = new Map<string, ExpenseBudgetRow>();
+  for (const b of rows) {
+    const key = `${b.storeId}:${b.categoryId}`;
+    if (!newest.has(key)) newest.set(key, b);
+  }
+  return newest;
+}
+
+/** The cap row that blocks this month, or null: the month's own row, else the Monthly one the job would roll forward to it. */
+export async function blockingCapIdFor(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  categoryId: string,
+  periodKey: string,
+): Promise<string | null> {
+  let row = await getByEnvelope(tx, orgId, storeId, categoryId, periodKey);
+  if (!row) {
+    const [source] = [...newestPerEnvelope(await listAutoReissuing(tx, orgId, { storeId, categoryId })).values()];
+    // Never backwards: a month before the renewing row has no limit.
+    if (source && source.reissueInterval === 'monthly' && source.periodKey < periodKey) row = source;
+  }
+  return row?.blockOver ? row.id : null;
+}
+
+/** Lock cap rows, in id order. */
+export async function lockBudgetRows(tx: Tx, orgId: string, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await tx
+    .select({ id: expenseBudgets.id })
+    .from(expenseBudgets)
+    .where(and(eq(expenseBudgets.orgId, orgId), inArray(expenseBudgets.id, [...ids])))
+    .orderBy(expenseBudgets.id)
+    .for('update');
+}
+
+/**
+ * The blocking cap of one store, category and month, with what is posted and what waits against it (T-808), or null when no cap
+ * blocks. `lock` takes the row `FOR UPDATE` first, so the sums that follow see whatever committed while it waited.
+ */
+export async function blockingCapFor(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  categoryId: string,
+  periodKey: string,
+  options: { lock: boolean; exceptExpenseId?: string },
+): Promise<{ budgetId: string; cap: Money; posted: Money; drafts: Money } | null> {
+  const id = await blockingCapIdFor(tx, orgId, storeId, categoryId, periodKey);
+  if (!id) return null;
+  const query = tx
+    .select({ amount: expenseBudgets.amount, blockOver: expenseBudgets.blockOver })
+    .from(expenseBudgets)
+    .where(and(eq(expenseBudgets.orgId, orgId), eq(expenseBudgets.id, id)));
+  const [row] = options.lock ? await query.for('update') : await query;
+  if (!row?.blockOver) return null;
+  const except = options.exceptExpenseId ? sql`and e.id <> ${options.exceptExpenseId}` : sql``;
+  const [sums] = (await tx.execute(sql`
+    select coalesce(sum(e.total_amount) filter (where e.status = 'posted'), 0)::text as posted,
+           coalesce(sum(e.total_amount) filter (where e.status = 'draft' ${except}), 0)::text as drafts
+    from expenses e
+    where e.org_id = ${orgId} and e.store_id = ${storeId} and e.category_id = ${categoryId}
+      and to_char(e.business_date, 'YYYYMM') = ${periodKey}
+  `)) as unknown as Record<string, string>[];
+  return { budgetId: id, cap: money(row.amount), posted: money(sums!.posted!), drafts: money(sums!.drafts!) };
 }
 
 /**

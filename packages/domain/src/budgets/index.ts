@@ -147,6 +147,16 @@ export function periodKeyOf(businessDate: string): string {
   return businessDate.slice(0, 4) + businessDate.slice(5, 7);
 }
 
+/** `'202609'` -> `'September 2026'`. */
+export function periodLabel(periodKey: string): string {
+  const MONTH_NAMES = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  const month = MONTH_NAMES[Number(periodKey.slice(4, 6)) - 1];
+  return month ? `${month} ${periodKey.slice(0, 4)}` : periodKey;
+}
+
 /** The period after `YYYYMM`, for a given interval. ⚠️ Only the PERIOD family advances a key. */
 export function nextPeriodKey(periodKey: string, interval: ReissueInterval): string | null {
   const year = Number(periodKey.slice(0, 4));
