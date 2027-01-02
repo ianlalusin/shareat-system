@@ -147,7 +147,7 @@ const EXEMPT: Record<string, (typeof EXEMPT_REASONS)[number]> = {
   'packages/db/src/repo/findings.ts::reimbursablePayableAgeing::ageDays <= thresholdDays': 'not-a-column-value',
   'packages/db/src/repo/findings.ts::grniNotAtRest::ageDays <= thresholdDays': 'not-a-column-value',
   // S3 (T-371): the rest of the proven-safe set — ISO business-date / period-key ordering, whole-number counts and loop indexes, row-id tie-breaks. None is a numeric(p,s) column value;
-  // the two BudgetHint lines are display-only (a client warning colour: the hint warns and never blocks — see its header, T-175).
+  // the two BudgetHint lines are display-only (a client warning colour: the server judges the money, see its header).
   'packages/domain/src/loans/interest.ts::accruedInterest::days <= 0': 'not-a-column-value',
   'packages/domain/src/remittance/index.ts::run::on < variance.remittedOn': 'not-a-column-value',
   'packages/domain/src/owners/index.ts::run::nextMonthOf(periodMonth) > input.on': 'not-a-column-value',
@@ -164,8 +164,11 @@ const EXEMPT: Record<string, (typeof EXEMPT_REASONS)[number]> = {
   'apps/erp/src/app/expenses/recurring/lib.ts::periodsBehind::cursor <= today': 'not-a-column-value',
   'apps/erp/src/app/expenses/recurring/page.tsx::RecurringExpensesPage::t.nextDueDate <= now': 'not-a-column-value',
   'apps/erp/src/app/expenses/recurring/page.tsx::RecurringExpensesPage::periodsBehind(t.interval, t.anchorDay, t.nextDueDate, now) > 1': 'not-a-column-value',
-  'apps/erp/src/app/expenses/new/BudgetHint.tsx::BudgetHint::after < 0': 'display-only',
-  'apps/erp/src/app/expenses/new/BudgetHint.tsx::BudgetHint::after < Number(cap.amount) * 0.1': 'display-only',
+  'apps/erp/src/app/expenses/new/BudgetHint.tsx::CapLine::Number(cap.waiting) > 0': 'display-only',
+  // T-808: two YYYYMM period keys
+  'packages/db/src/repo/budgets.ts::blockingCapIdFor::source.periodKey < periodKey': 'not-a-column-value',
+  'apps/erp/src/app/expenses/new/BudgetHint.tsx::CapLine::after < 0': 'display-only',
+  'apps/erp/src/app/expenses/new/BudgetHint.tsx::CapLine::after < Number(cap.amount) * 0.1': 'display-only',
   'apps/erp/src/app/attendance/lib.ts::defaultRange::p.start <= today': 'not-a-column-value',
   'apps/erp/src/app/attendance/lib.ts::defaultRange::today <= p.end': 'not-a-column-value',
   'packages/domain/src/attendance/config.ts::supersedeConfig::effectiveFrom <= live.effectiveFrom': 'not-a-column-value',

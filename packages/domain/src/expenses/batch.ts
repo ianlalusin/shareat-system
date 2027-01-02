@@ -18,6 +18,7 @@ import { apRepo, auditLogRepo, expensesRepo, type Tx } from '@shareat/db';
 import { add, compare, ZERO, type Money } from '@shareat/core/money';
 import { createExpense, parsePaymentAmount, type CreateExpensePaymentInput } from './create';
 import { approveExpense } from './approve';
+import { lockBudgetsFor } from '../budgets/block';
 import { lockInterStorePairs, pairsForAccounts } from '../ledger/inter-store';
 import { allocateBatchPayments, paymentsDontMatchSentence } from './allocate';
 import {
@@ -139,6 +140,12 @@ export async function recordInvoiceExpensesBatch(
   if (locked.status === 'verified') {
     await lockInterStorePairs(tx, await pairsForAccounts(tx, actor.orgId, input.storeId, payments.map((p) => p.moneyAccountId)));
   }
+  // T-808: every part's cap row, once, in id order, before the first part is judged.
+  await lockBudgetsFor(
+    tx,
+    actor.orgId,
+    live.map((c) => ({ storeId: input.storeId, categoryId: c.categoryId ?? c.picked ?? '', businessDate: invoice.invoiceDate })).filter((e) => e.categoryId !== ''),
+  );
   const expenseIds: string[] = [];
   for (const c of live) {
     // allocateBatchPayments returns one entry per group it was given, under the same key.

@@ -37,6 +37,7 @@ export async function setBudgetAction(formData: FormData): Promise<void> {
         periodKey,
         amount: str(formData, 'amount'),
         autoReissue,
+        blockOver: str(formData, 'blockOver') === 'on',
         // ⚠️ Sent only when auto-reissue is on. The database refuses the other combination
         // outright (`expense_budgets_reissue_interval_check`), so passing a stale interval with
         // the box unticked would be a silent lie in the row rather than an error anyone sees.

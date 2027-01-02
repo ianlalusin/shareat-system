@@ -55,7 +55,7 @@ import { recordFindingObservations } from '../findings';
 import { dailyReviewDay, isReviewDay, storeDailyReview } from '../daily-review';
 import { hasGap, raiseShortageDiscrepancies, reconcileInterEntity } from '../trade/inter-entity-reconcile';
 import { budgetsRepo, expensesRepo } from '@shareat/db';
-import { nextPeriodKey, resetWindowDays } from '../budgets';
+import { nextPeriodKey, periodLabel, resetWindowDays } from '../budgets';
 
 export interface MonthEndOptions {
   /** `YYYY-MM` to run THROUGH. Defaults to the last completed month. */
@@ -1015,17 +1015,7 @@ async function asSystem<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T
  * unreissued budget.
  */
 
-/** T-343 S4 — `'202609'` -> `'September 2026'`, for a failure subjectName. Module-private: no
- *  other caller in this codebase needs "which month is this period key" as a public API. */
-function periodLabel(periodKey: string): string {
-  const MONTH_NAMES = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
-  ];
-  const year = periodKey.slice(0, 4);
-  const month = MONTH_NAMES[Number(periodKey.slice(4, 6)) - 1];
-  return month ? `${month} ${year}` : periodKey;
-}
+
 export async function runBudgetReissue(
   options: { orgId?: string; trigger?: 'cron' | 'manual'; nowMs?: number } = {},
 ): Promise<SweepResult> {
@@ -1050,16 +1040,8 @@ export async function runBudgetReissue(
 
         const budgets = await asSystem(org.id, (tx) => budgetsRepo.listAutoReissuing(tx, org.id));
 
-        // ⭐ Only the NEWEST period per (store, category) is a candidate. Without this an old row
-        // keeps re-proposing a period that already exists — harmless because of the unique index,
-        // and it would still mean the job's counters said "skipped" for ever while nobody noticed
-        // the chain had stopped advancing. `listAutoReissuing` orders period_key desc, so the
-        // first one seen for a key is the newest.
-        const newest = new Map<string, (typeof budgets)[number]>();
-        for (const b of budgets) {
-          const key = `${b.storeId}:${b.categoryId}`;
-          if (!newest.has(key)) newest.set(key, b);
-        }
+        // Only the newest renewing row per store and category rolls forward: the same rule a blocking cap uses for a month with no row (T-808).
+        const newest = budgetsRepo.newestPerEnvelope(budgets);
 
         for (const b of newest.values()) {
           try {
@@ -1107,6 +1089,7 @@ export async function runBudgetReissue(
                   amount: money(from.amount), // R4: a database value re-written is re-minted, never passed through
                   autoReissue: from.autoReissue,
                   reissueInterval: from.reissueInterval,
+                  blockOver: from.blockOver,
                   reissuedFromId: from.id,
                   createdBy: null,
                 }),

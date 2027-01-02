@@ -240,6 +240,16 @@ describe('T-732 S2 C - postings equal the named POSTING-PATTERNS shapes', () => 
     expect(await shape(w, 'CRD')).toEqual([['2110', 0, 400], ['5110', 400, 0]]); // expense.credit.ap
   });
 
+  it('T-808: an expense over a blocking cap still lands and posts (it already happened in v1)', async () => {
+    const w = await world();
+    await sql`insert into expense_budgets (org_id, store_id, category_id, period_key, amount, block_over)
+      select ${w.orgId}, ${w.storeId}, c.id, '202612', '0.00', true from expense_categories c where c.org_id = ${w.orgId}`;
+    const r = await landAll(w, [expense('CAP', { totalAmount: 100, payments: [{ method: 'credit', amount: 100 }] })]);
+    expect(r.counts).toMatchObject({ refused: 0, errors: 0 });
+    const e = await expOf((await linkOf(w, 'expense', 'expenses', 'CAP'))!.v2_id!);
+    expect(e.status).toBe('posted');
+  });
+
   it('reimbursable lands against a linked person (Cr 2130)', async () => {
     const w = await world();
     const [staff] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${w.orgId}, 'Rey Runner') returning id`;

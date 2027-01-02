@@ -46,7 +46,7 @@ import { authorize, can, verifyAdminApproval, type Actor, type Capability } from
 import { loadDestructiveTarget, recordApproval } from '@/lib/destructive';
 import { redirectWithFlash, splitReturnTo, type Nav } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
-import { EXPENSE_APPROVE, EXPENSE_DRAFT_EDIT } from './typed-forms';
+import { EXPENSE_APPROVE, EXPENSE_DRAFT_EDIT, EXPENSE_NEW } from './typed-forms';
 
 /**
  * ⭐ Screen-local, deliberately — T-266, migration 0141, and the same reasoning `till/actions.ts`
@@ -245,7 +245,7 @@ export async function createExpenseAction(formData: FormData): Promise<void> {
     return await redirectWithFlash(
       returned.path,
       { ...returned.nav, ...carryNav(formData) },
-      { error: errorMessage(err), ...(err instanceof FieldError ? { field: err.field } : {}) },
+      { error: errorMessage(err), ...(err instanceof FieldError ? { field: err.field } : {}), typed: keepTyping(formData, EXPENSE_NEW, '', { actorId: actor.personId }) },
     );
   }
 
@@ -264,7 +264,7 @@ export async function createExpenseAction(formData: FormData): Promise<void> {
     );
     newId = result.id;
   } catch (err) {
-    return await redirectWithFlash(parsed.returnPath, parsed.returnNav, { error: errorMessage(err) });
+    return await redirectWithFlash(parsed.returnPath, parsed.returnNav, { error: errorMessage(err), typed: keepTyping(formData, EXPENSE_NEW, '', { actorId: actor.personId }) });
   }
   return await redirectWithFlash(`/expenses/${newId}`, parsed.carry);
 }

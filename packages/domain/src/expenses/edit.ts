@@ -13,7 +13,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { apRepo, expensesRepo, type Tx } from '@shareat/db';
-import { add, money } from '@shareat/core/money';
+import { add, compare, money } from '@shareat/core/money';
 import { logger } from '@shareat/core/logger';
 import { parsePaymentAmount, type CreateExpensePaymentInput } from './create';
 import { buildInvoiceParts, NOT_ITEMISED_SENTENCE, partsRefusal } from './parts';
@@ -21,6 +21,8 @@ import { refuse, gone } from '../shared/refusal';
 import { cashOnDeliverySentence } from '../shared/money-lines';
 import { assertLivePaymentMethod } from './routing';
 import { buildCategoryFacts, categoryMappedCheck } from '../business-rules';
+import { periodKeyOf } from '../budgets';
+import { assertWithinBudget } from '../budgets/block';
 
 /** S2/R2's `savepointLookup` (`packages/auth/src/authorize.ts`), same reasoning as
  *  `expenses/create.ts`'s own copy: a refusal-path naming lookup here must not abort a
@@ -228,6 +230,18 @@ async function runEditExpense(tx: Tx, actor: Actor, expenseId: string, input: Ed
     const amount = patch.totalAmount ?? money(expense.totalAmount);
     const sentence = partsRefusal(parts, categoryId, category?.category ?? 'that category', amount);
     if (sentence) throw refuse(`editExpense: ${sentence}`, sentence);
+  }
+
+  // T-808: judged only when the category, the month or a higher total changes; fixing the text or lowering the amount always saves.
+  const categoryId = patch.categoryId ?? expense.categoryId;
+  const businessDate = patch.businessDate ?? expense.businessDate;
+  const total = patch.totalAmount ?? money(expense.totalAmount);
+  if (
+    categoryId !== expense.categoryId ||
+    periodKeyOf(businessDate) !== periodKeyOf(expense.businessDate) ||
+    compare(total, money(expense.totalAmount)) > 0
+  ) {
+    await assertWithinBudget(tx, actor.orgId, { storeId: expense.storeId, categoryId, businessDate }, total, 'save', expenseId);
   }
 
   if (Object.keys(patch).length > 0) {

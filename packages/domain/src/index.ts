@@ -160,6 +160,7 @@ export * from './stores/save-store'; // T-689 S2
 
 // T-215 — expense budgets: the envelope, its cap, and the reissue schedule. Nothing posts.
 export * from './budgets';
+export * from './budgets/block';
 
 // T-216 — recurring-expense templates AND the daily drafting job (Part 2). ⛔ It DRAFTS and never
 // auto-pays — Ian, 6-7 Sep 2026: a pending supplier invoice and a draft expense, and nothing on the

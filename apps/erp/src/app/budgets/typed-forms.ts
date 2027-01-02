@@ -7,5 +7,5 @@ import { defineTypedForm } from '@/lib/keep-typing';
 /** A category's cap. The record is the category id (the page is one store and one period). */
 export const BUDGET_CAP_EDIT = defineTypedForm({
   form: 'budget.cap',
-  fields: ['amount', 'autoReissue', 'reissueInterval'],
+  fields: ['amount', 'autoReissue', 'reissueInterval', 'blockOver'],
 });
