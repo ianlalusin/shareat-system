@@ -83,11 +83,13 @@ function gate(): { promise: Promise<void>; open: () => void } {
 }
 
 describe('T-807 a model no longer offered', () => {
-  it('is not offered or testable without a stored row; with one it shows at its real price [kills: the stand-in on a known model]', async () => {
+  it('is not offered or testable without a stored row; switched on it shows at its real price, off it is left out [kills: the stand-in on a known model]', async () => {
     const f = await fixture('dropped', ['openai']);
     expect(await offered(f)).toEqual(['gpt-6-luna']);
     await expect(testAiModel(runnerFor(f.orgId), f.sup, { provider: 'openai', model: 'gpt-4.1' }, deps(net()))).rejects.toMatchObject({ userMessage: expect.stringContaining('not on the list') });
     await sql`insert into ai_models (org_id, provider, model) values (${f.orgId}, 'openai', 'gpt-4.1')`;
+    expect((await view(f)).models.filter((x) => x.model === 'gpt-4.1')).toEqual([]);
+    await sql`update ai_models set active = true, priority = 1, passed_at = now() where org_id = ${f.orgId} and model = 'gpt-4.1'`;
     const found = (await view(f)).models.filter((x) => x.model === 'gpt-4.1');
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ label: 'GPT-4.1 (stronger)', centsPerMillionIn: 200, centsPerMillionOut: 800, priceNeeded: false });

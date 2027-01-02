@@ -42,6 +42,9 @@ const google = {
     gen('gemini-4-exp'),
     gen('gemini-4-flash-tts'),
     gen('gemini-4-live'),
+    gen('gemini-3.5-transcribe'),
+    gen('gemini-omni-1.2-flash'),
+    gen('gemini-nano-banana-3'),
     gen('gemini-1.5-pro'),
     gen('gemini-2.0-flash'),
     { name: 'models/gemini-4-vectors', supportedGenerationMethods: ['embedContent'] },
@@ -88,8 +91,8 @@ describe('T-807 listing a provider', () => {
       { model: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', family: null, releasedAt: null, retired: false },
       { model: 'gemini-flash-latest', label: 'Gemini Flash, always the newest', family: null, releasedAt: null, retired: false },
     ]);
-    expect(r.rawIds).toHaveLength(11);
-    expect(r.rawIds).toContain('gemini-4-preview');
+    expect(r.rawIds).toHaveLength(14);
+    for (const id of ['gemini-4-preview', 'gemini-3.5-transcribe', 'gemini-omni-1.2-flash', 'gemini-nano-banana-3']) expect(r.rawIds).toContain(id);
     expect(f.seen[0]!.url).toBe('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000');
     expect(f.seen[0]!.headers['x-goog-api-key']).toBe(KEY);
     expect(f.seen[0]!.url).not.toContain(KEY);

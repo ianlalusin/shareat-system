@@ -32,6 +32,11 @@ describe('T-807 /settings/ai-hub', () => {
     expect(page).toContain('label="New"');
   });
 
+  it('says older models are not shown, only when some were left out [kills: a shortened list that does not say so]', () => {
+    expect(page).toContain('view.olderHidden &&');
+    expect(page).toContain('Older models are not shown.');
+  });
+
   it('every model shows its price with an Edit that opens the shared dialog, and says when one is needed [kills: a price nobody can type]', () => {
     const editor = code(read('PriceEditor.tsx'));
     expect(editor).toContain('FormModal');

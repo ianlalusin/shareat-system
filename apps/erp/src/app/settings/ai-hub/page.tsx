@@ -350,6 +350,7 @@ function NotInUse({ view }: { view: AiHubView }) {
           },
         ]}
       />
+      {view.olderHidden && <p className="text-sm text-muted">Older models are not shown.</p>}
       {keyless.length > 0 && <p className="text-sm text-muted">Models of a provider appear here once its key is saved: {keyless.join(', ')}.</p>}
     </section>
   );
