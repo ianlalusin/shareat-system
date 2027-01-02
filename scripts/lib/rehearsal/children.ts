@@ -15,6 +15,7 @@ export interface SpawnCall {
   command: string;
   args: string[];
   env: Record<string, string | undefined>;
+  cwd?: string;
 }
 export type SpawnFn = (call: SpawnCall) => Promise<{ code: number }>;
 export type LivenessFn = () => Promise<{ ok: boolean; message?: string }>;
@@ -117,7 +118,7 @@ export const realSpawn: SpawnFn = (call) =>
     const win = process.platform === 'win32' && call.command === 'npm';
     const quote = (a: string): string => (/[\s"]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
     const child = nodeSpawn(call.command, win ? call.args.map(quote) : call.args, {
-      cwd: repoRoot,
+      cwd: call.cwd ?? repoRoot,
       env: call.env as NodeJS.ProcessEnv,
       stdio: 'inherit',
       shell: win,

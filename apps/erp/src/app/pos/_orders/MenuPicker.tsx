@@ -224,7 +224,7 @@ export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onCha
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-4 md:flex-row">
-        <nav aria-label="Menu categories" className="relative flex gap-2 overflow-x-auto md:w-48 md:shrink-0 md:flex-col">
+        <nav aria-label="Menu categories" className="relative flex gap-2 overflow-x-auto md:w-48 md:shrink-0 md:flex-col lg:w-36 xl:w-48">
           {catalog.map((c) => (
             <button key={c.id} type="button" data-erp-size="free" aria-pressed={c.id === active?.id} className={`${CATEGORY} ${c.id === active?.id ? 'border-ink bg-ink text-canvas' : idle}`} onClick={() => (setActiveId(c.id), setSheet(null))}>
               {c.name}
@@ -235,7 +235,7 @@ export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onCha
           {sheet ? (
             <ChoiceSheet item={sheet} onCancel={() => setSheet(null)} onAdd={(line) => (add(line), setSheet(null))} />
           ) : (
-            <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            <ul className="grid grid-cols-2 gap-3 xl:grid-cols-3">
               {(active?.items ?? []).map((item) => {
                 const from = lowest(item);
                 const n = countOf(item.id);
@@ -246,7 +246,7 @@ export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onCha
                       data-erp-size="free"
                       disabled={!item.orderable}
                       aria-disabled={!item.orderable}
-                      className={`${ITEM} ${canMark ? 'select-none pb-14 [-webkit-touch-callout:none]' : ''} ${item.orderable ? idle : 'border-dashed border-surface-border bg-canvas text-muted'}`}
+                      className={`${ITEM} ${canMark ? 'select-none pr-16 [-webkit-touch-callout:none]' : ''} ${item.orderable ? idle : 'border-dashed border-surface-border bg-canvas text-muted'}`}
                       // a long press opens the sold-out panel: the browser's own context menu (Android/Chrome fire it on a long press) must not open on top of it
                       onContextMenu={canMark ? (e) => e.preventDefault() : undefined}
                       onClick={() => (press.current.fired ? (press.current.fired = false) : tap(item))}
@@ -264,7 +264,7 @@ export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onCha
                       </span>
                     </button>
                     {canMark ? (
-                      <div className="absolute bottom-2 right-2">
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2">
                         <SoldOutControl
                           itemId={item.id}
                           itemName={item.name}
