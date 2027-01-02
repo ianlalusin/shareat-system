@@ -26,9 +26,17 @@ describe('T-807 priceOf', () => {
     expect(cents(priceOf(row('claude-haiku-9', { replacesModel: 'claude-haiku-8' }), [old]))).toEqual([60, 300, 'standin']);
   });
 
-  it('a chain of replacements compounds and a loop ends [kills: a stack overflow]', () => {
+  it('a chain is counted at 3x the nearest real price, once: never 3x a stand-in, never 9x [kills: a compounding price]', () => {
+    const mid = row('claude-haiku-7', { replacesModel: 'claude-haiku-5-5' });
+    expect(cents(priceOf(row('claude-haiku-8', { replacesModel: 'claude-haiku-7' }), [mid]))).toEqual([30, 150, 'standin']);
+    const typed = row('claude-haiku-7', { centsIn: 20, centsOut: 100, replacesModel: 'claude-haiku-5-5' });
+    expect(cents(priceOf(row('claude-haiku-8', { replacesModel: 'claude-haiku-7' }), [typed]))).toEqual([60, 300, 'standin']);
+    expect(cents(priceOf(row('claude-haiku-9', { replacesModel: 'claude-unknown' }), []))).toEqual([1000, 5000, 'standin']);
+  });
+
+  it('a loop of replacements ends at the stand-in [kills: a stack overflow]', () => {
     const a = row('claude-a', { replacesModel: 'claude-b' });
     const b = row('claude-b', { replacesModel: 'claude-a' });
-    expect(priceOf(a, [a, b]).centsPerMillionIn).toBeLessThanOrEqual(100_000);
+    expect(cents(priceOf(a, [a, b]))).toEqual([1000, 5000, 'standin']);
   });
 });

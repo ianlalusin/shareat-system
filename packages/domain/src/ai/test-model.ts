@@ -7,7 +7,7 @@
  */
 import type { Actor } from '@shareat/auth';
 import { aiHubRepo } from '@shareat/db';
-import { catalogueModel, type AiProvider } from '@shareat/ai';
+import { offeredModel, type AiProvider } from '@shareat/ai';
 import { gone, refuse } from '../shared/refusal';
 import { assertUnderCap, openKey } from './engine';
 import { recordTestRun, runTestCall } from './test-run';
@@ -29,7 +29,7 @@ export async function testAiModel(run: TxRunner, actor: Actor, input: { provider
     const provider: AiProvider = providerOf(input.provider);
     const rows = await aiHubRepo.listModels(tx, actor.orgId);
     const row = rows.find((r) => r.provider === provider && r.model === input.model);
-    if (!row && !catalogueModel(provider, input.model)) throw refuse(`ai hub: ${provider}/${input.model.slice(0, 40)} is not on the list`, 'That model is not on the list. Pick one from the list on the screen.');
+    if (!row && !offeredModel(provider, input.model)) throw refuse(`ai hub: ${provider}/${input.model.slice(0, 40)} is not on the list`, 'That model is not on the list. Pick one from the list on the screen.');
     requireMasterKey(deps);
     if (!(await aiHubRepo.getKeyMeta(tx, actor.orgId, provider))) throw refuse(`ai hub: no ${provider} key`, 'Add this provider’s key first, then test the model.');
     const settings = settingsOrDefaults(await aiHubRepo.getSettings(tx, actor.orgId));

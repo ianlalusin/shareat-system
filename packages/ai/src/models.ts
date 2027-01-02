@@ -15,6 +15,8 @@ export interface CatalogueModel {
   readonly centsPerMillionOut: number;
   /** The kind a retired model is replaced within, known even once the provider no longer lists it. */
   readonly family?: string;
+  /** Dropped from the list: a model already stored keeps its price and label, but nobody is offered it. */
+  readonly noLongerOffered?: boolean;
 }
 
 export const MODEL_CATALOGUE: readonly CatalogueModel[] = [
@@ -28,6 +30,23 @@ export const MODEL_CATALOGUE: readonly CatalogueModel[] = [
   { provider: 'openai', model: 'gpt-6-luna', label: 'GPT-6 Luna (lowest cost)', centsPerMillionIn: 10, centsPerMillionOut: 50, family: 'luna' },
 ];
 
+const dropped = (provider: AiProvider, model: string, label: string, centsPerMillionIn: number, centsPerMillionOut: number, family?: string): CatalogueModel => ({ provider, model, label, centsPerMillionIn, centsPerMillionOut, ...(family ? { family } : {}), noLongerOffered: true });
+
+const NO_LONGER_OFFERED: readonly CatalogueModel[] = [
+  dropped('google', 'gemini-2.5-flash-lite', 'Gemini 2.5 Flash-Lite (lowest cost)', 10, 40),
+  dropped('google', 'gemini-2.5-flash', 'Gemini 2.5 Flash (fast, low cost)', 30, 250),
+  dropped('google', 'gemini-2.5-pro', 'Gemini 2.5 Pro (stronger)', 125, 1000),
+  dropped('openai', 'gpt-4o-mini', 'GPT-4o mini (lowest cost)', 15, 60, 'luna'),
+  dropped('openai', 'gpt-4.1-mini', 'GPT-4.1 mini (fast, low cost)', 40, 160, 'luna'),
+  dropped('openai', 'gpt-4.1', 'GPT-4.1 (stronger)', 200, 800, 'luna'),
+];
+
+/** What the code knows about a model, offered or not: its price, label and family. */
 export function catalogueModel(provider: string, model: string): CatalogueModel | undefined {
+  return offeredModel(provider, model) ?? NO_LONGER_OFFERED.find((m) => m.provider === provider && m.model === model);
+}
+
+/** A model an admin may still pick from the list in code. */
+export function offeredModel(provider: string, model: string): CatalogueModel | undefined {
   return MODEL_CATALOGUE.find((m) => m.provider === provider && m.model === model);
 }

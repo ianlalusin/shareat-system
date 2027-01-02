@@ -10,7 +10,7 @@
  */
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import { aiHubRepo, auditLogRepo, type Tx } from '@shareat/db';
-import { AI_PROVIDERS, MODEL_CATALOGUE, PROVIDER_LABEL, catalogueModel, encryptSecret, keyContext, lastFour, type AiProvider } from '@shareat/ai';
+import { AI_PROVIDERS, MODEL_CATALOGUE, PROVIDER_LABEL, catalogueModel, encryptSecret, keyContext, lastFour, offeredModel, type AiProvider } from '@shareat/ai';
 import { AI_KEY_RULES, AI_PRICE_RULES, AI_SETTINGS_RULES } from '../field-rules/ai-hub';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { gone, refuse } from '../shared/refusal';
@@ -115,7 +115,7 @@ export async function getAiHubView(tx: Tx, actor: Actor, deps: HubDeps = {}): Pr
 
   const storedOf = new Map(stored.map((m) => [`${m.provider}/${m.model}`, m]));
   const listed = MODEL_CATALOGUE.map((c) => ({ provider: c.provider as AiProvider, model: c.model }));
-  const unlisted = stored.filter((m) => !catalogueModel(m.provider, m.model)).map((m) => ({ provider: m.provider as AiProvider, model: m.model }));
+  const unlisted = stored.filter((m) => !offeredModel(m.provider, m.model)).map((m) => ({ provider: m.provider as AiProvider, model: m.model }));
   const models: AiModelView[] = [...listed, ...unlisted].map(({ provider, model }) => {
     const row = storedOf.get(`${provider}/${model}`);
     const hasKey = keyOf.has(provider);
@@ -264,7 +264,7 @@ export async function removeProviderKey(tx: Tx, actor: Actor, input: { provider:
 async function knownModel(tx: Tx, orgId: string, provider: AiProvider, model: string) {
   const row = await aiHubRepo.getModel(tx, orgId, provider, model);
   if (row) return { model: row.model, row };
-  const listed = catalogueModel(provider, model);
+  const listed = offeredModel(provider, model);
   if (!listed) throw refuse(`ai hub: ${provider}/${model.slice(0, 40)} is not on the list`, 'That model is not on the list. Pick one from the list on the screen.');
   return { model: listed.model, row: null };
 }

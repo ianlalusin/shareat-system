@@ -3,7 +3,7 @@ import { AiProviderError } from '../src/errors';
 import { anthropicAdapter, googleAdapter, openaiAdapter } from '../src/adapters';
 import type { HttpClient, HttpRequest } from '../src/http';
 import { costMicroPesos } from '../src/pricing';
-import { MODEL_CATALOGUE, catalogueModel } from '../src/models';
+import { MODEL_CATALOGUE, catalogueModel, offeredModel } from '../src/models';
 import { judgeTestReply, testRequest } from '../src/test-call';
 import type { ChatRequest } from '../src/types';
 
@@ -203,6 +203,22 @@ describe('T-640 prices and the test call', () => {
     expect(new Set(MODEL_CATALOGUE.map((m) => m.provider))).toEqual(new Set(['anthropic', 'google', 'openai']));
     expect(catalogueModel('openai', 'gpt-made-up')).toBeUndefined();
     expect(catalogueModel('openai', 'claude-haiku-5-5')).toBeUndefined();
+    // dropped from the list, still known at the old price
+    for (const [provider, model, centsIn, centsOut, family] of [
+      ['openai', 'gpt-4o-mini', 15, 60, 'luna'],
+      ['openai', 'gpt-4.1-mini', 40, 160, 'luna'],
+      ['openai', 'gpt-4.1', 200, 800, 'luna'],
+      ['google', 'gemini-2.5-flash-lite', 10, 40, undefined],
+      ['google', 'gemini-2.5-flash', 30, 250, undefined],
+      ['google', 'gemini-2.5-pro', 125, 1000, undefined],
+    ] as const) {
+      const m = catalogueModel(provider, model);
+      expect(m, model).toMatchObject({ centsPerMillionIn: centsIn, centsPerMillionOut: centsOut, noLongerOffered: true });
+      expect(m?.family, model).toBe(family);
+      expect(m?.label, model).toBeTruthy();
+      expect(names, model).not.toContain(`${provider}/${model}`);
+      expect(offeredModel(provider, model), model).toBeUndefined();
+    }
   });
 
   it('the test reply passes with words or a tool call, and records whether the tool was called [kills: tool_calling decided by anything but the reply]', () => {

@@ -9,7 +9,7 @@ import { refreshProviderModels } from '../../src/ai/refresh';
 afterAll(closeWorld);
 
 const found = (model: string, over: Partial<ProviderList['models'][number]> = {}) => ({ model, label: `Label ${model}`, family: 'luna', releasedAt: new Date('2026-12-01T00:00:00Z'), retired: false, ...over });
-const list = (ids: string[], over: Partial<ProviderList> = {}): ProviderList => ({ models: ids.map((i) => found(i)), rawIds: ids, complete: true, ...over });
+const list = (ids: string[], over: Partial<ProviderList> = {}): ProviderList => ({ models: ids.map((i) => found(i)), rawIds: ids, retiredIds: [], complete: true, ...over });
 const refresh = (orgId: string, l: ProviderList) => asOrg(orgId, (tx) => refreshProviderModels(tx, orgId, 'openai', l));
 const rows = (orgId: string) => sql<{ model: string; label: string | null; family: string | null; active: boolean; passed_at: Date | null; found_at: Date | null; retired_at: Date | null }[]>`
   select model, label, family, active, passed_at, found_at, retired_at from ai_models where org_id = ${orgId} order by model`;

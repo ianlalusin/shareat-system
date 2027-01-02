@@ -109,6 +109,13 @@ describe('T-807 listing a provider', () => {
     expect(f.seen[0]!.headers.authorization).toBe(`Bearer ${KEY}`);
   });
 
+  it('the retired mark is read for every listed id, those the filters drop too [kills: a shut-down gpt-4o-mini never marked]', async () => {
+    const o = await listProviderModels('openai', KEY, fake(200, { data: [{ id: 'gpt-4o-mini', shutdown_date: '2026-01-14' }, { id: 'gpt-4.1', shutdown_date: '2027-01-14' }, { id: 'gpt-6-codex', shutdown_date: '2027-01-01' }, { id: 'gpt-6-luna' }] }).http, NOW);
+    expect(o.retiredIds).toEqual(['gpt-4o-mini', 'gpt-6-codex']);
+    const a = await listProviderModels('anthropic', KEY, fake(200, { data: [{ id: 'claude-fable-4', line: 'fable', lifecycle: 'retired' }, { id: 'claude-haiku-6', line: 'haiku', lifecycle: 'active' }] }).http, NOW);
+    expect(a.retiredIds).toEqual(['claude-fable-4']);
+  });
+
   it('a partial or empty list is not complete [kills: retiring models that are only on the next page]', async () => {
     expect((await listProviderModels('anthropic', KEY, fake(200, { ...anthropic, has_more: true }).http, NOW)).complete).toBe(false);
     expect((await listProviderModels('google', KEY, fake(200, { ...google, nextPageToken: 'abc' }).http, NOW)).complete).toBe(false);
