@@ -129,11 +129,11 @@ describe('T-526b item 4 - phone width (below sm)', () => {
   it('the page leaves room for the bar on the phone only', () => {
     expect(shell).toContain('pb-24 sm:pb-4');
   });
-  it('the top bar is one row: no wrapping, a short pill on the phone, the long one from sm', () => {
+  it('the top bar is one row: no wrapping, a short pill below lg, the long one from lg (WO-37: the store name must fit at 768)', () => {
     const header = shell.slice(shell.indexOf('<header'), shell.indexOf('</header>'));
     expect(header).not.toContain('flex-wrap');
-    expect(header).toContain('label={pillShort} className="sm:hidden"');
-    expect(header).toContain('label={pill} className="hidden sm:inline-flex"');
+    expect(header).toContain('label={pillShort} className="lg:hidden"');
+    expect(header).toContain('label={pill} className="hidden lg:inline-flex"');
     expect(statusPillShort({ online: false, sending: false, pending: 14, offlineForMs: 12 * 60_000 })).toBe('Offline 12m');
     expect(statusPillShort({ online: true, sending: false, pending: 0, offlineForMs: 0 })).toBe('Online');
   });

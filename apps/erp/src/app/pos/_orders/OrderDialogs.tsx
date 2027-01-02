@@ -280,7 +280,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
           <p className="text-sm text-muted">The menu is not on this tablet yet. It loads once the tablet has been online.</p>
         )}
       </div>
-      <aside aria-label="New order summary" className="flex flex-col gap-4 rounded-2xl border border-surface-border bg-surface p-4 lg:w-96 lg:shrink-0">
+      <aside aria-label="New order summary" className="flex flex-col gap-4 rounded-2xl border border-surface-border bg-surface p-4 lg:w-72 lg:shrink-0 xl:w-96">
         <h2 className="font-display text-2xl font-bold">{asideTitle}</h2>
         {seat && prefill && prefill.byHand.length > 0 ? (
           <ul aria-label="Tap in by hand" className="space-y-1 rounded-2xl border border-surface-border bg-canvas p-3 text-sm text-muted">
