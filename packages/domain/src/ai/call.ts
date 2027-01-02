@@ -2,8 +2,8 @@
  * The one door every AI feature goes through. T-640 (docs/tasks/640-ai-hub.md). A feature (Ask ERP, later) calls `callAi`; nothing else in the system talks to a model.
  *
  * In order: the privacy guard cleans the payload; the company switch, the store switch, the monthly cap and the person's daily limit are checked (a plain sentence each when refused);
- * then the ACTIVE models are tried in priority order. A timeout, a rate limit, a server fault, a refused key or an unreadable answer moves to the next model; only a request our own code
- * got wrong stops the walk. EVERY attempt, answered or not, is written to `ai_calls` (which provider and model, tokens, cost in micro-pesos, time, tool calls, ok or the error code, and the
+ * then the ACTIVE models are tried in priority order. Every kind of failure (a timeout, a rate limit, a server fault, a refused key or request, an unreadable answer) moves to the next
+ * model. EVERY attempt, answered or not, is written to `ai_calls` (which provider and model, tokens, cost in micro-pesos, time, tool calls, ok or the error code, and the
  * prompt's SHA-256, never its text). No database transaction is held open while a provider thinks.
  *
  * ⚠️ The cap is checked before a call starts, so the one call that crosses it still completes: the cap holds to within one call.
@@ -196,8 +196,13 @@ async function walk(run: TxRunner, actor: Actor, input: AiCallInput, g: ReturnTy
       }),
     );
     if (reply && usage) {
-      if (notFound.length > 0) await checkAfterNotFound(run, actor.orgId, notFound, deps);
-      if (!input.automated && !input.continuation) await checkWeekly(run, actor.orgId, deps);
+      // the answer is here: the looks for new models are not waited for (neither ever throws)
+      const look = async (): Promise<void> => {
+        if (notFound.length > 0) await checkAfterNotFound(run, actor.orgId, notFound, deps);
+        if (!input.automated && !input.continuation) await checkWeekly(run, actor.orgId, deps);
+      };
+      const work = look();
+      deps.background?.(work);
       return {
         text: reply.text,
         toolCalls: reply.toolCalls,

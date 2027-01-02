@@ -47,7 +47,8 @@ function net(): Net {
   };
   return n;
 }
-const deps = (n: Net) => ({ ...MASTER, http: n.http });
+const pending: Promise<void>[] = [];
+const deps = (n: Net) => ({ ...MASTER, http: n.http, background: (work: Promise<void>) => void pending.push(work) });
 
 /** A world whose only active model is OLD, and whose list was just read (so no weekly check starts). */
 async function ready(tag: string, n: Net): Promise<Fx> {
@@ -59,8 +60,13 @@ async function ready(tag: string, n: Net): Promise<Fx> {
   return f;
 }
 const setChecked = (f: Fx, ago: string) => sql`update ai_provider_keys set models_checked_at = now() - ${ago}::interval where org_id = ${f.orgId}`;
-const ask = (f: Fx, n: Net, over: Partial<Parameters<typeof callAi>[2]> = {}) =>
-  callAi(runnerFor(f.orgId), f.manager, { feature: 'ask_erp', messages: [{ role: 'user', content: 'What did we sell?' }], maxOutputTokens: 100, ...over }, deps(n));
+const ask = async (f: Fx, n: Net, over: Partial<Parameters<typeof callAi>[2]> = {}) => {
+  try {
+    return await callAi(runnerFor(f.orgId), f.manager, { feature: 'ask_erp', messages: [{ role: 'user', content: 'What did we sell?' }], maxOutputTokens: 100, ...over }, deps(n));
+  } finally {
+    await Promise.all(pending.splice(0));
+  }
+};
 const models = (orgId: string) => sql<{ model: string; active: boolean; priority: number | null; replaces_model: string | null; retired_at: Date | null }[]>`
   select model, active, priority, replaces_model, retired_at from ai_models where org_id = ${orgId} order by model`;
 const active = async (orgId: string) => (await models(orgId)).filter((m) => m.active).map((m) => m.model);

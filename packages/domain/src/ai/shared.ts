@@ -16,6 +16,8 @@ export type TxRunner = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
 export interface HubDeps {
   readonly masterKey?: Buffer | null;
   readonly http?: HttpClient;
+  /** Takes the work `callAi` does not wait for; it never rejects. A test passes this to await it. */
+  readonly background?: (work: Promise<void>) => void;
 }
 
 /** What an organisation with no `ai_settings` row gets. Equal to the table's own defaults (a test pins the two together). */

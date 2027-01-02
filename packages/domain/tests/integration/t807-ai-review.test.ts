@@ -34,7 +34,7 @@ interface Net {
   gate: Promise<void> | null;
   status: Map<string, number>;
   onAsk: ((model: string) => Promise<void>) | null;
-  pending: Promise<unknown>[];
+  pending: Promise<void>[];
 }
 
 function net(): Net {
@@ -54,7 +54,7 @@ function net(): Net {
   };
   return n;
 }
-const deps = (n: Net) => ({ ...MASTER, http: n.http, background: (work: Promise<unknown>) => void n.pending.push(work) });
+const deps = (n: Net) => ({ ...MASTER, http: n.http, background: (work: Promise<void>) => void n.pending.push(work) });
 
 const who = (model: string) => ({ provider: 'anthropic', model });
 async function on(f: Fx, n: Net, model: string): Promise<void> {
